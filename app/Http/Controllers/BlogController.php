@@ -30,7 +30,7 @@ class BlogController extends Controller
 
         Blog::create($validatedData);
 
-        return redirect()->route('blogs.create')->with('message', 'Successfully Created the data');
+        return redirect()->route('blogs.create')->with('message', __('Post published.'));
     }
 
     public function show(Blog $blog)

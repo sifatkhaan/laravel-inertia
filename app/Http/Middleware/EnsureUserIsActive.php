@@ -17,7 +17,7 @@ class EnsureUserIsActive
             $request->session()->invalidate();
             $request->session()->regenerateToken();
 
-            return redirect()->route('login')->withErrors(['login' => 'This account has been blocked. Please contact support.']);
+            return redirect()->route('login')->withErrors(['login' => __('This account has been blocked. Please contact support.')]);
         }
 
         return $next($request);

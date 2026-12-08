@@ -31,20 +31,22 @@ class DemoDataSeeder extends Seeder
             'Water Color' => ['জলরং', ['Nature', 'Spiritual']],
             'Mixed Media' => ['মিশ্র মাধ্যম', ['Flowers', 'Countryside']],
         ];
+        $childNamesBn = ['Nature' => 'প্রকৃতি', 'Village Life' => 'গ্রামের জীবন', 'Spiritual' => 'আধ্যাত্মিক',
+            'Flowers' => 'ফুল', 'Countryside' => 'গ্রামবাংলা'];
         $sub = [];
         foreach ($categories as $name => [$nameBn, $children]) {
-            $parent = Category::firstOrCreate(['slug' => Str::slug($name)], ['name' => $name, 'name_bn' => $nameBn]);
+            $parent = $this->withBangla(Category::firstOrCreate(['slug' => Str::slug($name)], ['name' => $name]), $nameBn);
             foreach ($children as $child) {
-                $sub[$name][$child] = Category::firstOrCreate(
+                $sub[$name][$child] = $this->withBangla(Category::firstOrCreate(
                     ['parent_id' => $parent->id, 'name' => $child],
                     ['slug' => $this->freeSlug(Category::class, Str::slug("{$name} {$child}"))],
-                );
+                ), $childNamesBn[$child] ?? null);
             }
         }
 
         $materials = [];
         foreach (['Ink' => 'কালি', 'Watercolor' => 'জলরং', 'Acrylic' => 'অ্যাক্রিলিক'] as $name => $nameBn) {
-            $materials[$name] = Material::firstOrCreate(['slug' => Str::slug($name)], ['name' => $name, 'name_bn' => $nameBn]);
+            $materials[$name] = $this->withBangla(Material::firstOrCreate(['slug' => Str::slug($name)], ['name' => $name]), $nameBn);
         }
 
         // Fictional demo artists (they set a password with "forgot password").
@@ -69,9 +71,29 @@ class DemoDataSeeder extends Seeder
             ['Sweet Home', '/images/random/home_ground.jpg', 'Mixed Media', 'Countryside', 1600, 'landscape', 'board', 'Acrylic', [24, 36], 'Rafi Ahmed', 3, null],
         ];
 
+        // Bangla titles, shown on Bangla pages.
+        $banglaTitles = [
+            'Bamboo Grove' => 'বাঁশঝাড়',
+            'Boat at the Bay' => 'উপসাগরে নৌকা',
+            'Sunny Home' => 'রোদেলা বাড়ি',
+            'Two Boats' => 'দুটি নৌকা',
+            'Wild Flowers' => 'বুনো ফুল',
+            'Tree Root' => 'গাছের শিকড়',
+            'Temple in the Field' => 'মাঠের মাঝে মন্দির',
+            'Swan Bird' => 'রাজহাঁস',
+            'Togor with Green Leaf' => 'সবুজ পাতায় টগর',
+            'Hanging Flowers' => 'ঝুলন্ত জবা',
+            'Field Crop' => 'মাঠের ফসল',
+            'Sweet Home' => 'মধুর বাড়ি',
+        ];
+
         foreach ($artworks as [$title, $image, $catName, $subName, $price, $orientation, $surface, $material, [$width, $height], $artistName, $stock, $video]) {
             $artwork = Artwork::where('slug', Str::slug($title))->first();
             if ($artwork) {
+                // Earlier runs: only add the Bangla title if it is missing.
+                if (blank($artwork->title_bn)) {
+                    $artwork->update(['title_bn' => $banglaTitles[$title] ?? null]);
+                }
                 continue;
             }
 
@@ -79,6 +101,7 @@ class DemoDataSeeder extends Seeder
                 'artist_profile_id' => $artists[$artistName]->id,
                 'category_id' => $sub[$catName][$subName]->id,
                 'title' => $title,
+                'title_bn' => $banglaTitles[$title] ?? null,
                 'slug' => Str::slug($title),
                 'description' => "{$title}: an original {$catName} artwork on {$surface}, created with {$material}.",
                 'kind' => $catName === 'Pen Sketch' ? 'sketch' : 'painting',
@@ -131,6 +154,16 @@ class DemoDataSeeder extends Seeder
         }
 
         return $profile;
+    }
+
+    /** Adds the Bangla name when a row (also from an earlier run) has none. */
+    private function withBangla(Category|Material $row, ?string $nameBn): Category|Material
+    {
+        if ($nameBn && blank($row->name_bn)) {
+            $row->update(['name_bn' => $nameBn]);
+        }
+
+        return $row;
     }
 
     /** @param class-string<\Illuminate\Database\Eloquent\Model> $model */

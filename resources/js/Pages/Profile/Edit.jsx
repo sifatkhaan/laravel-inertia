@@ -5,6 +5,7 @@ import SubmitButton from '../../components/SubmitButton';
 import Alert from '../../components/ui/Alert';
 import Card from '../../components/ui/Card';
 import PageHeader from '../../components/ui/PageHeader';
+import { useT } from '../../lib/i18n';
 
 const STATUS_TEXT = {
     'profile-updated': 'Your profile has been saved.',
@@ -23,6 +24,7 @@ function Section({ title, subtitle, children }) {
 }
 
 export default function Edit({ profile, status }) {
+    const { t } = useT();
     const details = useForm({
         name: profile.name ?? '',
         email: profile.email ?? '',
@@ -48,49 +50,49 @@ export default function Edit({ profile, status }) {
 
     return (
         <div className="flex justify-center px-4 py-10 md:py-14">
-            <Head title="My profile" />
+            <Head title={t('My profile')} />
             <div className="w-full max-w-2xl">
-                <PageHeader eyebrow="Account" title="My profile" className="mb-6" />
-                <Alert tone="success" className="mb-6">{STATUS_TEXT[status]}</Alert>
+                <PageHeader eyebrow={t('Account')} title={t('My profile')} className="mb-6" />
+                <Alert tone="success" className="mb-6">{STATUS_TEXT[status] && t(STATUS_TEXT[status])}</Alert>
 
-                <Section title="Personal details" subtitle="How we reach you about orders.">
+                <Section title={t('Personal details')} subtitle={t('How we reach you about orders.')}>
                     {!profile.email_verified && (
                         <Alert tone="warning" className="mb-4">
-                            Your email is not verified yet. <Link href="/verify-email" className="underline">Verify it now</Link>.
+                            {t('Your email is not verified yet.')} <Link href="/verify-email" className="underline">{t('Verify it now')}</Link>
                         </Alert>
                     )}
                     <form onSubmit={saveDetails}>
-                        <FormField id="name" label="Full name" autoComplete="name" required
+                        <FormField id="name" label={t('Full name')} autoComplete="name" required
                             value={details.data.name} onChange={(e) => details.setData('name', e.target.value)} error={details.errors.name} />
-                        <FormField id="email" type="email" label="Email" autoComplete="email" required
-                            hint="If you change it, we will ask you to confirm the new address."
+                        <FormField id="email" type="email" label={t('Email')} autoComplete="email" required
+                            hint={t('If you change it, we will ask you to confirm the new address.')}
                             value={details.data.email} onChange={(e) => details.setData('email', e.target.value)} error={details.errors.email} />
-                        <FormField id="phone" type="tel" label="Mobile number" autoComplete="tel" placeholder="01XXXXXXXXX"
+                        <FormField id="phone" type="tel" label={t('Mobile number')} autoComplete="tel" placeholder="01XXXXXXXXX"
                             value={details.data.phone} onChange={(e) => details.setData('phone', e.target.value)} error={details.errors.phone} />
                         <div className="mb-4">
-                            <InputLabel htmlFor="locale" value="Language" />
+                            <InputLabel htmlFor="locale" value={t('Language')} />
                             <select id="locale" className={inputClass}
                                 value={details.data.locale} onChange={(e) => details.setData('locale', e.target.value)}>
                                 <option value="bn">বাংলা</option>
                                 <option value="en">English</option>
                             </select>
                         </div>
-                        <SubmitButton processing={details.processing} busyText="Saving…" block={false}>Save</SubmitButton>
+                        <SubmitButton processing={details.processing} busyText={t('Saving…')} block={false}>{t('Save')}</SubmitButton>
                     </form>
                 </Section>
 
-                <Section title="Change password" subtitle="Use at least 8 characters.">
+                <Section title={t('Change password')} subtitle={t('Use at least 8 characters.')}>
                     <form onSubmit={savePassword}>
-                        <FormField id="current_password" type="password" label="Current password" autoComplete="current-password" required
+                        <FormField id="current_password" type="password" label={t('Current password')} autoComplete="current-password" required
                             value={password.data.current_password} onChange={(e) => password.setData('current_password', e.target.value)}
                             error={password.errors.current_password} />
-                        <FormField id="new_password" type="password" label="New password" autoComplete="new-password" required
+                        <FormField id="new_password" type="password" label={t('New password')} autoComplete="new-password" required
                             value={password.data.password} onChange={(e) => password.setData('password', e.target.value)}
                             error={password.errors.password} />
-                        <FormField id="password_confirmation" type="password" label="Confirm new password" autoComplete="new-password" required
+                        <FormField id="password_confirmation" type="password" label={t('Confirm new password')} autoComplete="new-password" required
                             value={password.data.password_confirmation} onChange={(e) => password.setData('password_confirmation', e.target.value)}
                             error={password.errors.password_confirmation} />
-                        <SubmitButton processing={password.processing} busyText="Saving…" block={false}>Change password</SubmitButton>
+                        <SubmitButton processing={password.processing} busyText={t('Saving…')} block={false}>{t('Change password')}</SubmitButton>
                     </form>
                 </Section>
             </div>

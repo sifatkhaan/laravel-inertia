@@ -35,7 +35,7 @@ class ProfileController extends Controller
             'phone' => ['nullable', 'regex:' . Phone::PATTERN, Rule::unique('users')->ignore($user->id)],
             'locale' => ['required', Rule::in(['bn', 'en'])],
         ], [
-            'phone.regex' => 'Enter a Bangladeshi mobile number, like 01712345678.',
+            'phone.regex' => __('Enter a Bangladeshi mobile number, like 01712345678.'),
         ]);
 
         $user->fill($validated);
@@ -47,6 +47,8 @@ class ProfileController extends Controller
             $user->phone_verified_at = null;
         }
         $user->save();
+        // The saved language wins over an earlier header switch in this visit.
+        $request->session()->put('locale', $user->locale);
 
         if ($emailChanged) {
             $user->sendEmailVerificationNotification();

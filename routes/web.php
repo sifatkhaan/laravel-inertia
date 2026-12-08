@@ -10,6 +10,7 @@ use App\Http\Controllers\Auth\RegisterController;
 use App\Http\Controllers\BlogController;
 use App\Http\Controllers\CategoryController;
 use App\Http\Controllers\HomeController;
+use App\Http\Controllers\LocaleController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\SellController;
 use Illuminate\Support\Facades\Route;
@@ -25,6 +26,7 @@ use Inertia\Inertia;
 */
 
 Route::get('/', HomeController::class)->name('index');
+Route::post('/locale', [LocaleController::class, 'update'])->middleware('throttle:30,1')->name('locale.update');
 
 // Sign up, log in, password reset
 Route::middleware('guest')->group(function () {

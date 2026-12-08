@@ -1,18 +1,12 @@
 import { Link, usePage } from '@inertiajs/react'
 import { Drawer, Dropdown } from 'antd';
 import { useState } from 'react'
-import { FiChevronDown, FiMenu, FiUser, FiX } from 'react-icons/fi';
+import { FiChevronDown, FiGlobe, FiMenu, FiUser, FiX } from 'react-icons/fi';
 import { can, PERMISSIONS } from '../lib/permissions'
+import { switchLocale, useT } from '../lib/i18n';
 import Button from '../components/ui/Button';
 import Container from '../components/ui/Container';
 import Logo from '../components/ui/Logo';
-
-const NAV = [
-  { href: '/', label: 'Home' },
-  { href: '/blog-list', label: 'Journal' },
-  { href: '#', label: 'About' },
-  { href: '#', label: 'Contact' },
-];
 
 function Banner({ tone, children }) {
   const tones = {
@@ -23,20 +17,42 @@ function Banner({ tone, children }) {
   return <div role="status" className={`px-4 py-2 text-center text-sm ${tones[tone]}`}>{children}</div>;
 }
 
+/** Shows the other language, in that language, so everyone can find it. */
+export function LanguageSwitch({ className = '' }) {
+  const { locale, t } = useT()
+  const other = locale === 'bn' ? 'en' : 'bn'
+  return (
+    <button type="button" onClick={() => switchLocale(other)} lang={other}
+      title={t('Change language')}
+      className={`inline-flex h-8 items-center gap-1.5 rounded px-3 text-sm text-ink-muted hover:bg-paper-200 hover:text-ink ${className}`}>
+      <FiGlobe aria-hidden /> {other === 'en' ? 'English' : 'বাংলা'}
+    </button>
+  )
+}
+
 export default function Layout({ children }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const { props: { categories = [], auth, errors, flash }, url } = usePage()
+  const { t, n } = useT()
   const user = auth?.user
   const isAdmin = can(user, PERMISSIONS.ACCESS_ADMIN_PANEL)
   const canCreateBlog = can(user, PERMISSIONS.MANAGE_CONTENT)
   const isActive = (href) => href !== '#' && (href === '/' ? url === '/' : url.startsWith(href))
+
+  const nav = [
+    { href: '/', label: t('Home') },
+    { href: '/blog-list', label: t('Journal') },
+    { href: '#', label: t('About') },
+    { href: '#', label: t('Contact') },
+  ]
+  const writeLink = { href: '/blogs/create', label: t('Write') }
 
   const categoryMenu = {
     items: categories.map((category) => ({
       key: category.id,
       label: <Link href={`/category/${category.id}`}>{category.name}</Link>,
       children: category.children?.length ? [
-        { key: `${category.id}-all`, label: <Link href={`/category/${category.id}`}>All {category.name}</Link> },
+        { key: `${category.id}-all`, label: <Link href={`/category/${category.id}`}>{t('All :name', { name: category.name })}</Link> },
         ...category.children.map((sub) => ({
           key: sub.id,
           label: <Link href={`/category/${category.id}?subcategory_id=${sub.id}`}>{sub.name}</Link>,
@@ -54,14 +70,14 @@ export default function Layout({ children }) {
 
   const accountActions = user ? (
     <>
-      {isAdmin && <Button href="/admin/dashboard" variant="ghost" size="sm">Admin</Button>}
+      {isAdmin && <Button href="/admin/dashboard" variant="ghost" size="sm">{t('Admin')}</Button>}
       <Button href="/profile" variant="ghost" size="sm"><FiUser aria-hidden /> {user.name?.split(' ')[0]}</Button>
-      <Button href="/logout" method="post" variant="outline" size="sm">Log out</Button>
+      <Button href="/logout" method="post" variant="outline" size="sm">{t('Log out')}</Button>
     </>
   ) : (
     <>
-      <Button href="/login" variant="ghost" size="sm">Log in</Button>
-      <Button href="/register" variant="secondary" size="sm">Sign up</Button>
+      <Button href="/login" variant="ghost" size="sm">{t('Log in')}</Button>
+      <Button href="/register" variant="secondary" size="sm">{t('Sign up')}</Button>
     </>
   )
 
@@ -71,7 +87,7 @@ export default function Layout({ children }) {
       {flash?.success && <Banner tone="success">{flash.success}</Banner>}
       {user && user.email_verified === false && !url.startsWith('/verify-email') && (
         <Banner tone="warning">
-          Please confirm your email address. <Link href="/verify-email" className='font-semibold underline'>Send the link again</Link>
+          {t('Please confirm your email address.')} <Link href="/verify-email" className='font-semibold underline'>{t('Send the link again')}</Link>
         </Banner>
       )}
 
@@ -79,22 +95,28 @@ export default function Layout({ children }) {
         <Container className='flex h-16 items-center justify-between gap-6 md:h-20'>
           <Logo />
 
-          <nav className='hidden items-center gap-7 lg:flex' aria-label="Main">
-            {navLink(NAV[0])}
+          <nav className='hidden items-center gap-7 lg:flex' aria-label={t('Main')}>
+            {navLink(nav[0])}
             <Dropdown menu={categoryMenu} placement="bottom">
               <button type="button" className={`flex items-center gap-1 text-[0.95rem] ${url.startsWith('/category') ? 'text-ink font-semibold' : 'text-ink-muted hover:text-ink'}`}>
-                Collections <FiChevronDown aria-hidden />
+                {t('Collections')} <FiChevronDown aria-hidden />
               </button>
             </Dropdown>
-            {NAV.slice(1).map((item) => navLink(item))}
-            {canCreateBlog && navLink({ href: '/blogs/create', label: 'Write' })}
+            {nav.slice(1).map((item) => navLink(item))}
+            {canCreateBlog && navLink(writeLink)}
           </nav>
 
-          <div className='hidden items-center gap-1 lg:flex'>{accountActions}</div>
+          <div className='hidden items-center gap-1 lg:flex'>
+            <LanguageSwitch />
+            {accountActions}
+          </div>
 
-          <button type="button" onClick={() => setMenuOpen(true)} className='rounded p-2 text-2xl text-ink lg:hidden' aria-label="Open menu">
-            <FiMenu />
-          </button>
+          <div className='flex items-center gap-1 lg:hidden'>
+            <LanguageSwitch />
+            <button type="button" onClick={() => setMenuOpen(true)} className='rounded p-2 text-2xl text-ink' aria-label={t('Open menu')}>
+              <FiMenu />
+            </button>
+          </div>
         </Container>
       </header>
 
@@ -108,19 +130,19 @@ export default function Layout({ children }) {
       >
         <div className='flex items-center justify-between border-b border-paper-300 px-5 py-4'>
           <Logo />
-          <button type="button" onClick={() => setMenuOpen(false)} className='rounded p-2 text-2xl' aria-label="Close menu"><FiX /></button>
+          <button type="button" onClick={() => setMenuOpen(false)} className='rounded p-2 text-2xl' aria-label={t('Close menu')}><FiX /></button>
         </div>
-        <nav className='flex flex-col px-5 py-3' aria-label="Main" onClick={(e) => e.target.closest('a') && setMenuOpen(false)}>
-          {navLink(NAV[0], 'border-b border-paper-200 py-3')}
-          <p className='eyebrow pt-5 pb-2'>Collections</p>
+        <nav className='flex flex-col px-5 py-3' aria-label={t('Main')} onClick={(e) => e.target.closest('a') && setMenuOpen(false)}>
+          {navLink(nav[0], 'border-b border-paper-200 py-3')}
+          <p className='eyebrow pt-5 pb-2'>{t('Collections')}</p>
           {categories.map((category) => (
             <Link key={category.id} href={`/category/${category.id}`} className='border-b border-paper-200 py-3 text-ink-muted hover:text-ink'>
               {category.name}
             </Link>
           ))}
           <div className='pt-4' />
-          {NAV.slice(1).map((item) => navLink(item, 'border-b border-paper-200 py-3'))}
-          {canCreateBlog && navLink({ href: '/blogs/create', label: 'Write' }, 'border-b border-paper-200 py-3')}
+          {nav.slice(1).map((item) => navLink(item, 'border-b border-paper-200 py-3'))}
+          {canCreateBlog && navLink(writeLink, 'border-b border-paper-200 py-3')}
           <div className='flex flex-wrap gap-2 pt-6'>{accountActions}</div>
         </nav>
       </Drawer>
@@ -134,30 +156,30 @@ export default function Layout({ children }) {
           <div>
             <Logo light />
             <p className='mt-4 max-w-sm text-sm leading-relaxed text-paper-400'>
-              Original art from Bangladeshi artists, chosen with care and delivered safely to your door.
+              {t('Original art from Bangladeshi artists, chosen with care and delivered safely to your door.')}
             </p>
           </div>
           <div>
-            <p className='mb-3 text-xs font-semibold uppercase tracking-[0.18em] text-white'>Explore</p>
+            <p className='eyebrow mb-3 !text-white'>{t('Explore')}</p>
             <ul className='space-y-2 text-sm'>
               {categories.slice(0, 5).map((category) => (
                 <li key={category.id}><Link href={`/category/${category.id}`} className='hover:text-white'>{category.name}</Link></li>
               ))}
-              <li><Link href="/blog-list" className='hover:text-white'>Journal</Link></li>
+              <li><Link href="/blog-list" className='hover:text-white'>{t('Journal')}</Link></li>
             </ul>
           </div>
           <div>
-            <p className='mb-3 text-xs font-semibold uppercase tracking-[0.18em] text-white'>Help</p>
+            <p className='eyebrow mb-3 !text-white'>{t('Help')}</p>
             <ul className='space-y-2 text-sm'>
-              <li><Link href="#" className='hover:text-white'>Contact us</Link></li>
-              <li><Link href="#" className='hover:text-white'>Privacy policy</Link></li>
-              <li><Link href="#" className='hover:text-white'>Terms of service</Link></li>
+              <li><Link href="#" className='hover:text-white'>{t('Contact us')}</Link></li>
+              <li><Link href="#" className='hover:text-white'>{t('Privacy policy')}</Link></li>
+              <li><Link href="#" className='hover:text-white'>{t('Terms of service')}</Link></li>
             </ul>
           </div>
         </Container>
         <div className='border-t border-white/10'>
           <Container className='py-5 text-xs text-paper-400'>
-            © {new Date().getFullYear()} Borno Bilash. All rights reserved.
+            {t('© :year Borno Bilash. All rights reserved.', { year: n(new Date().getFullYear(), { useGrouping: false }) })}
           </Container>
         </div>
       </footer>

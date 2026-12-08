@@ -68,11 +68,13 @@ class ArtworkController extends Controller
     {
         $validated = $request->validate([
             'title' => 'required|string|max:255',
+            'title_bn' => 'nullable|string|max:255',
             'artist_profile_id' => ['required', Rule::exists('artist_profiles', 'id')->where('status', ArtistStatus::Approved->value)],
             'category_id' => 'required|exists:categories,id',
             'price' => 'required|numeric|min:0|max:99999999',
             'stock' => 'required|integer|min:0|max:1000',
             'description' => 'required|string',
+            'description_bn' => 'nullable|string',
             'surface' => 'nullable|in:paper,canvas,board,wood,metal,other',
             'orientation' => 'required|in:portrait,landscape,square',
             'width' => 'nullable|numeric|min:0|max:100000',
@@ -89,7 +91,7 @@ class ArtworkController extends Controller
 
         DB::transaction(function () use ($request, $validated) {
             $artwork = new Artwork(collect($validated)->only([
-                'title', 'artist_profile_id', 'category_id', 'description', 'surface', 'orientation',
+                'title', 'title_bn', 'artist_profile_id', 'category_id', 'description', 'description_bn', 'surface', 'orientation',
                 'width', 'height', 'depth', 'unit', 'is_fragile',
             ])->all());
             $artwork->slug = $this->uniqueSlug($validated['title']);
@@ -116,7 +118,7 @@ class ArtworkController extends Controller
             }
         });
 
-        return redirect()->route('admin.item.index')->with('success', 'Data saved successfully.');
+        return redirect()->route('admin.item.index')->with('success', __('Artwork saved.'));
     }
 
     public function uploadVideo(Request $request)

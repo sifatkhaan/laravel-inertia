@@ -43,7 +43,7 @@ class LoginRequest extends FormRequest
         $user = Auth::user();
         if ($user->isBlocked()) {
             Auth::logout();
-            throw ValidationException::withMessages(['login' => 'This account has been blocked. Please contact support.']);
+            throw ValidationException::withMessages(['login' => __('This account has been blocked. Please contact support.')]);
         }
 
         RateLimiter::clear($this->throttleKey());

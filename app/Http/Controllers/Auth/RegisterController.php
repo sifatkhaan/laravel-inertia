@@ -31,10 +31,10 @@ class RegisterController extends Controller
             'phone' => ['nullable', 'regex:' . Phone::PATTERN, 'unique:users,phone'],
             'password' => ['required', 'confirmed', Password::defaults()],
         ], [
-            'phone.regex' => 'Enter a Bangladeshi mobile number, like 01712345678.',
+            'phone.regex' => __('Enter a Bangladeshi mobile number, like 01712345678.'),
         ]);
 
-        $user = User::create($validated); // locale: database default (bn) until the language step
+        $user = User::create($validated + ['locale' => app()->getLocale()]); // the language they signed up in
         $user->assignRole(Role::Customer->value);
 
         event(new Registered($user));

@@ -3,9 +3,10 @@ import { Alert, Button, Checkbox, Col, Input, InputNumber, Progress, Radio, Row,
 import axios from 'axios';
 import { UploadOutlined } from "@ant-design/icons";
 import React, { useState } from 'react'
+import { useT } from '../../../lib/i18n';
 const { TextArea } = Input;
 
-const SURFACES = ['paper', 'canvas', 'board', 'wood', 'metal', 'other'];
+const SURFACES = { paper: 'Paper', canvas: 'Canvas', board: 'Board', wood: 'Wood', metal: 'Metal', other: 'Other' };
 
 function Field({ label, children }) {
   return (
@@ -17,6 +18,7 @@ function Field({ label, children }) {
 }
 
 function AddItem({ categories, artists, materials }) {
+  const { t } = useT();
   const [uploadProgress, setUploadProgress] = useState(0);
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState(null);
@@ -25,11 +27,13 @@ function AddItem({ categories, artists, materials }) {
   const [parentCategoryId, setParentCategoryId] = useState(null);
   const { data, setData, post, errors, processing } = useForm({
     title: '',
+    title_bn: '',
     artist_profile_id: null,
     category_id: null,
     price: null,
     stock: 1,
     description: '',
+    description_bn: '',
     surface: null,
     orientation: 'landscape',
     width: null,
@@ -83,7 +87,7 @@ function AddItem({ categories, artists, materials }) {
     } catch (error) {
       setData("video", null);
       setVideoList([]);
-      setUploadError(error.response?.data?.message || 'Video upload failed');
+      setUploadError(error.response?.data?.message || t('Video upload failed.'));
     } finally {
       setUploading(false);
     }
@@ -111,12 +115,15 @@ function AddItem({ categories, artists, materials }) {
       <form onSubmit={onSubmit} className='block'>
         <Row gutter={gutter} className='mb-4'>
           <Col span={6}>
-            <Field label="Title">
-              <Input value={data.title} onChange={(e) => setData('title', e.target.value)} placeholder='Artwork title' />
+            <Field label={t('Title')}>
+              <Input value={data.title} onChange={(e) => setData('title', e.target.value)} placeholder={t('Artwork title')} />
+            </Field>
+            <Field label={t('Title in Bangla (optional)')}>
+              <Input className='mt-1' value={data.title_bn} onChange={(e) => setData('title_bn', e.target.value)} lang="bn" />
             </Field>
           </Col>
           <Col span={6}>
-            <Field label="Artist">
+            <Field label={t('Artist')}>
               <Select
                 showSearch
                 optionFilterProp="label"
@@ -124,12 +131,12 @@ function AddItem({ categories, artists, materials }) {
                 value={data.artist_profile_id}
                 options={artists.map((artist) => ({ value: artist.id, label: artist.display_name }))}
                 onChange={(value) => setData('artist_profile_id', value)}
-                placeholder='Select artist'
+                placeholder={t('Select artist')}
               />
             </Field>
           </Col>
           <Col span={6}>
-            <Field label="Category">
+            <Field label={t('Category')}>
               <Select
                 className='w-full'
                 value={parentCategoryId}
@@ -138,96 +145,96 @@ function AddItem({ categories, artists, materials }) {
                   setParentCategoryId(value);
                   setData('category_id', value);
                 }}
-                placeholder='Select category'
+                placeholder={t('Select category')}
               />
             </Field>
           </Col>
           <Col span={6}>
-            <Field label="Subcategory (optional)">
+            <Field label={t('Subcategory (optional)')}>
               <Select
                 allowClear
                 className='w-full'
                 value={data.category_id !== parentCategoryId ? data.category_id : null}
                 options={subCategories.map((sub) => ({ value: sub.id, label: sub.name }))}
                 onChange={(value) => setData('category_id', value ?? parentCategoryId)}
-                placeholder='Select subcategory'
+                placeholder={t('Select subcategory')}
               />
             </Field>
           </Col>
         </Row>
         <Row gutter={gutter} className='mb-4'>
           <Col span={6}>
-            <Field label="Price (৳)">
+            <Field label={t('Price (৳)')}>
               <InputNumber className='w-full' min={0} value={data.price} onChange={(value) => setData('price', value)} />
             </Field>
           </Col>
           <Col span={6}>
-            <Field label="Stock">
+            <Field label={t('Stock')}>
               <InputNumber className='w-full' min={0} value={data.stock} onChange={(value) => setData('stock', value)} />
             </Field>
           </Col>
           <Col span={6}>
-            <Field label="Surface">
+            <Field label={t('Surface')}>
               <Select
                 allowClear
                 className='w-full'
                 value={data.surface}
-                options={SURFACES.map((s) => ({ value: s, label: s.charAt(0).toUpperCase() + s.slice(1) }))}
+                options={Object.entries(SURFACES).map(([value, label]) => ({ value, label: t(label) }))}
                 onChange={(value) => setData('surface', value ?? null)}
-                placeholder='Paper, canvas…'
+                placeholder={t('Paper, canvas…')}
               />
             </Field>
           </Col>
           <Col span={6}>
-            <Field label="Materials">
+            <Field label={t('Materials')}>
               <Select
                 mode="multiple"
                 className='w-full'
                 value={data.material_ids}
                 options={materials.map((m) => ({ value: m.id, label: m.name }))}
                 onChange={(value) => setData('material_ids', value)}
-                placeholder='Ink, watercolor…'
+                placeholder={t('Ink, watercolor…')}
               />
             </Field>
           </Col>
         </Row>
         <Row gutter={gutter} className='mb-4'>
           <Col span={4}>
-            <Field label="Width">
+            <Field label={t('Width')}>
               <InputNumber className='w-full' min={0} value={data.width} onChange={(value) => setData('width', value)} />
             </Field>
           </Col>
           <Col span={4}>
-            <Field label="Height">
+            <Field label={t('Height')}>
               <InputNumber className='w-full' min={0} value={data.height} onChange={(value) => setData('height', value)} />
             </Field>
           </Col>
           <Col span={4}>
-            <Field label="Depth (sculpture)">
+            <Field label={t('Depth (sculpture)')}>
               <InputNumber className='w-full' min={0} value={data.depth} onChange={(value) => setData('depth', value)} />
             </Field>
           </Col>
           <Col span={4}>
-            <Field label="Unit">
+            <Field label={t('Unit')}>
               <Radio.Group value={data.unit} onChange={(e) => setData('unit', e.target.value)}>
-                <Radio value="inch">inch</Radio>
-                <Radio value="cm">cm</Radio>
+                <Radio value="inch">{t('inch')}</Radio>
+                <Radio value="cm">{t('cm')}</Radio>
               </Radio.Group>
             </Field>
           </Col>
           <Col span={8}>
-            <Field label="Mode">
+            <Field label={t('Shape')}>
               <Radio.Group value={data.orientation} onChange={(e) => setData('orientation', e.target.value)}>
-                <Radio value="landscape">Landscape</Radio>
-                <Radio value="portrait">Portrait</Radio>
-                <Radio value="square">Square</Radio>
+                <Radio value="landscape">{t('Landscape')}</Radio>
+                <Radio value="portrait">{t('Portrait')}</Radio>
+                <Radio value="square">{t('Square')}</Radio>
               </Radio.Group>
             </Field>
           </Col>
         </Row>
         <Row gutter={gutter}>
           <Col span={6}>
-            <Field label="Image">
+            <Field label={t('Image')}>
               <Upload
                 listType="picture-card"
                 fileList={fileList}
@@ -241,15 +248,18 @@ function AddItem({ categories, artists, materials }) {
             </Field>
           </Col>
           <Col span={10}>
-            <Field label="Description">
+            <Field label={t('Description')}>
               <TextArea rows={4} value={data.description} onChange={(e) => setData('description', e.target.value)} />
             </Field>
+            <Field label={t('Description in Bangla (optional)')}>
+              <TextArea rows={3} className='mt-1' value={data.description_bn} onChange={(e) => setData('description_bn', e.target.value)} />
+            </Field>
             <Checkbox className='mt-2' checked={data.is_fragile} onChange={(e) => setData('is_fragile', e.target.checked)}>
-              Fragile (glass frame, sculpture)
+              {t('Fragile (glass frame, sculpture)')}
             </Checkbox>
           </Col>
           <Col span={8}>
-            <Field label="Video (optional)">
+            <Field label={t('Video (optional)')}>
               <Upload
                 beforeUpload={() => false} // upload is handled in handleVideoUpload
                 fileList={videoList}
@@ -257,7 +267,7 @@ function AddItem({ categories, artists, materials }) {
                 maxCount={1}
                 accept="video/*"
               >
-                <Button icon={<UploadOutlined />}>{uploading ? "Uploading..." : "Upload Video"}</Button>
+                <Button icon={<UploadOutlined />}>{uploading ? t('Uploading…') : t('Upload video')}</Button>
               </Upload>
               {uploading && (
                 <Progress percent={uploadProgress} status={uploadProgress === 100 ? "success" : "active"} />
@@ -268,9 +278,9 @@ function AddItem({ categories, artists, materials }) {
         <Row gutter={gutter} className='my-4'>
           <Col span={24} className='flex justify-end gap-2'>
             <Link href='/admin/items'>
-              <Button>Cancel</Button>
+              <Button>{t('Cancel')}</Button>
             </Link>
-            <Button type="primary" htmlType="submit" loading={processing} disabled={uploading}>Save artwork</Button>
+            <Button type="primary" htmlType="submit" loading={processing} disabled={uploading}>{t('Save artwork')}</Button>
           </Col>
         </Row>
       </form>

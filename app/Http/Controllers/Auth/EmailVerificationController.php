@@ -21,7 +21,7 @@ class EmailVerificationController extends Controller
     {
         $request->fulfill(); // marks verified and fires the Verified event (only once)
 
-        return redirect()->route('index')->with('success', 'Your email is verified. Welcome to Borno Bilash!');
+        return redirect()->route('index')->with('success', __('Your email is verified. Welcome to Borno Bilash!'));
     }
 
     public function send(Request $request)

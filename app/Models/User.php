@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\Permission;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
+use Illuminate\Contracts\Translation\HasLocalePreference;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -11,6 +12,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Facades\Log;
+use App\Support\Locale;
 use App\Support\PublicUrl;
 use Laravel\Sanctum\HasApiTokens;
 use Spatie\Image\Enums\Fit;
@@ -20,7 +22,7 @@ use Spatie\MediaLibrary\MediaCollections\Models\Media;
 use Spatie\Permission\Traits\HasRoles;
 use Throwable;
 
-class User extends Authenticatable implements HasMedia, MustVerifyEmail
+class User extends Authenticatable implements HasLocalePreference, HasMedia, MustVerifyEmail
 {
     use HasApiTokens, HasFactory, HasRoles, InteractsWithMedia, Notifiable;
 
@@ -74,6 +76,12 @@ class User extends Authenticatable implements HasMedia, MustVerifyEmail
             'last_login_at' => 'datetime',
             'password' => 'hashed',
         ];
+    }
+
+    /** Mails and notifications go out in the user's own language. */
+    public function preferredLocale(): string
+    {
+        return Locale::isSupported($this->locale) ? $this->locale : Locale::default();
     }
 
     public function canAccessAdminPanel(): bool

@@ -24,9 +24,10 @@ class ArtworkResource extends JsonResource
 
         return [
             'id' => $this->id,
-            'title' => $this->title,
+            // Bangla text on Bangla pages when the artist wrote it, else English.
+            'title' => $this->translated('title'),
             'slug' => $this->slug,
-            'description' => $this->description,
+            'description' => $this->translated('description'),
             'kind' => $this->kind,
             'surface' => $this->surface,
             'width' => $this->width,
@@ -45,8 +46,8 @@ class ArtworkResource extends JsonResource
             'price' => $variant?->price,
             'stock' => $variant?->stock,
             'variant_id' => $variant?->id,
-            'category' => $this->whenLoaded('category', fn () => $this->category?->only('id', 'name', 'name_bn', 'slug', 'parent_id')),
-            'materials' => $this->whenLoaded('materials', fn () => $this->materials->pluck('name')),
+            'category' => $this->whenLoaded('category', fn () => $this->category ? ['id' => $this->category->id, 'name' => $this->category->translated('name'), 'slug' => $this->category->slug, 'parent_id' => $this->category->parent_id] : null),
+            'materials' => $this->whenLoaded('materials', fn () => $this->materials->map->translated('name')),
             // Public artist card: no phone or email (customers contact through the platform).
             'artist' => $this->whenLoaded('artist', fn () => [
                 'display_name' => $this->artist->display_name,

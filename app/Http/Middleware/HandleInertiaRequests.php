@@ -37,6 +37,7 @@ class HandleInertiaRequests extends Middleware
     public function share(Request $request): array
     {
         return array_merge(parent::share($request), [
+            'locale' => fn () => app()->getLocale(),
             'auth' => [
                 'user' => fn () => $request->user()
                     ? $request->user()->only('id', 'name', 'email') + [
@@ -51,7 +52,16 @@ class HandleInertiaRequests extends Middleware
                 'success' => fn () => $request->session()->get('success'),
             ],
             // Lazy so partial reloads don't run this query.
-            'categories' => fn () => Category::topLevel()->with('children:id,name,name_bn,slug,parent_id')->get(['id', 'name', 'name_bn', 'slug']),
+            // Names come in the visitor's language (Bangla falls back to English when missing).
+            'categories' => fn () => Category::topLevel()->with('children:id,name,name_bn,slug,parent_id')->get(['id', 'name', 'name_bn', 'slug'])
+                ->map(fn (Category $category) => [
+                    'id' => $category->id,
+                    'slug' => $category->slug,
+                    'name' => $category->translated('name'),
+                    'children' => $category->children->map(fn (Category $child) => [
+                        'id' => $child->id, 'slug' => $child->slug, 'name' => $child->translated('name'),
+                    ]),
+                ]),
         ]);
     }
 }

@@ -21,6 +21,6 @@ class AdminMiddleware
             abort(403, 'Access denied.');
         }
 
-        return redirect()->route('index')->withErrors(['access' => 'Access denied.']);
+        return redirect()->route('index')->withErrors(['access' => __('You do not have access to that page.')]);
     }
 }

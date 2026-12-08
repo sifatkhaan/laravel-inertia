@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasBanglaFields;
 use App\Enums\ArtworkStatus;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -18,7 +19,7 @@ use Spatie\MediaLibrary\MediaCollections\Models\Media;
 
 class Artwork extends Model implements HasMedia
 {
-    use HasFactory, InteractsWithMedia, SoftDeletes;
+    use HasBanglaFields, HasFactory, InteractsWithMedia, SoftDeletes;
 
     /** Image sizes made from each upload (longest side in pixels, WebP). Biggest first. */
     public const IMAGE_SIZES = ['large' => 1800, 'medium' => 1000, 'thumb' => 400];

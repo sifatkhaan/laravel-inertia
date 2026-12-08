@@ -1,12 +1,13 @@
 import { useState, useMemo, useEffect } from 'react';
 import { Slider } from 'antd';
-import { formatTaka } from './ui/Price';
+import { useT } from '../lib/i18n';
 import { router } from '@inertiajs/react';
 import debounce from "lodash/debounce";
 
 const DEFAULT_RANGE = [0, 500000];
 
 function CategoryFilters({ filters = {}, categoryId }) {
+  const { t, taka } = useT();
   const subCategory = filters.subcategory_id || '';
   const [orientation, setOrientation] = useState(filters.orientation ?? '');
   const [range, setRange] = useState([
@@ -59,15 +60,15 @@ function CategoryFilters({ filters = {}, categoryId }) {
   return (
     <div>
       <div className="mb-8">
-        <p className='eyebrow mb-3'>Shape</p>
+        <p className='eyebrow mb-3'>{t('Shape')}</p>
         <div className='flex flex-wrap gap-2'>
-          {modeButton('landscape', 'Landscape')}
-          {modeButton('portrait', 'Portrait')}
-          {modeButton('square', 'Square')}
+          {modeButton('landscape', t('Landscape'))}
+          {modeButton('portrait', t('Portrait'))}
+          {modeButton('square', t('Square'))}
         </div>
       </div>
       <div>
-        <p className='eyebrow mb-3'>Price</p>
+        <p className='eyebrow mb-3'>{t('Price')}</p>
         <Slider
           range
           value={range}
@@ -76,7 +77,7 @@ function CategoryFilters({ filters = {}, categoryId }) {
           step={500}
           onChange={(value) => handleFilterChange('price', value)}
         />
-        <p className='text-sm text-ink-muted'>{formatTaka(range[0])} – {formatTaka(range[1])}</p>
+        <p className='text-sm text-ink-muted'>{taka(range[0])} – {taka(range[1])}</p>
       </div>
     </div>
   )

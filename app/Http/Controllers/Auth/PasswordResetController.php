@@ -24,7 +24,7 @@ class PasswordResetController extends Controller
         Password::sendResetLink(['email' => Str::lower($request->input('email'))]);
 
         // Same answer whether or not the address exists, so accounts can't be discovered.
-        return back()->with('status', 'If that email has an account, a reset link is on its way.');
+        return back()->with('status', __('If that email has an account, a reset link is on its way.'));
     }
 
     public function edit(Request $request, string $token)
@@ -58,6 +58,6 @@ class PasswordResetController extends Controller
             return back()->withErrors(['email' => __($status)]);
         }
 
-        return redirect()->route('login')->with('status', 'Your password has been reset. Please log in.');
+        return redirect()->route('login')->with('status', __('Your password has been reset. Please log in.'));
     }
 }

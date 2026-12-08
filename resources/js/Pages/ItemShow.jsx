@@ -7,39 +7,44 @@ import Badge from '../components/ui/Badge';
 import Button from '../components/ui/Button';
 import Container from '../components/ui/Container';
 import Price from '../components/ui/Price';
+import { useT } from '../lib/i18n';
 
-const TABS = [['description', 'Description'], ['artist', 'About the artist'], ['video', 'Video']];
-
-const capitalize = (text) => text ? text.charAt(0).toUpperCase() + text.slice(1) : null;
-
-function sizeText(item) {
-    if (!item?.width || !item?.height) return null;
-    const parts = [item.width, item.height, item.depth].filter(Boolean).map(Number);
-    return `${parts.join(' × ')} ${item.unit}`;
-}
+// Database values -> English labels (translated with t()).
+const SURFACES = { paper: 'Paper', canvas: 'Canvas', board: 'Board', wood: 'Wood', metal: 'Metal', other: 'Other' };
+const SHAPES = { portrait: 'Portrait', landscape: 'Landscape', square: 'Square' };
+const UNITS = { inch: 'inch', cm: 'cm' };
 
 function Availability({ stock }) {
-    if (stock == null) return <Badge>Not for sale</Badge>;
-    if (stock <= 0) return <Badge tone="danger">Sold out</Badge>;
-    if (stock <= 2) return <Badge tone="warning">Only {stock} left</Badge>;
-    return <Badge tone="success">In stock</Badge>;
+    const { t, n } = useT();
+    if (stock == null) return <Badge>{t('Not for sale')}</Badge>;
+    if (stock <= 0) return <Badge tone="danger">{t('Sold out')}</Badge>;
+    if (stock <= 2) return <Badge tone="warning">{t('Only :count left', { count: n(stock) })}</Badge>;
+    return <Badge tone="success">{t('In stock')}</Badge>;
 }
 
 export default function ItemShow({ item }) {
+    const { t, n } = useT();
     const [tab, setTab] = useState('description');
     const gallery = item?.gallery ?? [];
     const [activeImage, setActiveImage] = useState(0);
     const mainImage = gallery[activeImage]?.large ?? gallery[activeImage]?.medium ?? item?.image_url;
     const canBuy = item?.stock > 0;
+    const artist = item?.artist?.display_name;
+
+    const size = item?.width && item?.height
+        ? `${[item.width, item.height, item.depth].filter(Boolean).map((v) => n(Number(v))).join(' × ')} ${t(UNITS[item.unit] ?? item.unit)}`
+        : null;
 
     const details = [
-        ['Artist', item?.artist?.display_name],
-        ['Category', item?.category?.name],
-        ['Medium', item?.materials?.join(', ')],
-        ['Surface', capitalize(item?.surface)],
-        ['Size', sizeText(item)],
-        ['Shape', capitalize(item?.orientation)],
+        [t('Artist'), artist],
+        [t('Category'), item?.category?.name],
+        [t('Medium'), item?.materials?.join(', ')],
+        [t('Surface'), SURFACES[item?.surface] && t(SURFACES[item.surface])],
+        [t('Size'), size],
+        [t('Shape'), SHAPES[item?.orientation] && t(SHAPES[item.orientation])],
     ].filter(([, value]) => value);
+
+    const tabs = [['description', t('Description')], ['artist', t('About the artist')], ['video', t('Video')]];
 
     return (
         <Container className='py-8 md:py-14'>
@@ -48,14 +53,14 @@ export default function ItemShow({ item }) {
                 {/* Image and gallery */}
                 <div>
                     <div className='flex items-center justify-center rounded-md bg-paper-200 p-4 md:p-10'>
-                        <ArtImage src={mainImage} alt={[item.title, item.artist?.display_name].filter(Boolean).join(' by ')}
+                        <ArtImage src={mainImage} alt={artist ? t(':title by :artist', { title: item.title, artist }) : item.title}
                             className='max-h-[75vh] w-auto max-w-full object-contain shadow-lift' />
                     </div>
                     {gallery.length > 1 && (
                         <div className='mt-3 flex flex-wrap gap-2'>
                             {gallery.map((image, index) => (
                                 <button key={index} type="button" onClick={() => setActiveImage(index)}
-                                    aria-label={`Show image ${index + 1}`} aria-pressed={index === activeImage}
+                                    aria-label={t('Show image :number', { number: n(index + 1) })} aria-pressed={index === activeImage}
                                     className={`h-16 w-16 overflow-hidden rounded-sm border-2 ${index === activeImage ? 'border-sage-600' : 'border-transparent opacity-70 hover:opacity-100'}`}>
                                     <ArtImage src={image.thumb} alt="" className="h-full w-full object-cover" />
                                 </button>
@@ -68,8 +73,8 @@ export default function ItemShow({ item }) {
                 <div className='lg:sticky lg:top-28 lg:self-start'>
                     {item?.category?.name && <p className='eyebrow mb-3'>{item.category.name}</p>}
                     <h1 className='text-4xl font-semibold leading-tight md:text-5xl'>{item?.title}</h1>
-                    {item?.artist?.display_name && (
-                        <p className='mt-2 text-lg text-ink-muted'>by <span className='text-ink'>{item.artist.display_name}</span></p>
+                    {artist && (
+                        <p className='mt-2 text-lg text-ink-muted'>{t('by :artist', { artist })}</p>
                     )}
 
                     <div className='mt-6 flex items-center gap-4'>
@@ -79,7 +84,7 @@ export default function ItemShow({ item }) {
 
                     <Button size="lg" block className='mt-6' disabled={!canBuy}
                         onClick={() => router.get(`/sell-item/${item.id}`)}>
-                        {canBuy ? 'Buy now' : 'Sold out'}
+                        {canBuy ? t('Buy now') : t('Sold out')}
                     </Button>
 
                     <dl className='mt-8 divide-y divide-paper-300 border-y border-paper-300 text-sm'>
@@ -93,12 +98,12 @@ export default function ItemShow({ item }) {
 
                     {item?.artist?.rating_avg > 0 && (
                         <div className='mt-4 flex items-center gap-2 text-sm text-ink-muted'>
-                            <Rate disabled allowHalf value={item.artist.rating_avg} className='text-sm' /> Artist rating
+                            <Rate disabled allowHalf value={item.artist.rating_avg} className='text-sm' /> {t('Artist rating')}
                         </div>
                     )}
 
                     <p className='mt-6 flex items-center gap-2 text-sm text-ink-muted'>
-                        <FiPhone aria-hidden /> Questions? Call us on <a href="tel:+8801515249342" className='link'>+880 1515-249342</a>
+                        <FiPhone aria-hidden /> {t('Questions? Call us on')} <a href="tel:+8801515249342" className='link'>+880 1515-249342</a>
                     </p>
                 </div>
             </div>
@@ -106,7 +111,7 @@ export default function ItemShow({ item }) {
             {/* Tabs */}
             <div className='mt-16 max-w-3xl'>
                 <div role="tablist" className='flex gap-8 border-b border-paper-300'>
-                    {TABS.map(([key, label]) => (
+                    {tabs.map(([key, label]) => (
                         <button key={key} type="button" role="tab" aria-selected={tab === key} onClick={() => setTab(key)}
                             className={`-mb-px border-b-2 pb-3 text-sm font-medium ${tab === key ? 'border-ink text-ink' : 'border-transparent text-ink-muted hover:text-ink'}`}>
                             {label}
@@ -128,16 +133,15 @@ export default function ItemShow({ item }) {
                                 </div>
                             </div>
                         ) : (
-                            <p className='text-ink-muted'>No artist information available.</p>
+                            <p className='text-ink-muted'>{t('No artist information available.')}</p>
                         )
                     ) : tab === 'video' ? (
                         item?.video_url ? (
                             <video controls preload="metadata" className="w-full rounded-md bg-ink-900">
                                 <source src={item.video_url} type="video/mp4" />
-                                Your browser does not support the video tag.
                             </video>
                         ) : (
-                            <p className='text-ink-muted'>No video for this artwork yet.</p>
+                            <p className='text-ink-muted'>{t('No video for this artwork yet.')}</p>
                         )
                     ) : (
                         <p className='whitespace-pre-line text-lg leading-relaxed'>{item?.description}</p>

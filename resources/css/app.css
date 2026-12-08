@@ -41,6 +41,10 @@
   .eyebrow {
     @apply text-xs font-semibold uppercase tracking-[0.18em] text-sage-700;
   }
+  /* Wide letter spacing breaks up Bangla conjuncts; Bangla labels go a little larger instead. */
+  html[lang="bn"] .eyebrow {
+    @apply text-sm tracking-normal;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

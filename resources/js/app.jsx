@@ -10,8 +10,11 @@ import { antdTheme } from './lib/antdTheme';
 // Pages are loaded lazily so each page ships as its own chunk.
 const pages = import.meta.glob('./Pages/**/*.jsx')
 
+// <html lang> is kept in step with the page language by useT() (lib/i18n.js).
+const siteName = () => document.documentElement.lang === 'en' ? 'Borno Bilash' : 'বর্ণবিলাস'
+
 createInertiaApp({
-  title: title => title ? `${title} - Borno Bilash` : 'Borno Bilash',
+  title: title => title ? `${title} - ${siteName()}` : siteName(),
   resolve: async name => {
     const importPage = pages[`./Pages/${name}.jsx`]
     if (!importPage) {

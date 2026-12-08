@@ -3,9 +3,14 @@ import { can, PERMISSIONS } from '../../../lib/permissions';
 import { EyeOutlined } from '@ant-design/icons';
 import { Alert, Input, Pagination, Table } from 'antd';
 import React, { useEffect, useRef, useState } from 'react'
+import { useT } from '../../../lib/i18n';
+
+const SHAPES = { portrait: 'Portrait', landscape: 'Landscape', square: 'Square' };
+const STATUSES = { draft: 'Draft', processing: 'Processing', pending_review: 'Pending review', changes_requested: 'Changes requested', approved: 'Approved', rejected: 'Rejected', archived: 'Archived' };
 
 function ItemList({ adminItems, search, sortBy: initialSortBy, sortOrder: initialSortOrder }) {
   const { flash, auth } = usePage().props
+  const { t, n, taka } = useT()
   const [searchTerm, setSearchTerm] = useState(search || "");
   const [sortBy, setSortBy] = useState(initialSortBy || 'id');
   const [sortOrder, setSortOrder] = useState(initialSortOrder || 'desc');
@@ -28,21 +33,21 @@ function ItemList({ adminItems, search, sortBy: initialSortBy, sortOrder: initia
     sortBy === field ? (sortOrder === 'asc' ? 'ascend' : 'descend') : null;
 
   const columns = [
-    { title: "SL", dataIndex: "id", sorter: true, sortOrder: sortOrderFor("id") },
-    { title: "Title", dataIndex: "title", sorter: true, sortOrder: sortOrderFor("title") },
-    { title: "Artist", dataIndex: "artist_name" },
-    { title: "Category", dataIndex: "category_name" },
-    { title: "Price", dataIndex: "price", sorter: true, sortOrder: sortOrderFor("price") },
-    { title: "Stock", dataIndex: "stock" },
+    { title: t('No.'), dataIndex: "id", sorter: true, sortOrder: sortOrderFor("id") },
+    { title: t('Title'), dataIndex: "title", sorter: true, sortOrder: sortOrderFor("title") },
+    { title: t('Artist'), dataIndex: "artist_name" },
+    { title: t('Category'), dataIndex: "category_name" },
+    { title: t('Price'), dataIndex: "price", render: (value) => taka(value), sorter: true, sortOrder: sortOrderFor("price") },
+    { title: t('Stock'), dataIndex: "stock", render: (value) => value == null ? '—' : n(value) },
     {
-      title: "Size",
+      title: t('Size'),
       key: "size",
-      render: (_, row) => (row.width && row.height ? `${Number(row.width)} × ${Number(row.height)} ${row.unit}` : "—"),
+      render: (_, row) => (row.width && row.height ? `${n(Number(row.width))} × ${n(Number(row.height))} ${t(row.unit)}` : "—"),
     },
-    { title: "Mode", dataIndex: "orientation" },
-    { title: "Status", dataIndex: "status" },
+    { title: t('Shape'), dataIndex: "orientation", render: (value) => SHAPES[value] ? t(SHAPES[value]) : value },
+    { title: t('Status'), dataIndex: "status", render: (value) => STATUSES[value] ? t(STATUSES[value]) : value },
     {
-      title: "Action",
+      title: t('Action'),
       dataIndex: "id",
       key: "action",
       render: (id) => (
@@ -72,8 +77,8 @@ function ItemList({ adminItems, search, sortBy: initialSortBy, sortOrder: initia
       <div className='flex justify-between items-center my-2 py-2'>
         <div>
           {can(auth?.user, PERMISSIONS.MANAGE_CATALOG) && (
-            <Link href='/admin/item/create' className='bg-slate-500 rounded-sm shadow-md text-center text-white p-1 px-2'>
-              + Add New
+            <Link href='/admin/item/create' className='inline-flex h-9 items-center rounded bg-sage-600 px-4 text-sm font-medium text-white hover:bg-sage-700'>
+              + {t('Add artwork')}
             </Link>
           )}
         </div>
@@ -85,7 +90,7 @@ function ItemList({ adminItems, search, sortBy: initialSortBy, sortOrder: initia
               setSearchTerm(e.target.value);
               setCurrentPage(1);
             }}
-            placeholder="Search items..."
+            placeholder={t('Search artworks…')}
           />
         </div>
       </div>

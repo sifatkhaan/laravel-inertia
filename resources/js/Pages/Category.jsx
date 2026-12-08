@@ -7,8 +7,10 @@ import CategoryFilters from '../components/CategoryFilters';
 import Button from '../components/ui/Button';
 import Container from '../components/ui/Container';
 import Pagination from '../components/ui/Pagination';
+import { useT } from '../lib/i18n';
 
 function Sidebar({ categories, category, filters }) {
+  const { t } = useT()
   const current = categories.find((c) => c.id === category.id)
   const subId = Number(filters.subcategory_id) || null
   const item = (href, label, active) => (
@@ -20,7 +22,7 @@ function Sidebar({ categories, category, filters }) {
   return (
     <div className='space-y-8'>
       <div>
-        <p className='eyebrow mb-3'>Collections</p>
+        <p className='eyebrow mb-3'>{t('Collections')}</p>
         <div className='space-y-1'>
           {categories.map((cat) => (
             <div key={cat.id}>
@@ -42,6 +44,7 @@ function Sidebar({ categories, category, filters }) {
 export default function Category({ filters, items, category }) {
   const { categories = [] } = usePage().props
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const { t, n } = useT()
   const total = items.meta?.total ?? items.data?.length ?? 0
 
   return (
@@ -49,15 +52,14 @@ export default function Category({ filters, items, category }) {
       <Head title={category.name} />
       <div className='mb-8 flex items-end justify-between gap-4 border-b border-paper-300 pb-6'>
         <div>
-          <p className='eyebrow mb-2'>Collection</p>
+          <p className='eyebrow mb-2'>{t('Collection')}</p>
           <h1 className='text-4xl font-semibold md:text-5xl'>{category.name}</h1>
-          {category.name_bn && <p className='mt-1 font-bangla text-ink-muted'>{category.name_bn}</p>}
         </div>
-        <p className='hidden text-sm text-ink-muted md:block'>{total} {total === 1 ? 'artwork' : 'artworks'}</p>
+        <p className='hidden text-sm text-ink-muted md:block'>{t(total === 1 ? ':count artwork' : ':count artworks', { count: n(total) })}</p>
       </div>
 
       <div className='mb-6 lg:hidden'>
-        <Button variant="outline" size="sm" onClick={() => setFiltersOpen(true)}><FiSliders aria-hidden /> Filter</Button>
+        <Button variant="outline" size="sm" onClick={() => setFiltersOpen(true)}><FiSliders aria-hidden /> {t('Filter')}</Button>
       </div>
 
       <div className='flex gap-10'>
@@ -72,8 +74,8 @@ export default function Category({ filters, items, category }) {
             </div>
           ) : (
             <div className='rounded-md border border-dashed border-paper-400 px-6 py-16 text-center'>
-              <p className='font-display text-2xl'>Nothing here yet</p>
-              <p className='mt-2 text-ink-muted'>Try another size or price range.</p>
+              <p className='font-display text-2xl'>{t('Nothing here yet')}</p>
+              <p className='mt-2 text-ink-muted'>{t('Try another shape or price range.')}</p>
             </div>
           )}
           <Pagination links={items.meta?.links} className='mt-12' />
@@ -89,8 +91,8 @@ export default function Category({ filters, items, category }) {
         styles={{ body: { padding: '20px', background: '#FDFBF8' } }}
       >
         <div className='mb-6 flex items-center justify-between'>
-          <p className='font-display text-2xl font-semibold'>Filter</p>
-          <button type="button" onClick={() => setFiltersOpen(false)} className='rounded p-2 text-2xl' aria-label="Close filters"><FiX /></button>
+          <p className='font-display text-2xl font-semibold'>{t('Filter')}</p>
+          <button type="button" onClick={() => setFiltersOpen(false)} className='rounded p-2 text-2xl' aria-label={t('Close filters')}><FiX /></button>
         </div>
         <Sidebar categories={categories} category={category} filters={filters} />
       </Drawer>

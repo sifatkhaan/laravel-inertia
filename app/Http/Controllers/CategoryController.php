@@ -33,7 +33,7 @@ class CategoryController extends Controller
 
         return inertia('Category', [
             'items' => ArtworkResource::collection($artworks)->response()->getData(true),
-            'category' => $category->only('id', 'name', 'name_bn', 'slug'),
+            'category' => ['id' => $category->id, 'name' => $category->translated('name'), 'slug' => $category->slug],
             'filters' => $request->only('subcategory_id', 'orientation', 'price_min', 'price_max'),
         ]);
     }

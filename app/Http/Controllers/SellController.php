@@ -26,9 +26,9 @@ class SellController extends Controller
         $artwork = Artwork::published()->with('mainVariant', 'artist.user')->findOrFail($validated['artwork_id']);
 
         if (!$sales->sell($artwork, (int) $validated['quantity'])) {
-            return response()->json(['error' => 'Not enough stock!'], 400);
+            return response()->json(['error' => __('Not enough stock.')], 400);
         }
 
-        return response()->json(['message' => 'Item sold successfully!']);
+        return response()->json(['message' => __('Order placed.')]);
     }
 }
