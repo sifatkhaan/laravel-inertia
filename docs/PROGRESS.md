@@ -2,10 +2,10 @@
 
 পুরো পরিকল্পনা: [PLAN.md](PLAN.md)। প্রতিটা ধাপ শেষ হলে এখানে টিক পড়বে, commit-এর লিংক থাকবে, আর GitHub-এ push হবে।
 
-**অগ্রগতি: 2 / 43 ধাপ (5%)**
+**অগ্রগতি: 3 / 43 ধাপ (7%)**
 
 ```
-[██░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░] 5%
+[███░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░] 7%
 ```
 
 হিসাবের নিয়ম: প্রতিটা ধাপ সমান ধরা (মোট ৪৩টা)। কিছু ধাপ বড়, কিছু ছোট, তাই এটা মোটামুটি হিসাব।
@@ -13,7 +13,7 @@
 
 | Phase | শেষ / মোট |
 |---|---|
-| 0. ভিত্তি | 2 / 9 |
+| 0. ভিত্তি | 3 / 9 |
 | 1. Artist onboarding | 0 / 6 |
 | 2. Catalogue ও media | 0 / 8 |
 | 3. কেনাকাটা ও delivery | 0 / 7 |
@@ -29,7 +29,7 @@
 |---|---|---|---|
 | 0.1 | Laravel 12 + Inertia 2-এ upgrade, নতুন app কাঠামো, GD/intl চালু | ✅ | `6135f1d` |
 | 0.2 | Role ও permission (customer, artist, admin, moderator) | ✅ | `38fb7bb` |
-| 0.3 | নতুন database কাঠামো (সব মূল table ও model) | ⬜ | |
+| 0.3 | নতুন database কাঠামো (সব মূল table ও model) | ✅ | `867eede` |
 | 0.4 | পুরনো data নতুন কাঠামোয় আনা + নতুন demo seeder | ⬜ | |
 | 0.5 | Auth: register, login, email যাচাই, password reset, profile | ⬜ | |
 | 0.6 | Queue + media library (ছবি process-এর ভিত্তি) | ⬜ | |
@@ -109,3 +109,4 @@
 |---|---|---|
 | 2026-12-08 | 0.1 | Laravel 9 → 12, Inertia 1 → 2, Vite 6, নতুন app কাঠামো |
 | 2026-12-08 | 0.2 | চারটা role (customer, artist, moderator, admin) ও permission; admin অংশ এখন permission দিয়ে চলে |
+| 2026-12-08 | 0.3 | ৩৫টা নতুন table ও model (artist, artwork, order, shipment, payment, ledger, review…); default settings: commission ১৫%, fee ৳১০০০। Browser-এ কিছু বদলায়নি, নতুন পাতা আসবে Phase 1 থেকে |
