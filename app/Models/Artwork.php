@@ -8,14 +8,20 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
-use App\Support\PublicUrl;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Spatie\Image\Enums\Fit;
+use Spatie\MediaLibrary\HasMedia;
+use Spatie\MediaLibrary\InteractsWithMedia;
+use Spatie\MediaLibrary\MediaCollections\Models\Media;
 
-class Artwork extends Model
+class Artwork extends Model implements HasMedia
 {
-    use HasFactory, SoftDeletes;
+    use HasFactory, InteractsWithMedia, SoftDeletes;
+
+    /** Image sizes made from each upload (longest side in pixels, WebP). Biggest first. */
+    public const IMAGE_SIZES = ['large' => 1800, 'medium' => 1000, 'thumb' => 400];
 
     protected $guarded = ['id', 'status', 'reviewed_by', 'reviewed_at', 'published_at', 'rating_avg',
         'rating_count', 'views_count', 'sold_count'];
@@ -36,6 +42,80 @@ class Artwork extends Model
             'reviewed_at' => 'datetime',
             'published_at' => 'datetime',
         ];
+    }
+
+    public function registerMediaCollections(): void
+    {
+        // Originals stay private; only the resized copies are public.
+        $this->addMediaCollection('images')
+            ->useDisk('originals')
+            ->storeConversionsOnDisk('public')
+            ->acceptsMimeTypes(['image/jpeg', 'image/png', 'image/webp']);
+
+        $this->addMediaCollection('video')
+            ->useDisk('public')
+            ->singleFile()
+            ->acceptsMimeTypes(['video/mp4', 'video/quicktime', 'video/webm', 'video/x-msvideo']);
+
+        // Sculptures: a .glb file for the 3D viewer (step 2.4).
+        $this->addMediaCollection('model_3d')
+            ->useDisk('public')
+            ->singleFile();
+    }
+
+    public function registerMediaConversions(?Media $media = null): void
+    {
+        foreach (self::IMAGE_SIZES as $name => $size) {
+            $this->addMediaConversion($name)
+                ->performOnCollections('images')
+                ->fit(Fit::Max, $size, $size)
+                ->format('webp')
+                ->quality(82)
+                ->queued();
+        }
+    }
+
+    /**
+     * URL of the main image at the given size, or of the nearest size already made.
+     * Null while a new upload is still being processed.
+     */
+    public function imageUrl(string $size = 'medium'): ?string
+    {
+        $media = $this->getFirstMedia('images');
+
+        return $media ? self::nearestSizeUrl($media, $size) : null;
+    }
+
+    /** @return list<array{thumb: ?string, medium: ?string, large: ?string}> every gallery image */
+    public function imageGallery(): array
+    {
+        return $this->getMedia('images')
+            ->map(fn (Media $media) => collect(self::IMAGE_SIZES)
+                ->map(fn ($px, $name) => $media->hasGeneratedConversion($name) ? $media->getUrl($name) : null)
+                ->all())
+            ->values()
+            ->all();
+    }
+
+    public function videoUrl(): ?string
+    {
+        return $this->getFirstMediaUrl('video') ?: null;
+    }
+
+    private static function nearestSizeUrl(Media $media, string $size): ?string
+    {
+        $sizes = array_keys(self::IMAGE_SIZES);
+        $start = (int) array_search($size, $sizes, true);
+        // The wanted size, then smaller ones, then bigger ones.
+        $order = array_merge(array_slice($sizes, $start), array_reverse(array_slice($sizes, 0, $start)));
+
+        foreach ($order as $candidate) {
+            if ($media->hasGeneratedConversion($candidate)) {
+                return $media->getUrl($candidate);
+            }
+        }
+
+        return null;
     }
 
     public function artist(): BelongsTo
@@ -60,16 +140,6 @@ class Artwork extends Model
             ['id' => 'min'],
             fn ($q) => $q->where('is_active', true)->where('type', 'original'),
         );
-    }
-
-    public function imageUrl(): ?string
-    {
-        return PublicUrl::for($this->image_path);
-    }
-
-    public function videoUrl(): ?string
-    {
-        return PublicUrl::for($this->video_path);
     }
 
     public function materials(): BelongsToMany

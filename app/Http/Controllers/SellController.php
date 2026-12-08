@@ -11,7 +11,7 @@ class SellController extends Controller
 {
     public function show(int $artwork)
     {
-        $artwork = Artwork::published()->with('mainVariant')->findOrFail($artwork);
+        $artwork = Artwork::published()->with(['mainVariant', 'media'])->findOrFail($artwork);
 
         return inertia('SellItem', ['item' => ArtworkResource::make($artwork)->resolve()]);
     }

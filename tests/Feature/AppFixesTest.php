@@ -135,14 +135,6 @@ class AppFixesTest extends TestCase
         $this->postJson('/sell-item', ['artwork_id' => $artwork->id, 'quantity' => 1])->assertNotFound();
     }
 
-    public function test_artwork_image_urls_point_to_the_right_place()
-    {
-        $this->assertSame('/storage/images/random/a.jpg', (new Artwork(['image_path' => 'images/random/a.jpg']))->imageUrl());
-        $this->assertSame('/images/art/b.png', (new Artwork(['image_path' => '/images/art/b.png']))->imageUrl());
-        $this->assertSame('http://x.test/v.mp4', (new Artwork(['video_path' => 'http://x.test/v.mp4']))->videoUrl());
-        $this->assertNull((new Artwork())->imageUrl());
-    }
-
     public function test_item_page_works_without_media_or_stock_and_hides_artist_contacts()
     {
         $artwork = $this->makeArtwork([], null);
@@ -182,6 +174,7 @@ class AppFixesTest extends TestCase
     public function test_admin_can_upload_video_then_store_artwork_with_it()
     {
         \Illuminate\Support\Facades\Storage::fake('public');
+        \Illuminate\Support\Facades\Storage::fake('originals');
         $admin = $this->admin();
         $category = Category::create(['name' => 'Pen Sketch', 'slug' => 'pen-sketch']);
         $artist = \App\Models\ArtistProfile::factory()->approved()->create();
@@ -213,13 +206,17 @@ class AppFixesTest extends TestCase
         ])->assertRedirect(route('admin.item.index'))->assertSessionHasNoErrors();
 
         $artwork = Artwork::firstWhere('title', 'New art');
-        $this->assertSame($path, $artwork->video_path);
+        $this->assertTrue($artwork->has_video);
+        $this->assertNotNull($artwork->videoUrl());
+        \Illuminate\Support\Facades\Storage::disk('public')->assertMissing($path); // moved into the library
         $this->assertSame('new-art', $artwork->slug);
         $this->assertTrue($artwork->is_fragile);
         $this->assertNotNull($artwork->published_at);
         $this->assertSame('1500.00', $artwork->mainVariant->price);
         $this->assertSame(['ink'], $artwork->materials->pluck('slug')->all());
-        \Illuminate\Support\Facades\Storage::disk('public')->assertExists($artwork->image_path);
+        $image = $artwork->getFirstMedia('images');
+        \Illuminate\Support\Facades\Storage::disk('originals')->assertExists($image->getPathRelativeToRoot());
+        $this->assertStringContainsString('.webp', $artwork->imageUrl('large'));
         $this->get("/items/{$artwork->id}")->assertOk();
     }
 

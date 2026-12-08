@@ -36,6 +36,15 @@ return [
             'throw' => false,
         ],
 
+        // Full-size uploads (artwork originals). Never served directly: the site shows
+        // the resized, watermarkable copies on the public disk.
+        'originals' => [
+            'driver' => 'local',
+            'root' => storage_path('app/originals'),
+            'visibility' => 'private',
+            'throw' => false,
+        ],
+
         'public' => [
             'driver' => 'local',
             'root' => storage_path('app/public'),

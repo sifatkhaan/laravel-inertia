@@ -82,7 +82,7 @@ class ArtworkController extends Controller
             'is_fragile' => 'boolean',
             'material_ids' => 'array',
             'material_ids.*' => 'exists:materials,id',
-            'image' => 'required|image|mimes:jpeg,png,jpg,gif,webp|max:6048',
+            'image' => 'required|image|mimes:jpeg,png,jpg,webp|max:20480', // 20 MB original
             // Path returned by uploadVideo() (the video is uploaded separately first).
             'video' => ['nullable', 'string', 'max:255', 'regex:/^videos\/[\w\-.]+$/'],
         ]);
@@ -93,8 +93,6 @@ class ArtworkController extends Controller
                 'width', 'height', 'depth', 'unit', 'is_fragile',
             ])->all());
             $artwork->slug = $this->uniqueSlug($validated['title']);
-            $artwork->image_path = $request->file('image')->store('images/artworks', 'public');
-            $artwork->video_path = $validated['video'] ?? null;
             $artwork->has_video = !empty($validated['video']);
             // Created by staff, so it goes live directly; artist uploads get a review queue in Phase 2.
             $artwork->forceFill([
@@ -109,6 +107,13 @@ class ArtworkController extends Controller
                 'price' => $validated['price'], 'stock' => $validated['stock'],
             ]);
             $artwork->materials()->sync($validated['material_ids'] ?? []);
+
+            // Original goes to the private disk; resized WebP copies are made by the queue.
+            $artwork->addMediaFromRequest('image')->toMediaCollection('images');
+            if (!empty($validated['video'])) {
+                // Moves the file uploaded earlier by uploadVideo() into the library.
+                $artwork->addMediaFromDisk($validated['video'], 'public')->toMediaCollection('video');
+            }
         });
 
         return redirect()->route('admin.item.index')->with('success', 'Data saved successfully.');
@@ -116,7 +121,7 @@ class ArtworkController extends Controller
 
     public function uploadVideo(Request $request)
     {
-        $request->validate(['video' => 'required|file|mimes:mp4,mov,avi|max:302400']);
+        $request->validate(['video' => 'required|file|mimes:mp4,mov,avi,webm|max:204800']); // 200 MB
         $path = $request->file('video')->store('videos', 'public');
 
         return response()->json(['path' => $path, 'url' => asset('storage/' . $path)]);

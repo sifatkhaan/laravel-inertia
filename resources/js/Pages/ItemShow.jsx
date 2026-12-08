@@ -1,4 +1,5 @@
-import React, { useReducer } from 'react'
+import React, { useReducer, useState } from 'react'
+import ArtImage from '../components/ArtImage';
 import { Button, Rate } from 'antd';
 import { router } from '@inertiajs/react';
 
@@ -31,6 +32,9 @@ function Detail({ label, value }) {
 
 function ItemShow({ item }) {
     const [state, dispatch] = useReducer(tabReducer, { activeTab: "description" });
+    const gallery = item?.gallery ?? [];
+    const [activeImage, setActiveImage] = useState(0);
+    const mainImage = gallery[activeImage]?.large ?? gallery[activeImage]?.medium ?? item?.image_url;
     const handleBuyNow = () => {
         router.get(`/sell-item/${item.id}`);
     };
@@ -78,9 +82,17 @@ function ItemShow({ item }) {
         <div className='flex w-full justify-center '>
             <div className='w-full md:w-[80%] bg-[#fff6f6e6] px-2'>
                 <div className='md:flex gap-4 items-start'>
-                    <div className={`flex w-full py-2 md:py-5 md:px-2 ${isPortrait ? 'md:w-[60%]' : 'md:w-[70%]'}`}>
-                        {item.image_url && (
-                            <img src={item.image_url} alt={item.title} className="object-cover rounded-md" />
+                    <div className={`w-full py-2 md:py-5 md:px-2 ${isPortrait ? 'md:w-[60%]' : 'md:w-[70%]'}`}>
+                        <ArtImage src={mainImage} alt={item.title} className="object-cover rounded-md w-full" />
+                        {gallery.length > 1 && (
+                            <div className='flex gap-2 mt-2 flex-wrap'>
+                                {gallery.map((image, index) => (
+                                    <button key={index} type="button" onClick={() => setActiveImage(index)}
+                                        className={`w-16 h-16 rounded-sm overflow-hidden border-2 ${index === activeImage ? 'border-lime-600' : 'border-transparent'}`}>
+                                        <ArtImage src={image.thumb} alt="" className="w-full h-full object-cover" />
+                                    </button>
+                                ))}
+                            </div>
                         )}
                     </div>
                     <div className={`py-2 md:py-5 text-gray-700 ${isPortrait ? 'md:w-[40%]' : 'md:w-[25%]'}`}>

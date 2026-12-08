@@ -8,6 +8,16 @@ use Illuminate\Http\Resources\Json\JsonResource;
 /** @mixin \App\Models\Artwork */
 class ArtworkResource extends JsonResource
 {
+    /** "medium" for lists, "large" on the product page. */
+    private string $imageSize = 'medium';
+
+    public function withImageSize(string $size): static
+    {
+        $this->imageSize = $size;
+
+        return $this;
+    }
+
     public function toArray(Request $request): array
     {
         $variant = $this->relationLoaded('mainVariant') ? $this->mainVariant : null;
@@ -25,8 +35,11 @@ class ArtworkResource extends JsonResource
             'unit' => $this->unit,
             'orientation' => $this->orientation,
             'is_fragile' => $this->is_fragile,
-            'image_url' => $this->imageUrl(),
+            // Null while a new upload is still being resized.
+            'image_url' => $this->imageUrl($this->imageSize),
+            'thumb_url' => $this->imageUrl('thumb'),
             'video_url' => $this->videoUrl(),
+            'gallery' => $this->when($this->imageSize === 'large', fn () => $this->imageGallery()),
             'rating_avg' => (float) $this->rating_avg,
             'status' => $this->status?->value,
             'price' => $variant?->price,
@@ -41,7 +54,7 @@ class ArtworkResource extends JsonResource
                 'bio' => $this->artist->bio,
                 'district' => $this->artist->district,
                 'rating_avg' => (float) $this->artist->rating_avg,
-                'image_url' => \App\Support\PublicUrl::for($this->artist->user?->image),
+                'image_url' => $this->artist->user?->avatarUrl(),
             ]),
         ];
     }

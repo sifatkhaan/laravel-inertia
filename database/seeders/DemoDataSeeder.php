@@ -87,13 +87,18 @@ class DemoDataSeeder extends Seeder
                 'height' => $height,
                 'unit' => 'inch',
                 'orientation' => $orientation,
-                'image_path' => $image,
-                'video_path' => $video,
                 'has_video' => $video !== null,
             ]);
             $artwork->forceFill(['status' => ArtworkStatus::Approved, 'reviewed_at' => now(), 'published_at' => now()])->save();
             $artwork->variants()->create(['type' => 'original', 'label' => 'Original', 'price' => $price, 'stock' => $stock]);
             $artwork->materials()->sync([$materials[$material]->id]);
+
+            // Copies of the files in public/; resized versions are made by the queue.
+            foreach (['images' => $image, 'video' => $video] as $collection => $path) {
+                if ($path && is_file(public_path(ltrim($path, '/')))) {
+                    $artwork->addMedia(public_path(ltrim($path, '/')))->preservingOriginal()->toMediaCollection($collection);
+                }
+            }
         }
 
         // Blogs: images are served from storage/app/public, so copy them there.

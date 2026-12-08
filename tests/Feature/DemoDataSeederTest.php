@@ -17,6 +17,7 @@ class DemoDataSeederTest extends TestCase
     public function test_demo_data_seeds_a_browsable_marketplace_and_can_run_twice()
     {
         Storage::fake('public');
+        Storage::fake('originals');
 
         $this->seed(DatabaseSeeder::class);
         $this->seed(DatabaseSeeder::class);
@@ -28,7 +29,9 @@ class DemoDataSeederTest extends TestCase
         $this->assertTrue(ArtistProfile::first()->user->hasRole('artist'));
 
         $artwork = Artwork::firstWhere('slug', 'tree-root');
-        $this->assertNotNull($artwork->video_path);
+        $this->assertNotNull($artwork->videoUrl());
+        $this->assertStringContainsString('.webp', $artwork->imageUrl());
+        $this->assertSame(12, \Spatie\MediaLibrary\MediaCollections\Models\Media::where('collection_name', 'images')->count());
         $this->get("/items/{$artwork->id}")->assertOk()->assertSee('Tree Root');
         $this->get("/category/{$artwork->category->parent_id}")->assertOk()->assertSee('Tree Root');
     }

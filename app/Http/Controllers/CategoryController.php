@@ -17,7 +17,7 @@ class CategoryController extends Controller
             : $category->familyIds();
 
         $query = Artwork::published()
-            ->with('mainVariant')
+            ->with(['mainVariant', 'media'])
             ->whereIn('category_id', $categoryIds);
 
         if (in_array($request->input('orientation'), ['portrait', 'landscape', 'square'], true)) {

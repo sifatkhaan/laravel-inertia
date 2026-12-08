@@ -1,6 +1,7 @@
 
 import { Link, usePage } from '@inertiajs/react'
 import CategoryFilters from '../components/CategoryFilters';
+import ArtImage from '../components/ArtImage';
 import { Drawer, Button } from 'antd';
 import { IoIosArrowBack } from "react-icons/io";
 import { FiMenu } from 'react-icons/fi';
@@ -54,9 +55,9 @@ export default function Category({ filters, items, category }) {
                 <div key={index} className='p-3 bg-white rounded-sm shadow-md  duration-500 hover:scale-105'>
                   <div className="w-full md:w-[95%] flex flex-col">
                     <Link href={`/items/${item.id}`}>
-                      <img
+                      <ArtImage
                         src={item.image_url}
-                        alt=""
+                        alt={item.title}
                         className="w-full h-auto object-cover rounded-md"
                       />
                     </Link>
