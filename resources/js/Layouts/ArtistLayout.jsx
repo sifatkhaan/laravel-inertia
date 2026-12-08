@@ -10,14 +10,16 @@ import {
 } from '@ant-design/icons';
 import { Link, usePage } from '@inertiajs/react';
 import { useT } from '../lib/i18n';
+import Alert from '../components/ui/Alert';
 import PanelLayout from './PanelLayout';
 
 /** Artist panel. Sections that later steps build are listed but greyed out, so artists see what is coming. */
 export default function ArtistLayout({ children }) {
-  const { auth } = usePage().props
+  const { auth, flash } = usePage().props
   const { url } = usePage()
   const { t } = useT()
   const slug = auth?.user?.artist?.slug
+  const path = url.split('?')[0]
 
   const soon = (key, icon, label) => ({
     key, icon, disabled: true,
@@ -26,7 +28,7 @@ export default function ArtistLayout({ children }) {
 
   const navItems = [
     { key: '/artist', icon: <DashboardOutlined />, label: <Link href='/artist'>{t('Overview')}</Link> },
-    soon('artworks', <PictureOutlined />, 'My artworks'),
+    { key: '/artist/artworks', icon: <PictureOutlined />, label: <Link href='/artist/artworks'>{t('My artworks')}</Link> },
     soon('orders', <ShoppingOutlined />, 'Orders'),
     soon('earnings', <WalletOutlined />, 'Earnings and payouts'),
     soon('reviews', <StarOutlined />, 'Reviews'),
@@ -34,8 +36,9 @@ export default function ArtistLayout({ children }) {
   ].filter(Boolean)
 
   return (
-    <PanelLayout homeHref='/artist' label={t('Artist')} items={navItems} selectedKey={url.split('?')[0] === '/artist' ? '/artist' : ''}
+    <PanelLayout homeHref='/artist' label={t('Artist')} items={navItems} selectedKey={path.startsWith('/artist/artworks') ? '/artist/artworks' : path === '/artist' ? '/artist' : ''}
       userMenuItems={[{ key: 'shop', icon: <AppstoreOutlined />, label: <Link href='/profile'>{t('My account')}</Link> }]}>
+      {flash?.success && <Alert tone='success' className='mb-5'>{flash.success}</Alert>}
       {children}
     </PanelLayout>
   )

@@ -1,6 +1,6 @@
 import { Head, Link } from '@inertiajs/react'
 import { Avatar, Tag } from 'antd'
-import { FiAlertTriangle, FiCheckCircle, FiClock, FiExternalLink, FiShield } from 'react-icons/fi'
+import { FiAlertTriangle, FiCheckCircle, FiClock, FiExternalLink, FiPlus, FiShield } from 'react-icons/fi'
 import { useT } from '../../lib/i18n'
 
 const PAYOUT_TYPES = { bkash: 'bKash', nagad: 'Nagad', rocket: 'Rocket', bank: 'Bank account' }
@@ -32,7 +32,6 @@ function Verified({ ok }) {
 }
 
 const NEXT = [
-  ['Add your artworks', 'Upload photos, set prices and send each artwork for review.'],
   ['Receive orders', 'Confirm new orders, pack them safely and hand them to the courier.'],
   ['Get paid', 'See what each sale earned and ask for your money to be sent.'],
 ]
@@ -61,10 +60,16 @@ export default function Dashboard({ artist, stats, commission, balance, fee, pay
             </p>
           </div>
         </div>
+        <div className='flex flex-wrap gap-2'>
+        <Link href='/artist/artworks/create'
+          className='inline-flex items-center justify-center gap-2 rounded bg-clay-600 px-4 py-2 text-sm font-medium text-white shadow-soft hover:bg-clay-700'>
+          <FiPlus aria-hidden /> {t('Add artwork')}
+        </Link>
         <a href={`/artists/${artist.slug}`} target='_blank' rel='noopener'
           className='inline-flex items-center justify-center gap-2 rounded border border-paper-300 px-4 py-2 text-sm font-medium text-ink hover:bg-paper-100'>
           {t('View my public page')} <FiExternalLink aria-hidden />
         </a>
+        </div>
       </div>
 
       <div className='grid grid-cols-2 gap-3 lg:grid-cols-4'>
@@ -151,7 +156,7 @@ export default function Dashboard({ artist, stats, commission, balance, fee, pay
 
       <section className='mt-6 rounded-md border border-dashed border-paper-400 p-4 sm:p-5'>
         <h2 className='text-lg font-semibold'>{t('Coming soon to your dashboard')}</h2>
-        <ol className='mt-3 grid gap-4 sm:grid-cols-3'>
+        <ol className='mt-3 grid gap-4 sm:grid-cols-2'>
           {NEXT.map(([title, text], i) => (
             <li key={title} className='flex gap-3'>
               <span className='flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-sage-50 text-sm font-semibold text-sage-800'>{n(i + 1)}</span>

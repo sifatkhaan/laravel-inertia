@@ -31,8 +31,16 @@ class Artwork extends Model implements HasMedia
     /** Image sizes made from each upload (longest side in pixels, WebP). Biggest first. */
     public const IMAGE_SIZES = ['large' => 1800, 'medium' => 1000, 'thumb' => 400];
 
+    /** Artist upload rules (plan section 8). */
+    public const MAX_IMAGES = 10;
+    public const MAX_IMAGE_KB = 20480;
+    public const MIN_SHORT_SIDE = 1500;
+    public const KINDS = ['painting', 'sketch', 'sculpture', 'photography', 'digital', 'craft'];
+    public const SURFACES = ['paper', 'canvas', 'board', 'wood', 'metal', 'other'];
+
+    // Status, review and counters only ever change through server code, never from a form.
     protected $guarded = ['id', 'status', 'reviewed_by', 'reviewed_at', 'published_at', 'rating_avg',
-        'rating_count', 'views_count', 'sold_count'];
+        'rating_count', 'views_count', 'sold_count', 'rejection_reason', 'submitted_at', 'perceptual_hash'];
 
     protected function casts(): array
     {
@@ -49,7 +57,37 @@ class Artwork extends Model implements HasMedia
             'has_3d' => 'boolean',
             'reviewed_at' => 'datetime',
             'published_at' => 'datetime',
+            'submitted_at' => 'datetime',
         ];
+    }
+
+    /** The artist may change the details and photos only before review, or when the team asked for changes. */
+    public function isEditableByArtist(): bool
+    {
+        return in_array($this->status, [ArtworkStatus::Draft, ArtworkStatus::ChangesRequested], true);
+    }
+
+    /** Price can also change while the artwork is on sale (every change is logged). */
+    public function priceEditableByArtist(): bool
+    {
+        return $this->isEditableByArtist() || $this->status === ArtworkStatus::Approved;
+    }
+
+    /** small / medium / large from the longest side, in cm. */
+    public static function sizeClass(float $width, float $height, ?float $depth, string $unit): string
+    {
+        $longest = max($width, $height, (float) $depth) * ($unit === 'inch' ? 2.54 : 1);
+
+        return $longest < 45 ? 'small' : ($longest < 90 ? 'medium' : 'large');
+    }
+
+    public static function orientationOf(float $width, float $height): string
+    {
+        if ($width <= 0 || $height <= 0 || abs($width - $height) / max($width, $height) <= 0.05) {
+            return 'square';
+        }
+
+        return $width > $height ? 'landscape' : 'portrait';
     }
 
     public function registerMediaCollections(): void

@@ -8,6 +8,7 @@ use App\Http\Controllers\Admin\CouponController;
 use App\Http\Controllers\Admin\ArtworkController as AdminArtworkController;
 use App\Http\Controllers\Artist\ApplicationController as ArtistApplicationController;
 use App\Http\Controllers\Artist\AgreementController as ArtistAgreementController;
+use App\Http\Controllers\Artist\ArtworkController as ArtistArtworkController;
 use App\Http\Controllers\Artist\DashboardController as ArtistDashboardController;
 use App\Http\Controllers\ArtistPageController;
 use App\Http\Controllers\ArtworkController;
@@ -101,6 +102,24 @@ Route::middleware(['auth', 'verified', 'artist'])->prefix('artist')->name('artis
     Route::get('/', [ArtistDashboardController::class, 'index'])->name('dashboard');
     Route::get('/agreement', [ArtistAgreementController::class, 'show'])->name('agreement');
     Route::post('/agreement', [ArtistAgreementController::class, 'store'])->middleware('throttle:10,1,artist-agreement')->name('agreement.accept');
+
+    // The artist's own artworks (step 2.1). The controller scopes every query to this artist.
+    Route::controller(ArtistArtworkController::class)->prefix('artworks')->name('artworks.')->group(function () {
+        Route::get('/', 'index')->name('index');
+        Route::get('/create', 'create')->name('create');
+        Route::get('/earning', 'earning')->middleware('throttle:60,1,artist-earning')->name('earning');
+        Route::post('/', 'store')->middleware('throttle:20,1,artist-artwork')->name('store');
+        Route::get('/{artwork}/edit', 'edit')->whereNumber('artwork')->name('edit');
+        Route::put('/{artwork}', 'update')->whereNumber('artwork')->middleware('throttle:30,1,artist-artwork')->name('update');
+        Route::delete('/{artwork}', 'destroy')->whereNumber('artwork')->middleware('throttle:20,1,artist-artwork')->name('destroy');
+        Route::post('/{artwork}/images', 'uploadImage')->whereNumber('artwork')->middleware('throttle:40,1,artist-artwork-image')->name('images.store');
+        Route::delete('/{artwork}/images/{media}', 'removeImage')->whereNumber(['artwork', 'media'])->middleware('throttle:40,1,artist-artwork-image')->name('images.destroy');
+        Route::post('/{artwork}/images/{media}/main', 'mainImage')->whereNumber(['artwork', 'media'])->middleware('throttle:40,1,artist-artwork-image')->name('images.main');
+        Route::post('/{artwork}/submit', 'submit')->whereNumber('artwork')->middleware('throttle:10,1,artist-artwork-status')->name('submit');
+        Route::post('/{artwork}/withdraw', 'withdraw')->whereNumber('artwork')->middleware('throttle:10,1,artist-artwork-status')->name('withdraw');
+        Route::post('/{artwork}/archive', 'archive')->whereNumber('artwork')->middleware('throttle:10,1,artist-artwork-status')->name('archive');
+        Route::post('/{artwork}/restore', 'restore')->whereNumber('artwork')->middleware('throttle:10,1,artist-artwork-status')->name('restore');
+    });
 });
 
 Route::middleware(['auth', 'admin'])->group(function () {
