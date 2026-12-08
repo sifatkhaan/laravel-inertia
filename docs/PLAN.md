@@ -1,6 +1,6 @@
 # বর্ণবিলাস (Borno Bilash): শিল্পীদের Art Marketplace, পূর্ণাঙ্গ পরিকল্পনা
 
-> অবস্থা: সিদ্ধান্ত নেওয়া হয়েছে (১৩ নম্বর অংশ), কাজ শুরুর অপেক্ষায়।
+> অবস্থা: সিদ্ধান্ত নেওয়া হয়েছে (১৩ নম্বর অংশ), কাজ চলছে। অগ্রগতি: [PROGRESS.md](PROGRESS.md)।
 > তারিখ: 2026-12-08
 
 ---
@@ -173,6 +173,7 @@ Customer                Platform                         Artist               Co
     - Declared value দিয়ে booking, যাতে ক্ষতিপূরণ দাবি করা যায়।
   - Code-এ একটা **courier interface** (`CourierService`) থাকবে, তাই পরে RedX/Paperfly যোগ করা সহজ।
   - শুরুতে admin/artist হাতে tracking নম্বর বসাবে; merchant account হলে API দিয়ে স্বয়ংক্রিয় booking ও tracking।
+- **দামি শিল্পকর্ম** (যেমন ২-৫ লাখ টাকা) সাধারণ courier-এ যাবে না। দাম অনুযায়ী delivery-র স্তর, OTP, বীমা ইত্যাদি: **১৪ নম্বর অংশ** দেখুন।
 
 ---
 
@@ -424,9 +425,72 @@ Demo seeder নতুন কাঠামো অনুযায়ী আবা�
 | ৬ | ভাষা | **বাংলা (default) + English**। |
 | ৭ | Print | ব্যাখ্যা ৪.৩-এ। Database-এ জায়গা রাখা হচ্ছে, ফিচার **পরে (Phase 5, ঐচ্ছিক)**। |
 | ৮ | নাম | **বর্ণবিলাস (Borno Bilash)** |
+| ৯ | দামি শিল্পকর্মের delivery | দাম অনুযায়ী তিন স্তর: সাধারণ courier / courier + বীমা + OTP / বিশেষ হস্তান্তর (white-glove)। দামি জিনিসে COD নয়। বিস্তারিত ১৪ নম্বর অংশে। |
+| ১০ | Platform bypass | যোগাযোগ platform-এর ভেতরে (নম্বর ঢাকা message, দাম প্রস্তাব, দেখার appointment), artist চুক্তিতে non-circumvention ধারা, দামি জিনিসে commission-এর ধাপ বা সর্বোচ্চ সীমা। বিস্তারিত ১৪ নম্বর অংশে। |
 
 **আপনার হাতে যা থাকবে (আমি করতে পারব না):**
 - FFmpeg install (ভিডিও process-এর জন্য), Phase 2-এর আগে।
 - Pathao ও Steadfast-এ merchant account (API key-এর জন্য), Phase 3-এর আগে বা পরে।
 - Merchant bKash/Nagad নম্বর (হাতে payment-এর জন্য)।
 - পরে: trade license ও payment gateway-এর চুক্তি; Terms ও Artist Agreement আইনজীবীকে দিয়ে যাচাই; domain ও hosting।
+
+---
+
+## ১৪. দামি শিল্পকর্ম ও platform bypass (2026-12-08 যোগ হলো)
+
+### ১৪.১ দামি শিল্পকর্মের delivery
+
+সব জিনিস একভাবে পাঠানো হবে না। Artwork-এর দাম দেখে delivery-র **স্তর** নিজে থেকে ঠিক হবে। সীমাগুলো settings-এ বদলানো যাবে।
+
+| স্তর | দাম (শুরুর হিসাব) | কীভাবে |
+|---|---|---|
+| সাধারণ | ৳৫০,০০০-এর নিচে | Pathao/Steadfast, declared value দিয়ে booking |
+| সুরক্ষিত | ৳৫০,০০০ থেকে ৳১,৫০,০০০ | Courier-এর মূল্যবান পণ্যের সেবা + transit বীমা + delivery OTP |
+| বিশেষ হস্তান্তর (white-glove) | ৳১,৫০,০০০-এর উপরে | Courier নয়; platform-এর বিশ্বস্ত প্রতিনিধি বা artist নিজে, সময় ঠিক করে হাতে হাতে |
+
+**নিয়ম:**
+- **Delivery OTP** (সুরক্ষিত ও বিশেষ স্তরে): customer SMS-এ কোড পাবেন, জিনিস খুলে দেখে তবেই কোড দেবেন। কোড ছাড়া shipment "delivered" হবে না।
+- **অবস্থার রেকর্ড:** pack-এর আগে artist ছবি/ভিডিও দেবেন; হস্তান্তরে বাক্স খোলার ভিডিও আর customer-এর "ঠিক আছে" নিশ্চিতকরণ। বিবাদে এটাই প্রমাণ।
+- **বীমা:** বীমা কোম্পানির transit insurance; খরচ order-এ আলাদা লাইনে। Courier-এর নিজের ক্ষতিপূরণের সীমা ওদের সাথে কথা বলে নিশ্চিত করতে হবে।
+- **দামি জিনিসে COD নয়**: শুধু অগ্রিম (ব্যাংক/bKash, পরে gateway)। `order.cod_max_amount` setting আগেই আছে।
+- **Escrow** আরো কড়া: customer-এর "ঠিক আছে" নিশ্চিতকরণ + return window শেষ হলে তবেই artist-এর টাকা উত্তোলনযোগ্য।
+- **দেখে কেনা (ঐচ্ছিক):** customer platform থেকে artist-এর studio বা gallery-তে দেখার সময় বুক করবেন; পছন্দ হলে সেখানেই হস্তান্তর, payment platform-এ।
+
+### ১৪.২ Platform bypass ঠেকানো
+
+১০০% বন্ধ করা যায় না; লক্ষ্য হলো bypass কঠিন, নিয়মবিরুদ্ধ আর অলাভজনক করা।
+
+**ক. যোগাযোগ platform-এর ভেতরে**
+- Artist-এর পাতায় phone, email, ব্যক্তিগত social link দেখানো হবে না।
+- **Platform-এর ভেতরে message**: phone নম্বর, email, "bKash/Nagad করুন" জাতীয় লেখা নিজে থেকে ঢেকে যাবে (`01X********`), admin-এর কাছে সতর্কবার্তা; বারবার হলে account-এ চিহ্ন।
+- **দাম প্রস্তাব (Make an offer):** দর-কষাকষি platform-এর ভেতরে; artist গ্রহণ করলে সেই দামে checkout।
+- **দেখার appointment** platform থেকে বুক (উপরে দেখুন)।
+- প্যাকেট ও invoice-এ পাঠানোর জায়গায় "Borno Bilash"; artist-এর ব্যক্তিগত নম্বর থাকবে না।
+
+**খ. নিয়ম (Artist Agreement)**
+- **Non-circumvention ধারা:** platform থেকে পাওয়া customer-এর সাথে প্রথম যোগাযোগের পর ১২ মাস platform-এর বাইরে লেনদেন নিষেধ। ধরা পড়লে: সতর্কতা → commission জরিমানা → account স্থগিত।
+- Platform-এ দেখানো জিনিস বাইরে বিক্রি হলে artist-কে "অন্যত্র বিক্রি" চিহ্ন দিতে হবে।
+
+**গ. Platform-এ কেনা বেশি লাভজনক করা**
+- Customer-এর জন্য: escrow-তে টাকার নিরাপত্তা, return/refund নিশ্চয়তা, বীমাসহ delivery, আর **QR-যুক্ত সত্যতার সার্টিফিকেট** শুধু platform-এ কেনা জিনিসে (পরে আবার বিক্রিতে কাজে লাগে)।
+- Artist-এর জন্য: **দামি জিনিসে commission-এর ধাপ বা সর্বোচ্চ সীমা** (যেমন ৳১ লাখ পর্যন্ত চুক্তির হার, উপরের অংশে কম হার, অথবা প্রতি জিনিসে সর্বোচ্চ সীমা); শুধু platform-এর বিক্রিই rating, "যাচাইকৃত বিক্রি" আর search-এ উপরে আসায় গোনা হবে।
+
+### ১৪.৩ Database-এ যা যোগ হবে (সংশ্লিষ্ট ধাপে)
+
+| কোথায় | কী |
+|---|---|
+| `shipments` | delivery_tier (`standard`/`secured`/`white_glove`), handover_otp (hashed), otp_verified_at, insurance_fee, insurance_reference, customer_confirmed_at |
+| `offers` | artwork_variant_id, user_id, amount, status (`pending`/`accepted`/`rejected`/`expired`), expires_at |
+| `conversations`, `messages` | customer ও artist-এর কথোপকথন; message-এ body, masked_body, was_flagged |
+| `viewing_appointments` | artwork_id, user_id, place, scheduled_at, status |
+| `artworks` | sold_elsewhere_at |
+| `settings` | delivery.secured_min_amount (৫০০০০), delivery.white_glove_min_amount (১৫০০০০), commission.tiers / commission.max_per_item, bypass.lock_months (১২) |
+
+### ১৪.৪ কোন ধাপে
+
+| কাজ | ধাপ |
+|---|---|
+| দামি জিনিসে commission-এর ধাপ/সর্বোচ্চ সীমা, চুক্তিতে non-circumvention ধারা | 1.7 |
+| দাম অনুযায়ী delivery স্তর, OTP, অবস্থার রেকর্ড, বীমা, দামি জিনিসে COD বন্ধ | 3.8 |
+| Platform-এর ভেতরে message (নম্বর ঢাকা), দাম প্রস্তাব, দেখার appointment | 3.9 |
+| QR সার্টিফিকেট | 5.2 (আগে থেকেই আছে) |
