@@ -2,10 +2,10 @@
 
 পুরো পরিকল্পনা: [PLAN.md](PLAN.md)। প্রতিটা ধাপ শেষ হলে এখানে টিক পড়বে, commit-এর লিংক থাকবে, আর GitHub-এ push হবে।
 
-**অগ্রগতি: 6 / 45 ধাপ (13%)**
+**অগ্রগতি: 7 / 45 ধাপ (16%)**
 
 ```
-[██████░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░] 13%
+[███████░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░] 16%
 ```
 
 হিসাবের নিয়ম: প্রতিটা ধাপ সমান ধরা (মোট ৪৫টা)। কিছু ধাপ বড়, কিছু ছোট, তাই এটা মোটামুটি হিসাব।
@@ -13,7 +13,7 @@
 
 | Phase | শেষ / মোট |
 |---|---|
-| 0. ভিত্তি | 6 / 9 |
+| 0. ভিত্তি | 7 / 9 |
 | 1. Artist onboarding | 0 / 7 |
 | 2. Catalogue ও media | 0 / 8 |
 | 3. কেনাকাটা ও delivery | 0 / 9 |
@@ -33,7 +33,7 @@
 | 0.4 | পুরনো data নতুন কাঠামোয় আনা + নতুন demo seeder | ✅ | `d5786ce` |
 | 0.5 | Auth: register, login, email যাচাই, password reset, profile | ✅ | `0a53114` |
 | 0.6 | Queue + media library (ছবি process-এর ভিত্তি) | ✅ | `2a078d3` |
-| 0.7 | Design system: রং, font, layout, admin theme | ⬜ | |
+| 0.7 | Design system: রং, font, layout, admin theme | ✅ | `1fc9d1e` |
 | 0.8 | দুই ভাষা (বাংলা default + English) | ⬜ | |
 | 0.9 | স্বয়ংক্রিয় backup + activity log | ⬜ | |
 
@@ -117,3 +117,4 @@
 | 2026-12-08 | 0.4 | পুরনো ১২টা item এখন artwork (একই নম্বর, তাই পুরনো লিংক চলে), author থেকে artist, subcategory এখন category-র ভেতরে; পুরনো table মুছে ফেলা। Browser-এ: product পাতায় মাপ, উপকরণ, artist-এর পরিচয় নতুনভাবে; artist-এর phone/email আর দেখায় না; admin-এ নতুন add form |
 | 2026-12-08 | 0.5 | Register, email যাচাই, password ভুলে গেলে reset, profile ও password বদল; email বা mobile নম্বর দিয়ে login; block করা account ঢুকতে পারে না। Browser-এ: উপরে Login/Register, login থাকলে Profile/Logout; নতুন login ও register পাতা |
 | 2026-12-08 | 0.6 | ছবি এখন media library-তে: আসল ছবি private জায়গায় থাকে (কেউ সরাসরি download করতে পারে না), দেখানো হয় ছোট WebP কপি (বড় ১৮০০, মাঝারি ১০০০, ছোট ৪০০ px)। ১২টা ছবির আসল ৫১MB, সব WebP মিলে ৫.৪MB, তাই পাতা অনেক দ্রুত খোলে। ছবি ছোট করার কাজ queue-তে চলে, তাই `php artisan queue:work` চালু রাখতে হয়। Browser-এ: product পাতায় একাধিক ছবি থাকলে নিচে ছোট ছবির সারি; নতুন ছবি তৈরি হতে থাকলে "Image is being prepared…" লেখা (বাংলা হবে ধাপ 0.8-এ) |
+| 2026-12-08 | 0.7 | নতুন "শান্ত গ্যালারি" design: off-white পটভূমি, sage সবুজ, terracotta "কিনুন" বোতাম; শিরোনামে Cormorant/Noto Serif Bengali, লেখায় Inter/Hind Siliguri (font এখন নিজেদের server থেকে আসে)। হোম পাতায় এখন আসল artwork (সবচেয়ে নতুনটা বড় করে, তারপর New arrivals), category ও product পাতা নতুনভাবে, দাম লাখের হিসাবে (৳ 2,50,000)। Admin-ও একই রঙে; admin-এ "Design system" পাতায় সব রং আর বোতাম এক জায়গায় দেখা যায় |
