@@ -10,9 +10,9 @@
     "info": { "bg": "#EAF0F4", "border": "#C7D6E0", "text": "#3B5566" }
   },
   "fonts": {
-    "sans": ["\"Inter Variable\"", "\"Hind Siliguri\"", "system-ui", "-apple-system", "\"Segoe UI\"", "sans-serif"],
+    "sans": ["\"Bangla Digits\"", "\"Inter Variable\"", "\"Hind Siliguri\"", "system-ui", "-apple-system", "\"Segoe UI\"", "sans-serif"],
     "display": ["\"Cormorant Garamond Variable\"", "\"Noto Serif Bengali Variable\"", "Georgia", "serif"],
-    "bangla": ["\"Hind Siliguri\"", "\"Inter Variable\"", "sans-serif"],
+    "bangla": ["\"Bangla Digits\"", "\"Hind Siliguri\"", "\"Inter Variable\"", "sans-serif"],
     "bangla-display": ["\"Noto Serif Bengali Variable\"", "Georgia", "serif"]
   },
   "radius": { "sm": "4px", "DEFAULT": "6px", "md": "8px", "lg": "12px" },

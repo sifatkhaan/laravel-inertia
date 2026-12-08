@@ -6,6 +6,17 @@
 @import '@fontsource/hind-siliguri/bengali-500.css';
 @import '@fontsource/hind-siliguri/bengali-600.css';
 
+/* Bangla digits (০-৯) only, from Noto Sans Bengali: Hind Siliguri's "১" looks cut off.
+   unicode-range keeps every other letter in the main fonts. */
+@font-face {
+  font-family: 'Bangla Digits';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url('../../node_modules/@fontsource-variable/noto-sans-bengali/files/noto-sans-bengali-bengali-wght-normal.woff2') format('woff2-variations');
+  unicode-range: U+09E6-09EF;
+}
+
 
 @tailwind base;
 @tailwind components;
