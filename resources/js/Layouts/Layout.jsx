@@ -42,6 +42,7 @@ export default function Layout({ children }) {
   const nav = [
     { href: '/', label: t('Home') },
     { href: '/blog-list', label: t('Journal') },
+    { href: '/artists/join', label: t('Sell your art') },
     { href: '#', label: t('About') },
     { href: '#', label: t('Contact') },
   ]
@@ -171,6 +172,7 @@ export default function Layout({ children }) {
           <div>
             <p className='eyebrow mb-3 !text-white'>{t('Help')}</p>
             <ul className='space-y-2 text-sm'>
+              <li><Link href="/artists/join" className='hover:text-white'>{t('Sell your art')}</Link></li>
               <li><Link href="#" className='hover:text-white'>{t('Contact us')}</Link></li>
               <li><Link href="#" className='hover:text-white'>{t('Privacy policy')}</Link></li>
               <li><Link href="#" className='hover:text-white'>{t('Terms of service')}</Link></li>

@@ -45,6 +45,25 @@
   html[lang="bn"] .eyebrow {
     @apply text-sm tracking-normal;
   }
+  /* Long legal text (agreements, policies) made from Markdown. */
+  .legal {
+    @apply leading-relaxed text-ink-700;
+  }
+  .legal h2 {
+    @apply mb-2 mt-6 font-sans text-lg font-semibold text-ink first:mt-0;
+  }
+  .legal p {
+    @apply mb-3;
+  }
+  .legal ul {
+    @apply mb-3 list-disc space-y-1.5 pl-5;
+  }
+  .legal strong {
+    @apply font-semibold text-ink;
+  }
+  .legal em {
+    @apply text-sm text-ink-muted;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

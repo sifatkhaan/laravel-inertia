@@ -3,6 +3,7 @@
 use App\Enums\Permission;
 use App\Http\Controllers\Admin\ActivityLogController;
 use App\Http\Controllers\Admin\ArtworkController as AdminArtworkController;
+use App\Http\Controllers\Artist\ApplicationController as ArtistApplicationController;
 use App\Http\Controllers\ArtworkController;
 use App\Http\Controllers\Auth\EmailVerificationController;
 use App\Http\Controllers\Auth\LoginController;
@@ -55,6 +56,21 @@ Route::middleware('auth')->group(function () {
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
     Route::put('/profile/password', [ProfileController::class, 'updatePassword'])->middleware('throttle:6,1')->name('profile.password');
+});
+
+// Becoming an artist (step 1.1). Needs a confirmed email: artists are paid, so the account must be real.
+Route::get('/artists/join', [ArtistApplicationController::class, 'join'])->name('artist.join');
+Route::middleware(['auth', 'verified'])->prefix('artist/apply')->name('artist.apply.')->controller(ArtistApplicationController::class)->group(function () {
+    Route::get('/', 'resume')->name('resume');
+    Route::get('/profile', 'profile')->name('profile');
+    Route::post('/profile', 'saveProfile')->name('profile.save');
+    Route::get('/samples', 'samples')->name('samples');
+    Route::post('/samples', 'saveSamples')->name('samples.save');
+    Route::post('/media', 'upload')->middleware('throttle:60,1')->name('media');
+    Route::delete('/media/{media}', 'removeUpload')->name('media.destroy');
+    Route::get('/agreement', 'agreement')->name('agreement');
+    Route::post('/agreement', 'submit')->middleware('throttle:10,1')->name('agreement.submit');
+    Route::get('/status', 'status')->name('status');
 });
 
 Route::middleware(['auth', 'admin'])->group(function () {

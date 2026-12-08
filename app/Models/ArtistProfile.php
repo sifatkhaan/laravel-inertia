@@ -9,10 +9,20 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Str;
+use Spatie\Image\Enums\Fit;
+use Spatie\MediaLibrary\HasMedia;
+use Spatie\MediaLibrary\InteractsWithMedia;
+use Spatie\MediaLibrary\MediaCollections\Models\Media;
 
-class ArtistProfile extends Model
+class ArtistProfile extends Model implements HasMedia
 {
-    use HasFactory, RecordsActivity;
+    use HasFactory, InteractsWithMedia, RecordsActivity;
+
+    /** Work samples sent with the application. */
+    public const PORTFOLIO_MIN = 3;
+
+    public const PORTFOLIO_MAX = 8;
 
     /** Fields whose changes are written to the activity log. */
     protected function activityAttributes(): array
@@ -33,7 +43,74 @@ class ArtistProfile extends Model
             'is_featured' => 'boolean',
             'reviewed_at' => 'datetime',
             'agreement_accepted_at' => 'datetime',
+            'submitted_at' => 'datetime',
         ];
+    }
+
+    public function registerMediaCollections(): void
+    {
+        $images = ['image/jpeg', 'image/png', 'image/webp'];
+
+        $this->addMediaCollection('photo')->useDisk('public')->singleFile()->acceptsMimeTypes($images);
+        $this->addMediaCollection('cover')->useDisk('public')->singleFile()->acceptsMimeTypes($images);
+        // Samples are artworks too: the original stays private, only resized copies are public.
+        $this->addMediaCollection('portfolio')->useDisk('originals')->storeConversionsOnDisk('public')->acceptsMimeTypes($images);
+    }
+
+    public function registerMediaConversions(?Media $media = null): void
+    {
+        $this->addMediaConversion('square')->performOnCollections('photo')
+            ->fit(Fit::Crop, 400, 400)->format('webp')->quality(82)->queued();
+        $this->addMediaConversion('wide')->performOnCollections('cover')
+            ->fit(Fit::Max, 1800, 1800)->format('webp')->quality(80)->queued();
+        $this->addMediaConversion('medium')->performOnCollections('portfolio')
+            ->fit(Fit::Max, 1000, 1000)->format('webp')->quality(82)->queued();
+        $this->addMediaConversion('thumb')->performOnCollections('portfolio')
+            ->fit(Fit::Max, 400, 400)->format('webp')->quality(80)->queued();
+    }
+
+    /** URL of a resized copy; null while it is still being made. */
+    public static function convertedUrl(?Media $media, string $conversion): ?string
+    {
+        return $media?->hasGeneratedConversion($conversion) ? $media->getUrl($conversion) : null;
+    }
+
+    public function photoUrl(): ?string
+    {
+        return self::convertedUrl($this->getFirstMedia('photo'), 'square');
+    }
+
+    public function coverUrl(): ?string
+    {
+        return self::convertedUrl($this->getFirstMedia('cover'), 'wide');
+    }
+
+    /** A unique, readable address part from the name (Bangla-only names get "artist"). */
+    public static function uniqueSlug(string $name, ?int $ignoreId = null): string
+    {
+        $base = Str::slug(Str::limit($name, 50, '')) ?: 'artist';
+        $slug = $base;
+        for ($i = 2; static::where('slug', $slug)->when($ignoreId, fn ($q) => $q->whereKeyNot($ignoreId))->exists(); $i++) {
+            $slug = "{$base}-{$i}";
+        }
+
+        return $slug;
+    }
+
+    /** The application can still be changed by the artist (not sent, or sent back). */
+    public function isEditable(): bool
+    {
+        return in_array($this->status, [ArtistStatus::Draft, ArtistStatus::Rejected], true);
+    }
+
+    public function hasCompletedProfile(): bool
+    {
+        return filled($this->display_name) && filled($this->bio) && filled($this->district);
+    }
+
+    public function hasCompletedSamples(): bool
+    {
+        return $this->getMedia('photo')->isNotEmpty() && $this->getMedia('portfolio')->count() >= self::PORTFOLIO_MIN;
     }
 
     public function user(): BelongsTo

@@ -11,6 +11,11 @@ class LoginController extends Controller
 {
     public function create()
     {
+        // Coming from "Sell your art": continue to the artist application afterwards.
+        if (request()->boolean('artist')) {
+            session()->put('url.intended', route('artist.apply.resume'));
+        }
+
         return inertia('Auth/Login', ['status' => session('status')]);
     }
 
