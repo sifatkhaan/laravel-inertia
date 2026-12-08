@@ -1,16 +1,16 @@
-import { Link, router, useForm } from '@inertiajs/react'
-import { Button, Col, Input, Progress, Radio, Row, Select, Upload } from 'antd'
+import { Link, useForm } from '@inertiajs/react'
+import { Alert, Button, Col, Input, Progress, Radio, Row, Select, Upload } from 'antd'
 import axios from 'axios';
 import { UploadOutlined } from "@ant-design/icons";
 import React, { useState } from 'react'
-// import route from 'vendor/tightenco/ziggy/src/js';
 const { TextArea } = Input;
 
 function AddItem({ categories, dimensions, authors, materials, media }) {
   const [uploadProgress, setUploadProgress] = useState(0);
   const [uploading, setUploading] = useState(false);
+  const [uploadError, setUploadError] = useState(null);
   const [fileList, setFileList] = useState([]);
-  const [image, setImage] = useState(null);
+  const [videoList, setVideoList] = useState([]);
   const { data, setData, post, errors, processing } = useForm({
     name: '',
     image: null,
@@ -26,10 +26,6 @@ function AddItem({ categories, dimensions, authors, materials, media }) {
     author_id: null,
   })
 
-  const onSearch = (value) => {
-    console.log('search:', value);
-  };
-
   const filterSubCategories = data.category_id ? categories.find((cat) => cat.id == data.category_id)?.subcategories || [] : []
 
   const handleChange = ({ fileList }) => {
@@ -38,71 +34,64 @@ function AddItem({ categories, dimensions, authors, materials, media }) {
     setData('image', latestFile?.originFileObj || null);
   };
 
-  const customRequest = (options) => {
-    setTimeout(() => {
-      options.onSuccess("ok");
-    }, 1000);
-  };
+  // The image is sent with the form; just mark the antd upload as done.
+  const customRequest = ({ onSuccess }) => onSuccess("ok");
 
-  const onFileChange = (info) => {
-    if (info.fileList.length > 0) {
-      setData('video', info.fileList.slice(-1)[0].originFileObj);
-    } else {
+  // Upload the video right away and keep only its stored path in the form.
+  const handleVideoUpload = async ({ file, fileList }) => {
+    if (file.status === 'removed') {
+      setVideoList([]);
       setData('video', null);
+      return;
     }
-  };
-  const handleVideoUpload = async ({ file }) => {
+    const rawFile = file.originFileObj || file;
+    setVideoList(fileList.slice(-1));
+
     const formData = new FormData();
-    formData.append("video", file);
-    console.log(file, 'file')
+    formData.append("video", rawFile);
 
     try {
-      setUploading(true); 
+      setUploading(true);
+      setUploadError(null);
       setUploadProgress(0);
 
-        const res = await axios.post("/admin/item/upload-video", formData, {
-            headers: { "Content-Type": "multipart/form-data" },
-            onUploadProgress: (progressEvent) => {
-                const percent = Math.round((progressEvent.loaded * 100) / progressEvent.total);
-                setUploadProgress(percent)
-            }
-        });
+      const res = await axios.post("/admin/item/upload-video", formData, {
+        onUploadProgress: (progressEvent) => {
+          if (progressEvent.total) {
+            setUploadProgress(Math.round((progressEvent.loaded * 100) / progressEvent.total));
+          }
+        }
+      });
 
-        setData("video", res.data.url); 
-        setUploading(false);
-        return res.data.url;
+      setData("video", res.data.path);
     } catch (error) {
-        console.error("Video upload failed", error);
-        setUploading(false);
-        return null; 
+      setData("video", null);
+      setVideoList([]);
+      setUploadError(error.response?.data?.message || 'Video upload failed');
+    } finally {
+      setUploading(false);
     }
-};
-
-
-
+  };
 
   function onSubmit(e) {
     e.preventDefault()
-    const formData = new FormData();
-    Object.keys(data).forEach((key) => {
-      if (data[key] !== null) {
-        formData.append(key, data[key]);
-      }
-    });
-
-    console.log([...formData]);
-
-    post("store", {
-      data: formData,
-      headers: { "Content-Type": "multipart/form-data" },
-      onProgress: (progress) => {
-        console.log("Upload progress:", progress);
-      },
-    });
+    if (uploading) return;
+    // useForm sends multipart/form-data automatically because `image` is a File.
+    post("/admin/item/store", { forceFormData: true });
   }
+
+  const errorList = Object.values(errors);
 
   return (
     <div>
+      {errorList.length > 0 && (
+        <Alert
+          type="error"
+          className='mb-4'
+          message={<ul className='list-disc pl-4'>{errorList.map((msg) => <li key={msg}>{msg}</li>)}</ul>}
+        />
+      )}
+      {uploadError && <Alert type="error" className='mb-4' message={uploadError} />}
       <form onSubmit={onSubmit} className='block'>
         <Row gutter={{ xs: 8, sm: 16, md: 24, lg: 32 }} className='mb-4'>
           <Col
@@ -128,7 +117,7 @@ function AddItem({ categories, dimensions, authors, materials, media }) {
                   label: category.name
                 }
               })}
-              onChange={(value) => setData('category_id', value)}
+              onChange={(value) => setData((prev) => ({ ...prev, category_id: value, subcategory_id: null }))}
               placeholder='Select Category'
             />
           </Col>
@@ -236,7 +225,7 @@ function AddItem({ categories, dimensions, authors, materials, media }) {
               customRequest={customRequest}
               showUploadList={{ showPreviewIcon: false }}
             >
-              <Button icon={``}>+</Button>
+              <Button>+</Button>
             </Upload>
           </Col>
           <Col span={6}>
@@ -260,7 +249,8 @@ function AddItem({ categories, dimensions, authors, materials, media }) {
           <Col span={6}>
             <Upload
               // listType="picture-card"
-              beforeUpload={() => false} // Prevent default upload
+              beforeUpload={() => false} // upload is handled in handleVideoUpload
+              fileList={videoList}
               onChange={handleVideoUpload}
               maxCount={1}
               accept="video/*"
@@ -277,9 +267,9 @@ function AddItem({ categories, dimensions, authors, materials, media }) {
         <Row gutter={{ xs: 8, sm: 16, md: 24, lg: 32 }} className='my-4'>
           <Col span={24} className='flex justify-end gap-2'>
             <Link href='/admin/items'>
-              <button className='bg-red-500 px-6 py-2 text-white rounded-md' >Close</button>
+              <button type="button" className="bg-red-500 px-6 py-2 text-white rounded-md">Close</button>
             </Link>
-            <button type='submit' className='bg-green-500 px-6 py-2 text-white rounded-md' disabled={processing}>Save</button>
+            <button type="submit" className="bg-green-500 px-6 py-2 text-white rounded-md" disabled={processing || uploading}>Save</button>
           </Col>
         </Row>
       </form>

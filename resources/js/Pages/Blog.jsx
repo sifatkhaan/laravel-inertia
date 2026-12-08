@@ -1,5 +1,4 @@
 import { Link } from '@inertiajs/react'
-import { wrap } from 'lodash';
 import React from 'react'
 
 export default function Blog({ blogs }) {

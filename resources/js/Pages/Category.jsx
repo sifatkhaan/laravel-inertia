@@ -55,7 +55,7 @@ export default function Category({ filters, items, category }) {
                   <div className="w-full md:w-[95%] flex flex-col">
                     <Link href={`/items/${item.id}`}>
                       <img
-                        src={`${item.image}`}
+                        src={item.image_url}
                         alt=""
                         className="w-full h-auto object-cover rounded-md"
                       />

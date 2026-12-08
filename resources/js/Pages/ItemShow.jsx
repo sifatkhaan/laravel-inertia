@@ -17,7 +17,15 @@ function ItemShow({ item }) {
         router.get(`/sell-item/${item.id}`);
     };
 
-    console.log(item, 'item')
+    const rating = item?.author?.author_rating?.rating ?? 0;
+    const stockQty = item?.stock?.quantity;
+    const availability = stockQty == null
+        ? <span className='font-bold text-purple-600'>Demo Work</span>
+        : stockQty <= 0
+            ? <span className='text-red-600'>Out of Stock</span>
+            : stockQty <= 2
+                ? <span className='text-yellow-600'>Low Stock</span>
+                : <span className='text-green-600'>In Stock</span>;
 
     return (
         <div className='flex w-full justify-center '>
@@ -26,7 +34,7 @@ function ItemShow({ item }) {
                     <div className='block md:flex w-full gap-4'>
                         <div className="w-[60%] px-2 py-5 ">
                             <img
-                                src={item.image}
+                                src={item.image_url}
                                 alt=""
                                 className=" object-cover rounded-md"
                             />
@@ -66,21 +74,20 @@ function ItemShow({ item }) {
                             <div className='py-2'>
                                 <div className='flex items-center gap-3 '>
                                     <h2 className='text-2xl font-bold font-noto'>Tk. {item?.price}</h2>
-                                    <h4 className='line-through'>Tk. {item?.price}</h4>
                                 </div>
                                 <div className='flex gap-2 text-sm py-2'>
                                     <span>
-                                        <Rate disabled defaultValue={2} className='text-sm' />
+                                        <Rate disabled value={rating} className='text-sm' />
                                     </span>
-                                    <span>2 Reviews</span>
+                                    <span>Artist rating</span>
                                 </div>
                                 <div >
                                     <span className='font-semibold'>Availability: </span>
-                                    <span className='text-green-600'>In stock</span>
+                                    {availability}
                                 </div>
 
                                 <div className='py-8 flex w-full justify-center'>
-                                    <Button className='bg-lime-600 p-5 px-10 text-white font-bold font-crismo text-lg' onClick={handleBuyNow}>Buy Now</Button>
+                                    <Button className='bg-lime-600 p-5 px-10 text-white font-bold font-crismo text-lg' onClick={handleBuyNow} disabled={stockQty != null && stockQty <= 0}>Buy Now</Button>
                                 </div>
                                 <div className='flex w-full justify-center'>
                                     <Button className='bg-[#E75876] p-5 px-10 text-white font-bold font-crismo text-lg'>Order Now</Button>
@@ -92,7 +99,7 @@ function ItemShow({ item }) {
                     <div className='md:flex gap-4 items-start'>
                         <div className="flex w-full md:w-[70%] py-2 md:py-5 md:px-2">
                             <img
-                                src={item.image}
+                                src={item.image_url}
                                 alt=""
                                 className=" object-cover rounded-md"
                             />
@@ -102,11 +109,11 @@ function ItemShow({ item }) {
                             <div className='border-y-2 py-2 font-crismo text-lg px-4'>
                                 <div className='py-2'>
                                     <span className='font-semibold'>Category: </span>
-                                    <span>{item?.category.name}</span>
+                                    <span>{item?.category?.name}</span>
                                 </div>
                                 <div className='py-2'>
                                     <span className='font-semibold'>Artist: </span>
-                                    <span>{item?.category.name}</span>
+                                    <span>{item?.author?.name ?? 'Unknown'}</span>
                                 </div>
                                 <div className='py-2'>
                                     <span className='font-semibold'>Mode: </span>
@@ -114,7 +121,7 @@ function ItemShow({ item }) {
                                 </div>
                                 <div className='py-2'>
                                     <span className='font-semibold'>Media: </span>
-                                    <span>{item?.media.name}</span>
+                                    <span>{item?.media?.name}</span>
                                 </div>
                                 {/* <div  className='py-2'>
                                 <span className='font-semibold'>Dimension: </span>
@@ -122,27 +129,26 @@ function ItemShow({ item }) {
                             </div> */}
                                 <div className='py-2'>
                                     <span className='font-semibold'>Material: </span>
-                                    <span>{item?.material.name}</span>
+                                    <span>{item?.material?.name}</span>
                                 </div>
                             </div>
                             <div className='py-2 pb-3'>
                                 <div className='flex items-center gap-2'>
                                     <h2 className='text-2xl font-bold font-noto'>Tk. {item?.price}</h2>
-                                    <h4 className='line-through'>Tk. {item?.price}</h4>
                                 </div>
                                 <div className='flex gap-2 text-sm py-2'>
                                     <span>
-                                        <Rate disabled defaultValue={2} className='text-sm' />
+                                        <Rate disabled value={rating} className='text-sm' />
                                     </span>
-                                    <span>2 Reviews</span>
+                                    <span>Artist rating</span>
                                 </div>
                                 <div >
                                     <span className='font-semibold'>Availability: </span>
-                                    <span className='text-green-600'>In stock</span>
+                                    {availability}
                                 </div>
 
                                 <div className='py-4 md:py-8 flex w-full justify-center'>
-                                    <Button className='bg-lime-600 p-5 px-10 text-white font-bold font-crismo text-lg' onClick={handleBuyNow}>Buy Now</Button>
+                                    <Button className='bg-lime-600 p-5 px-10 text-white font-bold font-crismo text-lg' onClick={handleBuyNow} disabled={stockQty != null && stockQty <= 0}>Buy Now</Button>
                                 </div>
                                 {/* <div className='flex w-full justify-center'>
                                     <Button className='bg-[#E75876] p-5 px-10 text-white font-bold font-crismo text-lg'>Order Now</Button>
@@ -165,28 +171,34 @@ function ItemShow({ item }) {
                             }`} onClick={() => dispatch({ type: "SET_TAB", payload: "video" })}>Video</button>
                     </div>
                     {state.activeTab === "author" ? (
-                        <div className='w-full flex items-start gap-3 md:gap-5 my-3 py-2'>
-                            <div>
-                                <img
-                                    src={item.author.image}
-                                    alt=""
-                                    className="w-32 object-cover rounded-sm"
-                                />
+                        item?.author ? (
+                            <div className='w-full flex items-start gap-3 md:gap-5 my-3 py-2'>
+                                {item.author.image && (
+                                    <div>
+                                        <img
+                                            src={item.author.image}
+                                            alt=""
+                                            className="w-32 object-cover rounded-sm"
+                                        />
+                                    </div>
+                                )}
+                                <div className='md:my-3 md:py-5'>
+                                    <p>Name: {item.author.name}</p>
+                                    <p>Rating: {item.author.author_rating?.rating ?? 'Not rated yet'}</p>
+                                    <p>Email: {item.author.email}</p>
+                                    <p>Phone: {item.author.phone}</p>
+                                </div>
                             </div>
-                            <div className='md:my-3 md:py-5'>
-                                <p>Name: {item?.author.name}</p>
-                                <p>Rating: {item?.author?.author_rating?.rating}</p>
-                                <p>Email: {item?.author.email}</p>
-                                <p>Phone: {item?.author.phone}</p></div>
-
-                        </div>
+                        ) : (
+                            <p className='my-3 py-2'>No author information available.</p>
+                        )
                     ) : state.activeTab === "video" ? (
                         <div>
                             <h2 className='py-2'>This is vedio section</h2>
                             <div>
-                                {item?.video ? (
+                                {item?.video_url ? (
                                     <video controls className="w-[600px] h-[400px] object-fillable">
-                                        <source src={item.video} type="video/mp4" />
+                                        <source src={item.video_url} type="video/mp4" />
                                         Your browser does not support the video tag.
                                     </video>
                                 ) : (
@@ -230,7 +242,7 @@ function ItemShow({ item }) {
                                 </div>
                                 <div  className='py-2'>
                                     <span className='font-semibold'>Availability: </span>
-                                 {item?.stock?.quantity === 0 ? <span>No Stock</span> : item?.stock?.quantity <= 2 ?  <span className='text-yellow-600'>Low Stock</span> : item?.stock?.quantity >= 3 ? <span className='text-green-600'>In Stock</span> : <span className='font-bold text-purple-600'>Demo Work</span>}
+                                 {availability}
                                 </div>
                             </div>
                         </div>

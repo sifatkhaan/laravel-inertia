@@ -23,20 +23,36 @@ export default function Layout({ children }) {
     setIsSideMenuOpen(false);
   };
 
-  const { categories } = usePage().props
-  const { auth } = usePage().props;
+  const { categories = [], auth, errors } = usePage().props
+  const isAdmin = auth?.user?.role === 'admin'
 
   const items = categories.map((category) => ({
     key: category.id,
     label: <Link href={`/category/${category.id}`}>{category.name}</Link>,
     children: category.sub_categories?.map((sub) => ({
       key: sub.id,
-      label: <Link href={`/category/${category.id}?sub=${sub.id}`}>{sub.name}</Link>,
+      label: <Link href={`/category/${category.id}?subcategory_id=${sub.id}`}>{sub.name}</Link>,
     }))
   }))
 
+  const buttonClass = "bg-purple-400 px-3 rounded-md shadow-md text-base hover:bg-purple-500 py-0.5"
+  const authButton = isAdmin ? (
+    <Link className="hover:text-purple-200" href="/admin/dashboard">
+      <button className={buttonClass}>Admin</button>
+    </Link>
+  ) : auth?.user ? (
+    <Link as="button" method="post" href="/logout" className={buttonClass}>Logout</Link>
+  ) : (
+    <Link className="hover:text-purple-200" href="/login">
+      <button className={buttonClass}>Login</button>
+    </Link>
+  )
+
   return (
     <>
+      {errors?.access && (
+        <div className='bg-red-100 text-red-700 text-center py-1'>{errors.access}</div>
+      )}
       <div className='flex flex-col min-h-screen '>
         <div className='flex justify-end md:justify-normal'>
           <header className='hidden md:flex bg-lime-700 w-full justify-center items-center h-14 text-white text-xl'>
@@ -55,21 +71,8 @@ export default function Layout({ children }) {
                   </a>
                 </Dropdown>
               </div>
-              <Link className='hover:text-purple-200' href="/blogs/create">Create</Link>
-              {auth?.user ? (
-                <Link className="hover:text-purple-200" href="/admin/dashboard">
-                  <button className="bg-purple-400 px-3 rounded-md shadow-md text-base hover:bg-purple-500 py-0.5">
-                    Admin
-                  </button>
-                </Link>
-
-              ) : (
-                <Link className="hover:text-purple-200" href="/login">
-                  <button className="bg-purple-400 px-3 rounded-md shadow-md text-base hover:bg-purple-500 py-0.5">
-                    Login
-                  </button>
-                </Link>
-              )}
+              {isAdmin && <Link className='hover:text-purple-200' href="/blogs/create">Create</Link>}
+              {authButton}
             </nav>
           </header>
 
@@ -114,24 +117,13 @@ export default function Layout({ children }) {
                       </a>
                     </Dropdown>
                   </div>
-                  <div className='border-b border-white py-1'>
-                    <Link className='hover:text-purple-200' href="/blogs/create">Create</Link>
-                  </div>
+                  {isAdmin && (
+                    <div className='border-b border-white py-1'>
+                      <Link className='hover:text-purple-200' href="/blogs/create">Create</Link>
+                    </div>
+                  )}
                   <div className='py-4'>
-                    {auth?.user ? (
-                      <Link className="hover:text-purple-200" href="/admin/dashboard">
-                        <button className="bg-purple-400 px-3 rounded-md shadow-md text-base hover:bg-purple-500 py-0.5">
-                          Admin
-                        </button>
-                      </Link>
-
-                    ) : (
-                      <Link className="hover:text-purple-200" href="/login">
-                        <button className="bg-purple-400 px-3 rounded-md shadow-md text-base hover:bg-purple-500 py-0.5">
-                          Login
-                        </button>
-                      </Link>
-                    )}
+                    {authButton}
                   </div>
                 </nav>
               </header>

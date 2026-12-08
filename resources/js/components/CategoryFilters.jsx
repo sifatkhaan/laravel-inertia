@@ -1,48 +1,46 @@
-import { useState, useCallback  } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { Slider, ConfigProvider } from 'antd';
 import { router } from '@inertiajs/react';
 import debounce from "lodash/debounce";
 
-function CategoryFilters({ filters, categoryId }) {
+const DEFAULT_RANGE = [100, 3000];
 
-  const [subCategory, setSubCategory] = useState(filters.sub_category_id || '');
-  const [isPortrait, setIsPortrait] = useState(filters.isPortrait || '');
-  const [author, setAuthor] = useState(filters.author || '');
-  const [range, setRange] = useState([500, 2500]);
+function CategoryFilters({ filters = {}, categoryId }) {
+  const subCategory = filters.subcategory_id || '';
+  const [isPortrait, setIsPortrait] = useState(filters.isPortrait ?? '');
+  const [range, setRange] = useState([
+    Number(filters.price_min ?? DEFAULT_RANGE[0]),
+    Number(filters.price_max ?? DEFAULT_RANGE[1]),
+  ]);
 
-
-  const applyFilters = useCallback(
-    debounce((newFilters) => {
+  const applyFilters = useMemo(
+    () => debounce((newFilters) => {
       router.get(`/category/${categoryId}`, newFilters, {
         preserveState: true,
         replace: true,
       });
-    }, 500), // Delay API call for 500ms
+    }, 500),
     [categoryId]
   );
 
+  useEffect(() => () => applyFilters.cancel(), [applyFilters]);
+
   const handleFilterChange = (key, value) => {
+    const nextPortrait = key === 'isPortrait' ? value : isPortrait;
+    const nextRange = key === 'price' ? value : range;
+
+    if (key === 'isPortrait') setIsPortrait(value);
+    if (key === 'price') setRange(value);
+
     const newFilters = {
       subcategory_id: subCategory,
-      isPortrait: key === 'isPortrait' ? value : isPortrait,
-      author: author,
-      price_min: key === 'price' ? value[0] : range[0],
-      price_max: key === 'price' ? value[1] : range[1],
+      isPortrait: nextPortrait,
+      price_min: nextRange[0],
+      price_max: nextRange[1],
     };
-
-    if (key === 'isPortrait') {
-      setIsPortrait(value);
-    }
-    if (key === 'price') {
-      setRange(value);
-    }
     const cleanedFilters = Object.fromEntries(
       Object.entries(newFilters).filter(([_, v]) => v !== '' && v !== null && v !== undefined)
     );
-    // router.get(`/category/${categoryId}`, cleanedFilters, {
-    //   preserveState: true, // Keeps UI state
-    //   replace: true, // Updates URL without full page reload
-    // });
     applyFilters(cleanedFilters);
   };
 
@@ -50,19 +48,25 @@ function CategoryFilters({ filters, categoryId }) {
     components: {
       Slider: {
         trackBg: '#68a010',
-        trackHoverBg: '#a7e239', // Changes the track (filled part) color
+        trackHoverBg: '#a7e239',
       },
     },
   };
 
+  const modeButton = (value, label) => (
+    <button
+      className={`rounded-md shadow-md p-1 px-2 ${String(isPortrait) === value ? 'bg-yellow-500' : 'bg-yellow-300'}`}
+      onClick={() => handleFilterChange('isPortrait', String(isPortrait) === value ? '' : value)}
+    >{label}</button>
+  );
+
   return (
     <div>
       <div className="my-5 py-2">
-       
         <h3 className='font-semibold text-gray-700'>Mode : </h3>
         <div className='flex gap-2'>
-          <button className='bg-yellow-300 rounded-md shadow-md p-1 px-2' onClick={() => handleFilterChange('isPortrait', '0')}>Landscape</button>
-          <button className='bg-yellow-300 rounded-md shadow-md p-1 px-2' onClick={() => handleFilterChange('isPortrait', '1')}>Portrait</button>
+          {modeButton('0', 'Landscape')}
+          {modeButton('1', 'Portrait')}
         </div>
       </div>
       <div>
@@ -70,11 +74,10 @@ function CategoryFilters({ filters, categoryId }) {
         <ConfigProvider theme={theme}>
           <Slider
             range
-            defaultValue={[500, 2500]}
             value={range}
-            min={100}
-            max={3000}
-            onChange={(value)=>handleFilterChange('price', value)}
+            min={DEFAULT_RANGE[0]}
+            max={DEFAULT_RANGE[1]}
+            onChange={(value) => handleFilterChange('price', value)}
           />
         </ConfigProvider>
       </div>

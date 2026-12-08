@@ -1,92 +1,73 @@
-import { Link, router } from '@inertiajs/react';
+import { Link, router, usePage } from '@inertiajs/react';
 import { EyeOutlined } from '@ant-design/icons';
-import { Input, Pagination, Table } from 'antd';
-import React, { useEffect, useState } from 'react'
+import { Alert, Input, Pagination, Table } from 'antd';
+import React, { useEffect, useRef, useState } from 'react'
 
 function ItemList({ adminItems, search, sortBy: initialSortBy, sortOrder: initialSortOrder }) {
-
+  const { flash } = usePage().props
   const [searchTerm, setSearchTerm] = useState(search || "");
   const [sortBy, setSortBy] = useState(initialSortBy || 'id');
   const [sortOrder, setSortOrder] = useState(initialSortOrder || 'desc');
   const [currentPage, setCurrentPage] = useState(adminItems?.current_page || 1);
+  const isFirstRender = useRef(true);
 
   useEffect(() => {
+    // The server already rendered the first page; only reload on changes.
+    if (isFirstRender.current) {
+      isFirstRender.current = false;
+      return;
+    }
     const delayDebounce = setTimeout(() => {
-      router.get("/admin/items", { search: searchTerm, sortBy, sortOrder, page:currentPage }, { preserveState: true, replace: true });
+      router.get("/admin/items", { search: searchTerm, sortBy, sortOrder, page: currentPage }, { preserveState: true, replace: true });
     }, 600);
     return () => clearTimeout(delayDebounce);
   }, [searchTerm, sortBy, sortOrder, currentPage]);
 
-  console.log(adminItems, 'data')
-  // console.log(sortBy, sortOrder, 'search')
+  const sortOrderFor = (field) =>
+    sortBy === field ? (sortOrder === 'asc' ? 'ascend' : 'descend') : null;
 
   const columns = [
-    {
-      title: 'SL',
-      dataIndex: 'id',
-      sorter: true,
-    },
-    {
-      title: 'Name',
-      dataIndex: 'name',
-    },
-    {
-      title: 'Category',
-      dataIndex: 'categoryName',
-    },
-    {
-      title: 'Sub Category',
-      dataIndex: 'subcategoryName',
-    },
+    { title: 'SL', dataIndex: 'id', sorter: true, sortOrder: sortOrderFor('id') },
+    { title: 'Name', dataIndex: 'name', sorter: true, sortOrder: sortOrderFor('name') },
+    { title: 'Category', dataIndex: 'categoryName' },
+    { title: 'Sub Category', dataIndex: 'subcategoryName' },
     {
       title: 'Is Portrait',
       dataIndex: 'is_portrait',
-      render: (record) => {
-        return record === 0 ? "No" : "Yes"
-      }
+      render: (value) => (value ? "Yes" : "No"),
     },
-    {
-      title: 'Price',
-      dataIndex: 'price',
-    },
-    {
-      title: 'Material',
-      dataIndex: 'materialsName',
-    },
-    {
-      title: 'Height',
-      dataIndex: 'height',
-    },
-    {
-      title: 'Width',
-      dataIndex: 'width',
-    },
+    { title: 'Price', dataIndex: 'price', sorter: true, sortOrder: sortOrderFor('price') },
+    { title: 'Material', dataIndex: 'materialsName' },
+    { title: 'Height', dataIndex: 'height' },
+    { title: 'Width', dataIndex: 'width' },
     {
       title: 'Action',
       dataIndex: 'id',
-      render: (record) => (
-        <div>
-          <Link href={`#`}>
-            <EyeOutlined />
-          </Link>
-        </div>
+      key: 'action',
+      render: (id) => (
+        <Link href={`/items/${id}`}>
+          <EyeOutlined />
+        </Link>
       )
     },
   ]
 
   const onTableChange = (pagination, filter, sorter) => {
     const { order, field } = sorter;
-    // console.log(order, field);
-    setSortBy(field);
-    setSortOrder(order === 'ascend' ? 'ASC' : 'DESC');
+    if (!order) {
+      // Sorting cleared: back to default.
+      setSortBy('id');
+      setSortOrder('desc');
+    } else {
+      setSortBy(field);
+      setSortOrder(order === 'ascend' ? 'asc' : 'desc');
+    }
+    setCurrentPage(1);
   };
-  const handlePageChange = (page) => {
-    setCurrentPage(page);
-};
-
 
   return (
     <div>
+      {flash?.success && <Alert type="success" message={flash.success} showIcon className='mb-2' />}
       <div className='flex justify-between items-center my-2 py-2'>
         <div>
           <Link href='/admin/item/create' className='bg-slate-500 rounded-sm shadow-md text-center text-white p-1 px-2'>
@@ -97,7 +78,10 @@ function ItemList({ adminItems, search, sortBy: initialSortBy, sortOrder: initia
           <Input
             type='text'
             value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
+            onChange={(e) => {
+              setSearchTerm(e.target.value);
+              setCurrentPage(1);
+            }}
             placeholder="Search items..."
           />
         </div>
@@ -105,11 +89,9 @@ function ItemList({ adminItems, search, sortBy: initialSortBy, sortOrder: initia
       <div>
         <Table
           columns={columns}
-          //  rowKey={(record) => record.login.uuid}
-          // onTableChange={onTableChange}
+          rowKey="id"
           dataSource={adminItems?.data}
           pagination={false}
-          //  loading={loading}
           onChange={onTableChange}
         />
       </div>
@@ -118,7 +100,7 @@ function ItemList({ adminItems, search, sortBy: initialSortBy, sortOrder: initia
           current={adminItems?.current_page}
           total={adminItems?.total}
           pageSize={adminItems?.per_page}
-          onChange={handlePageChange}
+          onChange={setCurrentPage}
           showSizeChanger={false}
           style={{ marginTop: 20, textAlign: "center" }}
         />

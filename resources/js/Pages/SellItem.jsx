@@ -24,12 +24,11 @@ function SellItem({ item }) {
             const res = await axios.post('/sell-item', {
                 item_id: item.id,
                 quantity,
-                total_price: parseFloat(item.price)
             });
             alert(res.data.message);
             router.reload();
         } catch (error) {
-            alert(error.response?.data?.error || 'Something went wrong')
+            alert(error.response?.data?.error || error.response?.data?.message || 'Something went wrong')
         }
         setLoading(false);
 
@@ -46,12 +45,13 @@ function SellItem({ item }) {
                         </div>
                         <div className='grid grid-cols-3 w-full justify-between items-center py-3'>
                             <div className='w-20 md:w-32'>
-                                <Image
-                                    src={item.image}
-                                    alt=""
-                                    // width={90}
-                                    className="object-cover rounded-sm"
-                                />
+                                {item.image_url && (
+                                    <Image
+                                        src={item.image_url}
+                                        alt=""
+                                        className="object-cover rounded-sm"
+                                    />
+                                )}
                             </div>
                             <div>
                                 <h2>{item.name}</h2>
@@ -60,8 +60,9 @@ function SellItem({ item }) {
                                 <input
                                     type="number"
                                     min="1"
+                                    max={item.stock?.quantity || undefined}
                                     value={quantity}
-                                    onChange={(e) => setQuantity(parseInt(e.target.value))}
+                                    onChange={(e) => setQuantity(Math.max(1, parseInt(e.target.value, 10) || 1))}
                                     className="md:max-w-full max-w-[90px] border p-2"
                                 />
                             </div>

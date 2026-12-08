@@ -1,12 +1,12 @@
 import { usePage } from '@inertiajs/react'
 import React from 'react'
+
 function Dashboard() {
-    const {auth} = usePage().props
-    console.log(auth, 'auth')
+    const { auth } = usePage().props
     return (
         <div>
             <h1 className="text-3xl font-bold">Admin Dashboard</h1>
-            <p>Welcome, {auth.user.name}!</p>
+            <p>Welcome, {auth?.user?.name}!</p>
         </div>
     )
 }
