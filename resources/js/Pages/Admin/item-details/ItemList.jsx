@@ -1,10 +1,11 @@
 import { Link, router, usePage } from '@inertiajs/react';
+import { can, PERMISSIONS } from '../../../lib/permissions';
 import { EyeOutlined } from '@ant-design/icons';
 import { Alert, Input, Pagination, Table } from 'antd';
 import React, { useEffect, useRef, useState } from 'react'
 
 function ItemList({ adminItems, search, sortBy: initialSortBy, sortOrder: initialSortOrder }) {
-  const { flash } = usePage().props
+  const { flash, auth } = usePage().props
   const [searchTerm, setSearchTerm] = useState(search || "");
   const [sortBy, setSortBy] = useState(initialSortBy || 'id');
   const [sortOrder, setSortOrder] = useState(initialSortOrder || 'desc');
@@ -70,9 +71,11 @@ function ItemList({ adminItems, search, sortBy: initialSortBy, sortOrder: initia
       {flash?.success && <Alert type="success" message={flash.success} showIcon className='mb-2' />}
       <div className='flex justify-between items-center my-2 py-2'>
         <div>
-          <Link href='/admin/item/create' className='bg-slate-500 rounded-sm shadow-md text-center text-white p-1 px-2'>
-            + Add New
-          </Link>
+          {can(auth?.user, PERMISSIONS.MANAGE_CATALOG) && (
+            <Link href='/admin/item/create' className='bg-slate-500 rounded-sm shadow-md text-center text-white p-1 px-2'>
+              + Add New
+            </Link>
+          )}
         </div>
         <div>
           <Input

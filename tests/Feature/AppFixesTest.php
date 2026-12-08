@@ -26,7 +26,7 @@ class AppFixesTest extends TestCase
 
     private function admin(): User
     {
-        return User::factory()->create(['role' => 'admin']);
+        return User::factory()->admin()->create();
     }
 
     private function makeItem(array $attrs = [], ?int $stock = 5): Item
@@ -56,7 +56,7 @@ class AppFixesTest extends TestCase
 
     public function test_non_admin_is_redirected_from_admin_pages()
     {
-        $user = User::factory()->create(['role' => 'user']);
+        $user = User::factory()->customer()->create();
 
         $this->actingAs($user)->get('/admin/dashboard')
             ->assertRedirect(route('index'))
@@ -87,7 +87,7 @@ class AppFixesTest extends TestCase
 
     public function test_login_regenerates_session_and_redirects_admin()
     {
-        $admin = User::factory()->create(['role' => 'admin', 'password' => bcrypt('secret123')]);
+        $admin = User::factory()->admin()->create(['password' => 'secret123']);
 
         $this->post('/login', ['email' => $admin->email, 'password' => 'secret123'])
             ->assertRedirect(route('admin.dashboard'));

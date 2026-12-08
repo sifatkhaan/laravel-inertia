@@ -24,7 +24,7 @@ class AuthController extends Controller
             $request->session()->regenerate();
 
             $user = Auth::user();
-            return redirect()->intended(route($user->role === 'admin' ? 'admin.dashboard' : 'index'));
+            return redirect()->intended(route($user->canAccessAdminPanel() ? 'admin.dashboard' : 'index'));
         }
 
         return back()->withErrors(['email' => 'Invalid credentials'])->onlyInput('email');

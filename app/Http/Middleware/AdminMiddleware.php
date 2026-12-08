@@ -4,20 +4,16 @@ namespace App\Http\Middleware;
 
 use Closure;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
 
+/**
+ * Lets through users who may use the admin panel (admins and moderators).
+ * Individual admin actions are further limited with `permission:` middleware.
+ */
 class AdminMiddleware
 {
-    /**
-     * Allow the request through only for admin users.
-     *
-     * @param  \Illuminate\Http\Request  $request
-     * @param  \Closure(\Illuminate\Http\Request): (\Illuminate\Http\Response|\Illuminate\Http\RedirectResponse)  $next
-     * @return \Illuminate\Http\Response|\Illuminate\Http\RedirectResponse
-     */
     public function handle(Request $request, Closure $next)
     {
-        if (Auth::check() && Auth::user()->role === 'admin') {
+        if ($request->user()?->canAccessAdminPanel()) {
             return $next($request);
         }
 

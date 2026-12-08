@@ -39,7 +39,10 @@ class HandleInertiaRequests extends Middleware
         return array_merge(parent::share($request), [
             'auth' => [
                 'user' => fn () => $request->user()
-                    ? $request->user()->only('id', 'name', 'email', 'role')
+                    ? $request->user()->only('id', 'name', 'email') + [
+                        'roles' => $request->user()->getRoleNames(),
+                        'permissions' => $request->user()->getAllPermissions()->pluck('name'),
+                    ]
                     : null,
             ],
             'flash' => [

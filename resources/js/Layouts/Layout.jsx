@@ -1,5 +1,6 @@
 
 import { Link, usePage } from '@inertiajs/react'
+import { can, PERMISSIONS } from '../lib/permissions'
 import { Dropdown, Space, Button, Drawer } from 'antd';
 import React, { useEffect, useState } from 'react'
 import { FaChevronDown } from 'react-icons/fa';
@@ -24,7 +25,8 @@ export default function Layout({ children }) {
   };
 
   const { categories = [], auth, errors } = usePage().props
-  const isAdmin = auth?.user?.role === 'admin'
+  const isAdmin = can(auth?.user, PERMISSIONS.ACCESS_ADMIN_PANEL)
+  const canCreateBlog = can(auth?.user, PERMISSIONS.MANAGE_CONTENT)
 
   const items = categories.map((category) => ({
     key: category.id,
@@ -71,7 +73,7 @@ export default function Layout({ children }) {
                   </a>
                 </Dropdown>
               </div>
-              {isAdmin && <Link className='hover:text-purple-200' href="/blogs/create">Create</Link>}
+              {canCreateBlog && <Link className='hover:text-purple-200' href="/blogs/create">Create</Link>}
               {authButton}
             </nav>
           </header>
@@ -117,7 +119,7 @@ export default function Layout({ children }) {
                       </a>
                     </Dropdown>
                   </div>
-                  {isAdmin && (
+                  {canCreateBlog && (
                     <div className='border-b border-white py-1'>
                       <Link className='hover:text-purple-200' href="/blogs/create">Create</Link>
                     </div>

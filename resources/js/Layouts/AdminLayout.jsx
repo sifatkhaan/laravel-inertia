@@ -9,6 +9,7 @@ import {
   VideoCameraOutlined,
 } from '@ant-design/icons';
 import { Link, router, usePage } from "@inertiajs/react";
+import { can, PERMISSIONS } from '../lib/permissions';
 import { Avatar, Button, Dropdown, Layout, Menu, theme } from 'antd';
 const { Header, Sider, Content } = Layout;
 
@@ -37,8 +38,9 @@ function AdminLayout({ children }) {
   const navItems = [
     { key: '/admin/dashboard', icon: <DashboardOutlined />, label: <Link href='/admin/dashboard'>Dashboard</Link> },
     { key: '/admin/items', icon: <VideoCameraOutlined />, label: <Link href='/admin/items'>Items</Link> },
-    { key: '/blogs/create', icon: <FileAddOutlined />, label: <Link href='/blogs/create'>New Blog</Link> },
-  ];
+    can(auth?.user, PERMISSIONS.MANAGE_CONTENT) &&
+      { key: '/blogs/create', icon: <FileAddOutlined />, label: <Link href='/blogs/create'>New Blog</Link> },
+  ].filter(Boolean);
   const selectedKey = navItems.find((item) => url.startsWith(item.key))?.key
     ?? (url.startsWith('/admin/item') ? '/admin/items' : '/admin/dashboard');
 

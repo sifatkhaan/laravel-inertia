@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\Permission;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\BlogController;
 use App\Http\Controllers\CategoryController;
@@ -31,13 +32,17 @@ Route::middleware(['auth', 'admin'])->group(function () {
         return Inertia::render('Admin/Dashboard');
     })->name('admin.dashboard');
     Route::get('/admin/items', [ItemController::class, 'adminIndex'])->name('admin.item.index');
-    Route::get('/admin/item/create', [ItemController::class, 'create'])->name('admin.item.create');
-    Route::post('/admin/item/store', [ItemController::class, 'store'])->name('admin.item.store');
-    Route::post('/admin/item/upload-video', [ItemController::class, 'uploadVideo'])->name('admin.item.uploadVideo');
 
-    // Creating blogs is an admin action.
-    Route::get('/blogs/create', [BlogController::class, 'create'])->name('blogs.create');
-    Route::post('/blogs', [BlogController::class, 'store'])->name('blogs.store');
+    Route::middleware('permission:' . Permission::ManageCatalog->value)->group(function () {
+        Route::get('/admin/item/create', [ItemController::class, 'create'])->name('admin.item.create');
+        Route::post('/admin/item/store', [ItemController::class, 'store'])->name('admin.item.store');
+        Route::post('/admin/item/upload-video', [ItemController::class, 'uploadVideo'])->name('admin.item.uploadVideo');
+    });
+
+    Route::middleware('permission:' . Permission::ManageContent->value)->group(function () {
+        Route::get('/blogs/create', [BlogController::class, 'create'])->name('blogs.create');
+        Route::post('/blogs', [BlogController::class, 'store'])->name('blogs.store');
+    });
 });
 
 // Public pages

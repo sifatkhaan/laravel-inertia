@@ -1,0 +1,14 @@
+// Mirrors App\Enums\Permission names shared by HandleInertiaRequests.
+export const PERMISSIONS = {
+  ACCESS_ADMIN_PANEL: 'access admin panel',
+  MANAGE_CATALOG: 'manage catalog',
+  MANAGE_CONTENT: 'manage content',
+}
+
+export function can(user, permission) {
+  return Boolean(user?.permissions?.includes(permission))
+}
+
+export function hasRole(user, role) {
+  return Boolean(user?.roles?.includes(role))
+}
