@@ -1,0 +1,110 @@
+# বর্ণবিলাস: কাজের অগ্রগতি
+
+পুরো পরিকল্পনা: [PLAN.md](PLAN.md)। প্রতিটা ধাপ শেষ হলে এখানে টিক পড়বে, commit-এর লিংক থাকবে, আর GitHub-এ push হবে।
+
+**অগ্রগতি: 1 / 43 ধাপ (2%)**
+
+```
+[█░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░] 2%
+```
+
+হিসাবের নিয়ম: প্রতিটা ধাপ সমান ধরা (মোট ৪৩টা)। কিছু ধাপ বড়, কিছু ছোট, তাই এটা মোটামুটি হিসাব।
+চিহ্ন: ✅ শেষ · 🔄 চলছে · ⬜ বাকি · ⏸️ আপনার কাছ থেকে কিছু দরকার
+
+| Phase | শেষ / মোট |
+|---|---|
+| 0. ভিত্তি | 1 / 9 |
+| 1. Artist onboarding | 0 / 6 |
+| 2. Catalogue ও media | 0 / 8 |
+| 3. কেনাকাটা ও delivery | 0 / 7 |
+| 4. টাকার হিসাব | 0 / 3 |
+| 5. আস্থা ও বাড়তি | 0 / 5 |
+| 6. Launch | 0 / 5 |
+
+---
+
+## Phase 0: ভিত্তি
+
+| # | ধাপ | অবস্থা | Commit |
+|---|---|---|---|
+| 0.1 | Laravel 12 + Inertia 2-এ upgrade, নতুন app কাঠামো, GD/intl চালু | ✅ | `6135f1d` |
+| 0.2 | Role ও permission (customer, artist, admin, moderator) | ⬜ | |
+| 0.3 | নতুন database কাঠামো (সব মূল table ও model) | ⬜ | |
+| 0.4 | পুরনো data নতুন কাঠামোয় আনা + নতুন demo seeder | ⬜ | |
+| 0.5 | Auth: register, login, email যাচাই, password reset, profile | ⬜ | |
+| 0.6 | Queue + media library (ছবি process-এর ভিত্তি) | ⬜ | |
+| 0.7 | Design system: রং, font, layout, admin theme | ⬜ | |
+| 0.8 | দুই ভাষা (বাংলা default + English) | ⬜ | |
+| 0.9 | স্বয়ংক্রিয় backup + activity log | ⬜ | |
+
+## Phase 1: Artist onboarding
+
+| # | ধাপ | অবস্থা | Commit |
+|---|---|---|---|
+| 1.1 | Artist sign up (ধাপে ধাপে profile ফর্ম) + Artist Agreement | ⬜ | |
+| 1.2 | Payout তথ্য: bKash/Nagad/Rocket/ব্যাংক (encrypted) | ⬜ | |
+| 1.3 | NID যাচাই (private ফাইল) | ⬜ | |
+| 1.4 | Registration fee ৳১০০০ (বকেয়া/মওকুফ) + coupon | ⬜ | |
+| 1.5 | Admin: artist approve/reject, artist অনুযায়ী commission | ⬜ | |
+| 1.6 | Artist dashboard কাঠামো + public artist page | ⬜ | |
+
+## Phase 2: Catalogue ও media
+
+| # | ধাপ | অবস্থা | Commit |
+|---|---|---|---|
+| 2.1 | Artist-এর artwork যোগ/সম্পাদনা (draft → review-এ পাঠানো) | ⬜ | |
+| 2.2 | ছবি process: সাইজ, WebP, watermark, রং, duplicate hash | ⬜ | |
+| 2.3 | ভিডিও process (FFmpeg) | ⏸️ FFmpeg install দরকার | |
+| 2.4 | 3D model viewer + 360° spin | ⬜ | |
+| 2.5 | Admin artwork approval queue (+ duplicate সতর্কতা) | ⬜ | |
+| 2.6 | Storefront: তালিকা, সব filter, sort | ⬜ | |
+| 2.7 | Product page: gallery, ভিডিও, 3D, artist card, সম্পর্কিত কাজ | ⬜ | |
+| 2.8 | Search + SEO (slug, meta, Facebook preview, sitemap) | ⬜ | |
+
+## Phase 3: কেনাকাটা ও delivery
+
+| # | ধাপ | অবস্থা | Commit |
+|---|---|---|---|
+| 3.1 | Cart ও wishlist | ⬜ | |
+| 3.2 | ঠিকানা + shipping charge (ঢাকা/বাইরে, fragile) | ⬜ | |
+| 3.3 | Checkout: COD + হাতে bKash/Nagad | ⏸️ merchant নম্বর দরকার | |
+| 3.4 | Order → artist অনুযায়ী shipment ভাগ, admin payment যাচাই | ⬜ | |
+| 3.5 | Artist fulfilment: confirm, pack (ছবি), courier, tracking | ⬜ | |
+| 3.6 | Customer account: order, tracking, invoice | ⬜ | |
+| 3.7 | Notification: email + SMS | ⬜ | |
+
+## Phase 4: টাকার হিসাব
+
+| # | ধাপ | অবস্থা | Commit |
+|---|---|---|---|
+| 4.1 | Commission + artist ledger | ⬜ | |
+| 4.2 | Escrow + payout request ও admin payout | ⬜ | |
+| 4.3 | Return ও refund | ⬜ | |
+
+## Phase 5: আস্থা ও বাড়তি
+
+| # | ধাপ | অবস্থা | Commit |
+|---|---|---|---|
+| 5.1 | Review (verified purchase) + প্রশ্নোত্তর | ⬜ | |
+| 5.2 | Copyright report + Certificate of Authenticity | ⬜ | |
+| 5.3 | Artist follow + customer coupon | ⬜ | |
+| 5.4 | Report ও CSV export | ⬜ | |
+| 5.5 | (ঐচ্ছিক) Print/limited edition + custom commission | ⬜ | |
+
+## Phase 6: Launch
+
+| # | ধাপ | অবস্থা | Commit |
+|---|---|---|---|
+| 6.1 | Legal page + CMS (banner, page, blog) | ⬜ | |
+| 6.2 | Payment gateway (SSLCommerz/bKash) | ⏸️ merchant চুক্তি দরকার | |
+| 6.3 | Courier API (Steadfast/Pathao) স্বয়ংক্রিয় booking | ⏸️ merchant account দরকার | |
+| 6.4 | Security ও performance review | ⬜ | |
+| 6.5 | Production server-এ deploy | ⏸️ domain/hosting দরকার | |
+
+---
+
+## ইতিহাস
+
+| তারিখ | ধাপ | কী হলো |
+|---|---|---|
+| 2026-12-08 | 0.1 | Laravel 9 → 12, Inertia 1 → 2, Vite 6, নতুন app কাঠামো |
