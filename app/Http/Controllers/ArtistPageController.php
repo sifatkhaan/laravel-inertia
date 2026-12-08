@@ -3,7 +3,6 @@
 namespace App\Http\Controllers;
 
 use App\Enums\ArtistStatus;
-use App\Http\Controllers\Artist\ApplicationController;
 use App\Http\Resources\ArtworkResource;
 use App\Models\ArtistProfile;
 use App\Models\Artwork;
@@ -13,7 +12,8 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * Public artist page (step 1.6): /artists/{slug}. Only approved artists are shown; anyone else is a plain 404,
- * so the page never tells whether an application exists. No email, phone or payout details here.
+ * so the page never tells whether an application exists. No email, phone, payout details, website or social links:
+ * buyers reach artists only through the platform (plan section 14.2). Admins still see the links when reviewing.
  */
 class ArtistPageController extends Controller
 {
@@ -38,10 +38,6 @@ class ArtistPageController extends Controller
                 'place' => collect([Bangladesh::districtName($artist->district), Bangladesh::divisionName($artist->division)])->filter()->join(', '),
                 'bio' => $artist->bio,
                 'story' => $artist->story,
-                'website' => self::safeUrl($artist->website),
-                'social_links' => (object) collect($artist->social_links ?? [])
-                    ->only(ApplicationController::SOCIAL_NETWORKS)
-                    ->map(fn ($url) => self::safeUrl($url))->filter()->all(),
                 'rating' => (float) $artist->rating_avg,
                 'ratings' => (int) $artist->rating_count,
                 'followers' => (int) $artist->followers_count,
@@ -94,11 +90,5 @@ class ArtistPageController extends Controller
                 'followers_count' => DB::table('artist_follows')->where('artist_profile_id', $locked->id)->count(),
             ]);
         });
-    }
-
-    /** Only http(s) links reach the page (checked on save too), so no javascript: or data: links. */
-    private static function safeUrl(?string $url): ?string
-    {
-        return $url && preg_match('#^https?://#i', $url) && filter_var($url, FILTER_VALIDATE_URL) ? $url : null;
     }
 }

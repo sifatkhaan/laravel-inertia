@@ -5,6 +5,8 @@ namespace App\Http\Controllers\Artist;
 use App\Http\Controllers\Controller;
 use App\Models\ArtistProfile;
 use App\Models\Artwork;
+use App\Services\ArtistAgreement;
+use App\Services\Commission;
 use App\Support\Bangladesh;
 use Illuminate\Http\Request;
 
@@ -14,7 +16,7 @@ use Illuminate\Http\Request;
  */
 class DashboardController extends Controller
 {
-    public function index(Request $request)
+    public function index(Request $request, Commission $commission, ArtistAgreement $agreement)
     {
         /** @var ArtistProfile $artist */
         $artist = $request->attributes->get('artistProfile');
@@ -37,7 +39,16 @@ class DashboardController extends Controller
                 'rating' => (float) $artist->rating_avg,
                 'ratings' => (int) $artist->rating_count,
             ],
-            'commission' => ['rate' => $rate, 'keep' => 100 - $rate],
+            'commission' => [
+                'rate' => $rate,
+                'keep' => 100 - $rate,
+                // Bands only ever lower the artist's own rate.
+                'tiers' => array_map(fn ($tier) => ['above' => $tier['above'], 'rate' => min($tier['rate'], $rate)], Commission::tiers()),
+                'max_per_item' => Commission::maxPerItem(),
+                'examples' => $commission->examples($rate),
+            ],
+            'agreementCurrent' => $agreement->isAcceptedBy($artist),
+            'lockMonths' => Commission::lockMonths(),
             'balance' => ['available' => $artist->availableBalance(), 'total' => $artist->balance()],
             'fee' => $fee ? [
                 'status' => $fee->status->value,

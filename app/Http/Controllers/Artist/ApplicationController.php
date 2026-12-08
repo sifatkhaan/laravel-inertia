@@ -35,6 +35,8 @@ class ApplicationController extends Controller
     {
         return inertia('Artist/Join', [
             'commission' => (float) Setting::get('commission.minimum_rate', 15),
+            'tiers' => \App\Services\Commission::tiers(),
+            'maxPerItem' => \App\Services\Commission::maxPerItem(),
             'fee' => (float) $fees->amount(),
             'application' => $this->profileOf($request)?->status?->value,
         ]);

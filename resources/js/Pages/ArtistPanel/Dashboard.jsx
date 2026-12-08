@@ -1,6 +1,6 @@
 import { Head, Link } from '@inertiajs/react'
 import { Avatar, Tag } from 'antd'
-import { FiCheckCircle, FiClock, FiExternalLink } from 'react-icons/fi'
+import { FiAlertTriangle, FiCheckCircle, FiClock, FiExternalLink, FiShield } from 'react-icons/fi'
 import { useT } from '../../lib/i18n'
 
 const PAYOUT_TYPES = { bkash: 'bKash', nagad: 'Nagad', rocket: 'Rocket', bank: 'Bank account' }
@@ -37,12 +37,19 @@ const NEXT = [
   ['Get paid', 'See what each sale earned and ask for your money to be sent.'],
 ]
 
-export default function Dashboard({ artist, stats, commission, balance, fee, payout, identity_verified }) {
+export default function Dashboard({ artist, stats, commission, balance, fee, payout, identity_verified, agreementCurrent, lockMonths }) {
   const { t, n, taka, date } = useT()
 
   return (
     <div>
       <Head title={t('Artist dashboard')} />
+
+      {!agreementCurrent && (
+        <div role='alert' className='mb-6 flex flex-col gap-3 rounded-md border border-warning-text/30 bg-warning-bg p-4 text-warning-text sm:flex-row sm:items-center sm:justify-between'>
+          <p className='flex items-start gap-2'><FiAlertTriangle aria-hidden className='mt-1 shrink-0' /> {t('The Artist Agreement has changed. Please read it and accept the new terms.')}</p>
+          <Link href='/artist/agreement' className='shrink-0 rounded bg-ink px-4 py-2 text-center text-sm font-medium text-white hover:bg-ink-800'>{t('Read the agreement')}</Link>
+        </div>
+      )}
 
       <div className='mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between'>
         <div className='flex min-w-0 items-center gap-4'>
@@ -74,6 +81,12 @@ export default function Dashboard({ artist, stats, commission, balance, fee, pay
           <h2 className='mb-2 text-lg font-semibold'>{t('Your terms')}</h2>
           <Row label={t('Commission per sale')}>{n(commission.rate)}%</Row>
           <Row label={t('You keep')}>{n(commission.keep)}%</Row>
+          {commission.tiers.map((tier) => (
+            <Row key={tier.above} label={t('On the part of a price above :amount', { amount: taka(tier.above) })}>{n(tier.rate)}%</Row>
+          ))}
+          {commission.max_per_item !== null && (
+            <Row label={t('Most commission on one artwork')}>{taka(commission.max_per_item)}</Row>
+          )}
           <Row label={t('Registration fee')}>
             {!fee ? '—'
               : fee.status === 'paid' ? t('Paid')
@@ -100,6 +113,41 @@ export default function Dashboard({ artist, stats, commission, balance, fee, pay
           <p className='mt-2 text-sm text-ink-muted'>{t('To change these, please contact us. We check every change before money is sent.')}</p>
         </section>
       </div>
+
+      <section className='mt-6 rounded-md border border-paper-300 p-4 sm:p-5'>
+        <h2 className='text-lg font-semibold'>{t('What you get from a sale')}</h2>
+        <p className='mt-1 text-sm text-ink-muted'>{t('Examples with your rate. Expensive work pays a lower commission.')}</p>
+        <div className='mt-3 overflow-x-auto'>
+          <table className='w-full text-sm'>
+            <thead>
+              <tr className='border-b border-paper-300 text-left text-ink-muted'>
+                <th scope='col' className='py-2 pr-3 font-medium'>{t('Price')}</th>
+                <th scope='col' className='py-2 pr-3 text-right font-medium'>{t('Commission')}</th>
+                <th scope='col' className='py-2 text-right font-medium'>{t('You get')}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {commission.examples.map((row) => (
+                <tr key={row.price} className='border-b border-paper-200 last:border-0'>
+                  <td className='whitespace-nowrap py-2 pr-3'>{taka(row.price)}</td>
+                  <td className='py-2 pr-3 text-right text-ink-muted'>{taka(row.commission)}<span className='block text-xs'>{n(row.rate)}%</span></td>
+                  <td className='py-2 text-right font-semibold'>{taka(row.earning)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section className='mt-6 flex gap-3 rounded-md border border-sage-200 bg-sage-50 p-4 sm:p-5'>
+        <FiShield aria-hidden className='mt-1 shrink-0 text-xl text-sage-700' />
+        <div>
+          <h2 className='text-lg font-semibold'>{t('Sell only through Borno Bilash')}</h2>
+          <p className='mt-1 text-sm text-ink-muted'>
+            {t('For :months months after a buyer finds you here, every sale to them goes through Borno Bilash. Do not share your phone number or payment numbers with buyers. Only sales here count for your rating and search position.', { months: n(lockMonths) })}
+          </p>
+        </div>
+      </section>
 
       <section className='mt-6 rounded-md border border-dashed border-paper-400 p-4 sm:p-5'>
         <h2 className='text-lg font-semibold'>{t('Coming soon to your dashboard')}</h2>

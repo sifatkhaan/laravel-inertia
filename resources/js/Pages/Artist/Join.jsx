@@ -18,7 +18,7 @@ const STEPS = [
     ['Accept the agreement', 'Then our team reviews your application.'],
 ];
 
-export default function Join({ commission, fee, application }) {
+export default function Join({ commission, tiers = [], maxPerItem = null, fee, application }) {
     const { t, n, taka } = useT();
     const { auth } = usePage().props;
 
@@ -78,6 +78,18 @@ export default function Join({ commission, fee, application }) {
                                 <dt className="text-ink-muted">{t('Commission on each sale')}</dt>
                                 <dd className="font-semibold">{t('from :rate%', { rate: n(commission) })}</dd>
                             </div>
+                            {tiers.map((tier) => (
+                                <div key={tier.above} className="flex justify-between gap-4 py-3">
+                                    <dt className="text-ink-muted">{t('On the part of a price above :amount', { amount: taka(tier.above) })}</dt>
+                                    <dd className="shrink-0 font-semibold">{n(tier.rate)}%</dd>
+                                </div>
+                            ))}
+                            {maxPerItem !== null && (
+                                <div className="flex justify-between gap-4 py-3">
+                                    <dt className="text-ink-muted">{t('Most commission on one artwork')}</dt>
+                                    <dd className="shrink-0 font-semibold">{taka(maxPerItem)}</dd>
+                                </div>
+                            )}
                             <div className="flex justify-between gap-4 py-3">
                                 <dt className="text-ink-muted">{t('Registration fee (one time)')}</dt>
                                 <dd className="font-semibold">{taka(fee)}</dd>

@@ -5,6 +5,7 @@ export const PERMISSIONS = {
   MANAGE_CATALOG: 'manage catalog',
   MANAGE_CONTENT: 'manage content',
   MANAGE_COUPONS: 'manage coupons',
+  MANAGE_SETTINGS: 'manage settings',
   VIEW_ACTIVITY_LOG: 'view activity log',
 }
 

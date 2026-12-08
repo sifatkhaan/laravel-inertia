@@ -3,9 +3,11 @@
 use App\Enums\Permission;
 use App\Http\Controllers\Admin\ActivityLogController;
 use App\Http\Controllers\Admin\ArtistController as AdminArtistProfileController;
+use App\Http\Controllers\Admin\CommissionSettingsController;
 use App\Http\Controllers\Admin\CouponController;
 use App\Http\Controllers\Admin\ArtworkController as AdminArtworkController;
 use App\Http\Controllers\Artist\ApplicationController as ArtistApplicationController;
+use App\Http\Controllers\Artist\AgreementController as ArtistAgreementController;
 use App\Http\Controllers\Artist\DashboardController as ArtistDashboardController;
 use App\Http\Controllers\ArtistPageController;
 use App\Http\Controllers\ArtworkController;
@@ -97,6 +99,8 @@ Route::middleware(['auth', 'verified'])->prefix('artist/apply')->name('artist.ap
 // The artist's own panel (step 1.6): approved artists only, checked on every request.
 Route::middleware(['auth', 'verified', 'artist'])->prefix('artist')->name('artist.')->group(function () {
     Route::get('/', [ArtistDashboardController::class, 'index'])->name('dashboard');
+    Route::get('/agreement', [ArtistAgreementController::class, 'show'])->name('agreement');
+    Route::post('/agreement', [ArtistAgreementController::class, 'store'])->middleware('throttle:10,1,artist-agreement')->name('agreement.accept');
 });
 
 Route::middleware(['auth', 'admin'])->group(function () {
@@ -129,6 +133,12 @@ Route::middleware(['auth', 'admin'])->group(function () {
                 Route::put('/{artist}/fee', 'fee')->whereNumber('artist')->middleware('throttle:20,1,admin-artist')->name('fee');
             });
         });
+
+    // Commission rules move money for every sale: password asked again first.
+    Route::middleware(['permission:' . Permission::ManageSettings->value, 'password.confirm'])->group(function () {
+        Route::get('/admin/settings/commission', [CommissionSettingsController::class, 'edit'])->name('admin.settings.commission');
+        Route::put('/admin/settings/commission', [CommissionSettingsController::class, 'update'])->middleware('throttle:10,1,admin-commission')->name('admin.settings.commission.update');
+    });
 
     Route::middleware('permission:' . Permission::ManageCoupons->value)->group(function () {
         Route::get('/admin/coupons', [CouponController::class, 'index'])->name('admin.coupons.index');

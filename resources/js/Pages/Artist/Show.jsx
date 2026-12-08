@@ -1,30 +1,18 @@
 import { Head, router } from '@inertiajs/react'
 import { useState } from 'react'
 import { Rate } from 'antd'
-import { FaBehance, FaFacebookF, FaInstagram, FaYoutube } from 'react-icons/fa'
-import { FiGlobe, FiHeart, FiMapPin } from 'react-icons/fi'
+import { FiHeart, FiMapPin } from 'react-icons/fi'
 import ArtworkCard from '../../components/ArtworkCard'
 import Button from '../../components/ui/Button'
 import Container from '../../components/ui/Container'
 import Pagination from '../../components/ui/Pagination'
 import { useT } from '../../lib/i18n'
 
-const NETWORKS = {
-  facebook: [FaFacebookF, 'Facebook'],
-  instagram: [FaInstagram, 'Instagram'],
-  youtube: [FaYoutube, 'YouTube'],
-  behance: [FaBehance, 'Behance'],
-}
-
-// Links the artist added: opened in a new tab, with no referrer and no ranking credit.
-const outside = { target: '_blank', rel: 'noopener noreferrer nofollow ugc' }
-
 export default function ArtistShow({ artist, artworks, following, isOwn, auth }) {
   const { t, n } = useT()
   const [busy, setBusy] = useState(false)
   const [storyOpen, setStoryOpen] = useState(false)
   const items = artworks.data ?? []
-  const links = Object.entries(artist.social_links ?? {}).filter(([key]) => NETWORKS[key])
 
   const toggleFollow = () => {
     const options = { preserveScroll: true, onStart: () => setBusy(true), onFinish: () => setBusy(false) }
@@ -44,7 +32,7 @@ export default function ArtistShow({ artist, artworks, following, isOwn, auth })
   )
 
   const description = (artist.bio ?? '').slice(0, 160)
-  const hasAbout = Boolean(artist.bio || artist.story || artist.website || links.length)
+  const hasAbout = Boolean(artist.bio || artist.story)
 
   return (
     <div>
@@ -96,25 +84,6 @@ export default function ArtistShow({ artist, artworks, following, isOwn, auth })
                   <button type='button' onClick={() => setStoryOpen(!storyOpen)} className='mt-2 text-sm font-medium text-sage-700 underline'>
                     {storyOpen ? t('Show less') : t('Read more')}
                   </button>
-                )}
-              </div>
-            )}
-            {(links.length > 0 || artist.website) && (
-              <div className='mt-5 flex flex-wrap gap-2'>
-                {links.map(([key, url]) => {
-                  const [Icon, name] = NETWORKS[key]
-                  return (
-                    <a key={key} href={url} {...outside} aria-label={name} title={name}
-                      className='flex h-10 w-10 items-center justify-center rounded-full border border-paper-300 text-ink-muted hover:border-sage-600 hover:text-sage-700'>
-                      <Icon aria-hidden />
-                    </a>
-                  )
-                })}
-                {artist.website && (
-                  <a href={artist.website} {...outside}
-                    className='flex h-10 items-center gap-2 rounded-full border border-paper-300 px-4 text-sm text-ink-muted hover:border-sage-600 hover:text-sage-700'>
-                    <FiGlobe aria-hidden /> {t('Website')}
-                  </a>
                 )}
               </div>
             )}

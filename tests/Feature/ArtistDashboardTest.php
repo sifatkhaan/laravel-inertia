@@ -76,7 +76,8 @@ class ArtistDashboardTest extends TestCase
             ->assertInertia(fn (Assert $page) => $page->component('Artist/Show')
                 ->where('artist.name', $profile->display_name)
                 ->where('artist.artworks', 2)
-                ->where('artist.website', 'https://example.com')
+                ->missing('artist.website')
+                ->missing('artist.social_links')
                 ->has('artworks.data', 2)
                 ->where('following', false)
                 ->where('isOwn', false));
@@ -90,17 +91,15 @@ class ArtistDashboardTest extends TestCase
         $this->get('/artists/join')->assertOk()->assertInertia(fn (Assert $page) => $page->component('Artist/Join'));
     }
 
-    public function test_only_web_links_are_shown()
+    public function test_no_contact_links_on_the_public_page()
     {
-        $profile = $this->artist(attributes: ['website' => 'javascript:alert(1)']);
-        $profile->forceFill(['social_links' => [
-            'facebook' => 'https://facebook.com/nila', 'instagram' => 'javascript:alert(1)', 'tiktok' => 'https://tiktok.com/@x',
-        ]])->save();
+        $profile = $this->artist(attributes: ['website' => 'https://nila.example']);
+        $profile->forceFill(['social_links' => ['facebook' => 'https://facebook.com/nila']])->save();
 
-        $this->get('/artists/' . $profile->slug)->assertOk()
-            ->assertInertia(fn (Assert $page) => $page
-                ->where('artist.website', null)
-                ->where('artist.social_links', ['facebook' => 'https://facebook.com/nila']));
+        $response = $this->get('/artists/' . $profile->slug)->assertOk();
+        // Buyers reach artists only through the platform (plan 14.2).
+        $this->assertStringNotContainsString('nila.example', $response->getContent());
+        $this->assertStringNotContainsString('facebook.com/nila', $response->getContent());
     }
 
     public function test_reserved_words_never_become_an_artist_address()
