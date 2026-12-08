@@ -8,7 +8,9 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use App\Support\PublicUrl;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Artwork extends Model
@@ -43,12 +45,31 @@ class Artwork extends Model
 
     public function category(): BelongsTo
     {
-        return $this->belongsTo(category::class);
+        return $this->belongsTo(Category::class);
     }
 
     public function variants(): HasMany
     {
         return $this->hasMany(ArtworkVariant::class);
+    }
+
+    /** The original (or else the first active) variant: the one sold by default. */
+    public function mainVariant(): HasOne
+    {
+        return $this->hasOne(ArtworkVariant::class)->ofMany(
+            ['id' => 'min'],
+            fn ($q) => $q->where('is_active', true)->where('type', 'original'),
+        );
+    }
+
+    public function imageUrl(): ?string
+    {
+        return PublicUrl::for($this->image_path);
+    }
+
+    public function videoUrl(): ?string
+    {
+        return PublicUrl::for($this->video_path);
     }
 
     public function materials(): BelongsToMany

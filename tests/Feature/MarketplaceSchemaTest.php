@@ -12,7 +12,7 @@ use App\Models\ArtistRegistration;
 use App\Models\ArtistTransaction;
 use App\Models\Artwork;
 use App\Models\ArtworkVariant;
-use App\Models\category;
+use App\Models\Category;
 use App\Models\Material;
 use App\Models\Order;
 use App\Models\PayoutMethod;
@@ -118,8 +118,8 @@ class MarketplaceSchemaTest extends TestCase
 
     public function test_category_tree_and_published_scope()
     {
-        $parent = category::create(['name' => 'Painting', 'slug' => 'painting']);
-        $child = category::create(['name' => 'Watercolor', 'slug' => 'watercolor', 'parent_id' => $parent->id]);
+        $parent = Category::create(['name' => 'Painting', 'slug' => 'painting']);
+        $child = Category::create(['name' => 'Watercolor', 'slug' => 'watercolor', 'parent_id' => $parent->id]);
 
         $draft = Artwork::factory()->create(['category_id' => $child->id]);
         $live = Artwork::factory()->published()->create(['category_id' => $child->id]);

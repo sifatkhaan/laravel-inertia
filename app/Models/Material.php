@@ -16,10 +16,4 @@ class Material extends Model
     {
         return $this->belongsToMany(Artwork::class);
     }
-
-    // Old structure, kept until step 0.4.
-    public function items()
-    {
-        return $this->hasMany(Item::class);
-    }
 }

@@ -31,7 +31,7 @@ export default function Layout({ children }) {
   const items = categories.map((category) => ({
     key: category.id,
     label: <Link href={`/category/${category.id}`}>{category.name}</Link>,
-    children: category.sub_categories?.map((sub) => ({
+    children: category.children?.map((sub) => ({
       key: sub.id,
       label: <Link href={`/category/${category.id}?subcategory_id=${sub.id}`}>{sub.name}</Link>,
     }))

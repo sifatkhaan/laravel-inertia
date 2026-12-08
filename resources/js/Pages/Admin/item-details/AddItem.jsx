@@ -1,34 +1,50 @@
 import { Link, useForm } from '@inertiajs/react'
-import { Alert, Button, Col, Input, Progress, Radio, Row, Select, Upload } from 'antd'
+import { Alert, Button, Checkbox, Col, Input, InputNumber, Progress, Radio, Row, Select, Upload } from 'antd'
 import axios from 'axios';
 import { UploadOutlined } from "@ant-design/icons";
 import React, { useState } from 'react'
 const { TextArea } = Input;
 
-function AddItem({ categories, dimensions, authors, materials, media }) {
+const SURFACES = ['paper', 'canvas', 'board', 'wood', 'metal', 'other'];
+
+function Field({ label, children }) {
+  return (
+    <label className='block'>
+      <span className='block text-sm text-gray-600 mb-1'>{label}</span>
+      {children}
+    </label>
+  );
+}
+
+function AddItem({ categories, artists, materials }) {
   const [uploadProgress, setUploadProgress] = useState(0);
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState(null);
   const [fileList, setFileList] = useState([]);
   const [videoList, setVideoList] = useState([]);
+  const [parentCategoryId, setParentCategoryId] = useState(null);
   const { data, setData, post, errors, processing } = useForm({
-    name: '',
-    image: null,
-    price: 0,
-    description: '',
+    title: '',
+    artist_profile_id: null,
     category_id: null,
-    is_portrait: 0,
+    price: null,
+    stock: 1,
+    description: '',
+    surface: null,
+    orientation: 'landscape',
+    width: null,
+    height: null,
+    depth: null,
+    unit: 'inch',
+    is_fragile: false,
+    material_ids: [],
+    image: null,
     video: null,
-    subcategory_id: null,
-    media_id: null,
-    material_id: null,
-    dimension_id: null,
-    author_id: null,
   })
 
-  const filterSubCategories = data.category_id ? categories.find((cat) => cat.id == data.category_id)?.subcategories || [] : []
+  const subCategories = categories.find((cat) => cat.id === parentCategoryId)?.children || [];
 
-  const handleChange = ({ fileList }) => {
+  const handleImageChange = ({ fileList }) => {
     const latestFile = fileList.slice(-1)[0];
     setFileList(fileList.slice(-1));
     setData('image', latestFile?.originFileObj || null);
@@ -76,11 +92,11 @@ function AddItem({ categories, dimensions, authors, materials, media }) {
   function onSubmit(e) {
     e.preventDefault()
     if (uploading) return;
-    // useForm sends multipart/form-data automatically because `image` is a File.
     post("/admin/item/store", { forceFormData: true });
   }
 
   const errorList = Object.values(errors);
+  const gutter = { xs: 8, sm: 16, md: 24, lg: 32 };
 
   return (
     <div>
@@ -93,178 +109,163 @@ function AddItem({ categories, dimensions, authors, materials, media }) {
       )}
       {uploadError && <Alert type="error" className='mb-4' message={uploadError} />}
       <form onSubmit={onSubmit} className='block'>
-        <Row gutter={{ xs: 8, sm: 16, md: 24, lg: 32 }} className='mb-4'>
-          <Col
-            span={6}
-          >
-            <Input
-              type="text"
-              // className='border border-gray-700'
-              value={data.name}
-              onChange={(e) => setData('name', e.target.value)}
-              placeholder='Enter Name'
-            />
+        <Row gutter={gutter} className='mb-4'>
+          <Col span={6}>
+            <Field label="Title">
+              <Input value={data.title} onChange={(e) => setData('title', e.target.value)} placeholder='Artwork title' />
+            </Field>
           </Col>
           <Col span={6}>
-            <Select
-              showSearch
-              type="text"
-              className='w-full'
-              value={data.category_id}
-              options={categories?.map((category) => {
-                return {
-                  value: category.id,
-                  label: category.name
-                }
-              })}
-              onChange={(value) => setData((prev) => ({ ...prev, category_id: value, subcategory_id: null }))}
-              placeholder='Select Category'
-            />
+            <Field label="Artist">
+              <Select
+                showSearch
+                optionFilterProp="label"
+                className='w-full'
+                value={data.artist_profile_id}
+                options={artists.map((artist) => ({ value: artist.id, label: artist.display_name }))}
+                onChange={(value) => setData('artist_profile_id', value)}
+                placeholder='Select artist'
+              />
+            </Field>
           </Col>
           <Col span={6}>
-            <Select
-              showSearch
-              type="text"
-              className='w-full'
-              value={data.subcategory_id}
-              options={filterSubCategories?.map((subcategory) => {
-                return {
-                  value: subcategory.id,
-                  label: subcategory.name
-                }
-              })}
-              onChange={(value) => setData('subcategory_id', value)}
-              placeholder='Select sub Category'
-            />
+            <Field label="Category">
+              <Select
+                className='w-full'
+                value={parentCategoryId}
+                options={categories.map((category) => ({ value: category.id, label: category.name }))}
+                onChange={(value) => {
+                  setParentCategoryId(value);
+                  setData('category_id', value);
+                }}
+                placeholder='Select category'
+              />
+            </Field>
           </Col>
           <Col span={6}>
-            <Input
-              type="text"
-              // className='border border-gray-700'
-              value={data.price}
-              onChange={(e) => setData('price', e.target.value)}
-              placeholder='Enter Price'
-            />
+            <Field label="Subcategory (optional)">
+              <Select
+                allowClear
+                className='w-full'
+                value={data.category_id !== parentCategoryId ? data.category_id : null}
+                options={subCategories.map((sub) => ({ value: sub.id, label: sub.name }))}
+                onChange={(value) => setData('category_id', value ?? parentCategoryId)}
+                placeholder='Select subcategory'
+              />
+            </Field>
           </Col>
         </Row>
-        <Row gutter={{ xs: 8, sm: 16, md: 24, lg: 32 }} className='mb-4'>
-          <Col
-            span={6}
-          >
-            <Select
-              showSearch
-              type="text"
-              className='w-full'
-              value={data.dimension_id}
-              options={dimensions?.map((dimension) => {
-                return {
-                  value: dimension.id,
-                  label: dimension.height
-                }
-              })}
-              onChange={(value) => setData('dimension_id', value)}
-              placeholder='Select dimension'
-            />
+        <Row gutter={gutter} className='mb-4'>
+          <Col span={6}>
+            <Field label="Price (৳)">
+              <InputNumber className='w-full' min={0} value={data.price} onChange={(value) => setData('price', value)} />
+            </Field>
           </Col>
           <Col span={6}>
-            <Select
-              showSearch
-              type="text"
-              className='w-full'
-              value={data.author_id}
-              options={authors?.map((athour) => {
-                return {
-                  value: athour.id,
-                  label: athour.name
-                }
-              })}
-              onChange={(value) => setData('author_id', value)}
-              placeholder='Select Author'
-            />
+            <Field label="Stock">
+              <InputNumber className='w-full' min={0} value={data.stock} onChange={(value) => setData('stock', value)} />
+            </Field>
           </Col>
           <Col span={6}>
-            <Select
-              showSearch
-              type="text"
-              className='w-full'
-              value={data.media_id}
-              options={media?.map((media) => {
-                return {
-                  value: media.id,
-                  label: media.name
-                }
-              })}
-              onChange={(value) => setData('media_id', value)}
-              placeholder='Select Media'
-            />
+            <Field label="Surface">
+              <Select
+                allowClear
+                className='w-full'
+                value={data.surface}
+                options={SURFACES.map((s) => ({ value: s, label: s.charAt(0).toUpperCase() + s.slice(1) }))}
+                onChange={(value) => setData('surface', value ?? null)}
+                placeholder='Paper, canvas…'
+              />
+            </Field>
           </Col>
           <Col span={6}>
-            <Select
-              showSearch
-              type="text"
-              className='w-full'
-              value={data.material_id}
-              options={materials?.map((material) => {
-                return {
-                  value: material.id,
-                  label: material.name
-                }
-              })}
-              onChange={(value) => setData('material_id', value)}
-              placeholder='Select Material'
-            />
+            <Field label="Materials">
+              <Select
+                mode="multiple"
+                className='w-full'
+                value={data.material_ids}
+                options={materials.map((m) => ({ value: m.id, label: m.name }))}
+                onChange={(value) => setData('material_ids', value)}
+                placeholder='Ink, watercolor…'
+              />
+            </Field>
           </Col>
         </Row>
-        <Row gutter={{ xs: 8, sm: 16, md: 24, lg: 32 }} >
-          <Col span={6}>
-            <Upload
-              className='flex'
-              listType="picture-card"
-              fileList={fileList}
-              onChange={handleChange}
-              customRequest={customRequest}
-              showUploadList={{ showPreviewIcon: false }}
-            >
-              <Button>+</Button>
-            </Upload>
+        <Row gutter={gutter} className='mb-4'>
+          <Col span={4}>
+            <Field label="Width">
+              <InputNumber className='w-full' min={0} value={data.width} onChange={(value) => setData('width', value)} />
+            </Field>
           </Col>
-          <Col span={6}>
-            <TextArea
-              className='border border-gray-700'
-              rows={3}
-              value={data.description}
-              onChange={(e) => setData('description', e.target.value)}
-              placeholder='Enter Description'
-            />
+          <Col span={4}>
+            <Field label="Height">
+              <InputNumber className='w-full' min={0} value={data.height} onChange={(value) => setData('height', value)} />
+            </Field>
           </Col>
-          <Col span={6}>
-            <Radio.Group
-              onChange={(e) => setData('is_portrait', e.target.value)}
-              value={data.is_portrait}
-            >
-              <Radio value={0}>Landscape</Radio>
-              <Radio value={1}>Portrait</Radio>
-            </Radio.Group>
+          <Col span={4}>
+            <Field label="Depth (sculpture)">
+              <InputNumber className='w-full' min={0} value={data.depth} onChange={(value) => setData('depth', value)} />
+            </Field>
           </Col>
+          <Col span={4}>
+            <Field label="Unit">
+              <Radio.Group value={data.unit} onChange={(e) => setData('unit', e.target.value)}>
+                <Radio value="inch">inch</Radio>
+                <Radio value="cm">cm</Radio>
+              </Radio.Group>
+            </Field>
+          </Col>
+          <Col span={8}>
+            <Field label="Mode">
+              <Radio.Group value={data.orientation} onChange={(e) => setData('orientation', e.target.value)}>
+                <Radio value="landscape">Landscape</Radio>
+                <Radio value="portrait">Portrait</Radio>
+                <Radio value="square">Square</Radio>
+              </Radio.Group>
+            </Field>
+          </Col>
+        </Row>
+        <Row gutter={gutter}>
           <Col span={6}>
-            <Upload
-              // listType="picture-card"
-              beforeUpload={() => false} // upload is handled in handleVideoUpload
-              fileList={videoList}
-              onChange={handleVideoUpload}
-              maxCount={1}
-              accept="video/*"
-            >
-              <Button icon={<UploadOutlined />}>
-              {uploading ? "Uploading..." : "Upload Video"}
-              </Button>
-            </Upload>
-            {uploading && (
+            <Field label="Image">
+              <Upload
+                listType="picture-card"
+                fileList={fileList}
+                onChange={handleImageChange}
+                customRequest={customRequest}
+                showUploadList={{ showPreviewIcon: false }}
+                accept="image/*"
+              >
+                <Button>+</Button>
+              </Upload>
+            </Field>
+          </Col>
+          <Col span={10}>
+            <Field label="Description">
+              <TextArea rows={4} value={data.description} onChange={(e) => setData('description', e.target.value)} />
+            </Field>
+            <Checkbox className='mt-2' checked={data.is_fragile} onChange={(e) => setData('is_fragile', e.target.checked)}>
+              Fragile (glass frame, sculpture)
+            </Checkbox>
+          </Col>
+          <Col span={8}>
+            <Field label="Video (optional)">
+              <Upload
+                beforeUpload={() => false} // upload is handled in handleVideoUpload
+                fileList={videoList}
+                onChange={handleVideoUpload}
+                maxCount={1}
+                accept="video/*"
+              >
+                <Button icon={<UploadOutlined />}>{uploading ? "Uploading..." : "Upload Video"}</Button>
+              </Upload>
+              {uploading && (
                 <Progress percent={uploadProgress} status={uploadProgress === 100 ? "success" : "active"} />
-            )}
+              )}
+            </Field>
           </Col>
         </Row>
-        <Row gutter={{ xs: 8, sm: 16, md: 24, lg: 32 }} className='my-4'>
+        <Row gutter={gutter} className='my-4'>
           <Col span={24} className='flex justify-end gap-2'>
             <Link href='/admin/items'>
               <button type="button" className="bg-red-500 px-6 py-2 text-white rounded-md">Close</button>

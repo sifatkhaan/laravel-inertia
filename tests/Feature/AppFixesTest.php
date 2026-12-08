@@ -2,10 +2,9 @@
 
 namespace Tests\Feature;
 
-use App\Models\Author;
-use App\Models\category;
-use App\Models\Item;
-use App\Models\ItemStock;
+use App\Models\Artwork;
+use App\Models\ArtworkVariant;
+use App\Models\Category;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -29,20 +28,16 @@ class AppFixesTest extends TestCase
         return User::factory()->admin()->create();
     }
 
-    private function makeItem(array $attrs = [], ?int $stock = 5): Item
+    private function makeArtwork(array $attrs = [], ?int $stock = 5, float $price = 1000): Artwork
     {
-        $category = category::create(['name' => 'Water Color']);
-        $item = Item::create(array_merge([
-            'name' => 'Painting',
-            'price' => 1000,
-            'description' => 'desc',
-            'category_id' => $category->id,
-            'is_portrait' => false,
+        $artwork = Artwork::factory()->published()->create(array_merge([
+            'category_id' => Category::create(['name' => 'Water Color', 'slug' => 'water-color-' . uniqid()])->id,
         ], $attrs));
         if ($stock !== null) {
-            ItemStock::create(['item_id' => $item->id, 'quantity' => $stock]);
+            ArtworkVariant::factory()->create(['artwork_id' => $artwork->id, 'price' => $price, 'stock' => $stock]);
         }
-        return $item;
+
+        return $artwork;
     }
 
     public function test_auth_user_is_shared_with_inertia_pages()
@@ -74,7 +69,7 @@ class AppFixesTest extends TestCase
 
     public function test_invalid_sort_values_do_not_crash_admin_item_list()
     {
-        $this->makeItem();
+        $this->makeArtwork();
 
         $this->actingAs($this->admin())
             ->get('/admin/items?sortBy=bogus&sortOrder=foo')
@@ -97,110 +92,148 @@ class AppFixesTest extends TestCase
         $this->assertGuest();
     }
 
-    public function test_sale_records_total_for_all_units_and_updates_stock()
+    public function test_quick_sale_updates_stock_and_sold_count()
     {
         Mail::fake();
-        $author = Author::create(['name' => 'A', 'phone' => '1', 'email' => 'a@example.test']);
-        $item = $this->makeItem(['author_id' => $author->id]);
+        $artwork = $this->makeArtwork();
 
-        $this->postJson('/sell-item', ['item_id' => $item->id, 'quantity' => 2])
+        $this->postJson('/sell-item', ['artwork_id' => $artwork->id, 'quantity' => 2])
             ->assertOk();
 
-        $this->assertDatabaseHas('sales', ['item_id' => $item->id, 'quantity' => 2, 'total_price' => 2000]);
-        $this->assertDatabaseHas('item_stocks', ['item_id' => $item->id, 'quantity' => 3]);
-        $this->assertDatabaseHas('author_ratings', ['author_id' => $author->id, 'rating' => 1]);
+        $this->assertSame(3, $artwork->mainVariant()->first()->stock);
+        $this->assertSame(2, $artwork->fresh()->sold_count);
+        Mail::assertSent(\App\Mail\SaleNotification::class);
     }
 
     public function test_sale_fails_when_stock_is_insufficient()
     {
-        $item = $this->makeItem([], 1);
+        $artwork = $this->makeArtwork([], 1);
 
-        $this->postJson('/sell-item', ['item_id' => $item->id, 'quantity' => 2])
+        $this->postJson('/sell-item', ['artwork_id' => $artwork->id, 'quantity' => 2])
             ->assertStatus(400);
 
-        $this->assertDatabaseCount('sales', 0);
-        $this->assertDatabaseHas('item_stocks', ['item_id' => $item->id, 'quantity' => 1]);
+        $this->assertSame(1, $artwork->mainVariant()->first()->stock);
+        $this->assertSame(0, $artwork->fresh()->sold_count);
     }
 
     public function test_sale_survives_mail_failure()
     {
         Mail::shouldReceive('to')->andThrow(new \RuntimeException('SMTP down'));
-        $author = Author::create(['name' => 'A', 'phone' => '1', 'email' => 'a@example.test']);
-        $item = $this->makeItem(['author_id' => $author->id]);
+        $artwork = $this->makeArtwork();
 
-        $this->postJson('/sell-item', ['item_id' => $item->id, 'quantity' => 1])->assertOk();
-        $this->assertDatabaseCount('sales', 1);
+        $this->postJson('/sell-item', ['artwork_id' => $artwork->id, 'quantity' => 1])->assertOk();
+        $this->assertSame(4, $artwork->mainVariant()->first()->stock);
     }
 
-    public function test_item_image_urls_point_to_the_right_place()
+    public function test_draft_artworks_cannot_be_seen_or_bought()
     {
-        $this->assertSame('/storage/images/random/a.jpg', (new Item(['image' => 'images/random/a.jpg']))->image_url);
-        $this->assertSame('/images/art/b.png', (new Item(['image' => '/images/art/b.png']))->image_url);
-        $this->assertSame('http://x.test/v.mp4', (new Item(['video' => 'http://x.test/v.mp4']))->video_url);
-        $this->assertNull((new Item())->image_url);
+        $artwork = Artwork::factory()->create();
+        ArtworkVariant::factory()->create(['artwork_id' => $artwork->id]);
+
+        $this->get("/items/{$artwork->id}")->assertNotFound();
+        $this->get("/sell-item/{$artwork->id}")->assertNotFound();
+        $this->postJson('/sell-item', ['artwork_id' => $artwork->id, 'quantity' => 1])->assertNotFound();
     }
 
-    public function test_item_page_works_without_author_media_or_stock()
+    public function test_artwork_image_urls_point_to_the_right_place()
     {
-        $item = $this->makeItem([], null);
-
-        $this->get("/items/{$item->id}")->assertOk();
+        $this->assertSame('/storage/images/random/a.jpg', (new Artwork(['image_path' => 'images/random/a.jpg']))->imageUrl());
+        $this->assertSame('/images/art/b.png', (new Artwork(['image_path' => '/images/art/b.png']))->imageUrl());
+        $this->assertSame('http://x.test/v.mp4', (new Artwork(['video_path' => 'http://x.test/v.mp4']))->videoUrl());
+        $this->assertNull((new Artwork())->imageUrl());
     }
 
-    public function test_category_filters_by_subcategory()
+    public function test_item_page_works_without_media_or_stock_and_hides_artist_contacts()
     {
-        $item = $this->makeItem();
-        $sub = \App\Models\SubCategory::create(['name' => 'Nature', 'category_id' => $item->category_id]);
-        $match = Item::create([
-            'name' => 'In sub', 'price' => 500, 'description' => 'd',
-            'category_id' => $item->category_id, 'subcategory_id' => $sub->id, 'is_portrait' => true,
-        ]);
+        $artwork = $this->makeArtwork([], null);
+        $email = $artwork->artist->user->email;
 
-        $this->get("/category/{$item->category_id}?subcategory_id={$sub->id}")
+        $this->get("/items/{$artwork->id}")
+            ->assertOk()
+            ->assertSee(e($artwork->title), false)
+            ->assertDontSee($email);
+    }
+
+    public function test_category_shows_children_and_filters_by_subcategory()
+    {
+        $parent = Category::create(['name' => 'Painting', 'slug' => 'painting']);
+        $sub = Category::create(['name' => 'Nature', 'slug' => 'nature', 'parent_id' => $parent->id]);
+        $this->makeArtwork(['title' => 'In parent', 'category_id' => $parent->id]);
+        $this->makeArtwork(['title' => 'In sub', 'category_id' => $sub->id]);
+
+        $this->get("/category/{$parent->id}")->assertOk()->assertSee('In parent')->assertSee('In sub');
+
+        $this->get("/category/{$parent->id}?subcategory_id={$sub->id}")
             ->assertOk()
             ->assertSee('In sub')
-            ->assertDontSee('&quot;name&quot;:&quot;Painting&quot;', false);
+            ->assertDontSee('In parent');
     }
 
-    public function test_admin_can_upload_video_then_store_item_with_it()
+    public function test_category_filters_by_orientation_and_price()
+    {
+        $category = Category::create(['name' => 'Sketch', 'slug' => 'sketch']);
+        $this->makeArtwork(['title' => 'Tall cheap', 'category_id' => $category->id, 'orientation' => 'portrait'], 1, 500);
+        $this->makeArtwork(['title' => 'Wide pricey', 'category_id' => $category->id, 'orientation' => 'landscape'], 1, 250000);
+
+        $this->get("/category/{$category->id}?orientation=portrait")->assertSee('Tall cheap')->assertDontSee('Wide pricey');
+        $this->get("/category/{$category->id}?price_min=100000&price_max=300000")->assertSee('Wide pricey')->assertDontSee('Tall cheap');
+    }
+
+    public function test_admin_can_upload_video_then_store_artwork_with_it()
     {
         \Illuminate\Support\Facades\Storage::fake('public');
         $admin = $this->admin();
-        $category = category::create(['name' => 'Pen Sketch']);
+        $category = Category::create(['name' => 'Pen Sketch', 'slug' => 'pen-sketch']);
+        $artist = \App\Models\ArtistProfile::factory()->approved()->create();
+        $material = \App\Models\Material::create(['name' => 'Ink', 'slug' => 'ink']);
 
         $path = $this->actingAs($admin)
             ->post('/admin/item/upload-video', [
-                'video' => \Illuminate\Http\UploadedFile::fake()->create('clip.mp4', 100, 'video/mp4'),
+                'video' => UploadedFile::fake()->create('clip.mp4', 100, 'video/mp4'),
             ])
             ->assertOk()
             ->json('path');
         $this->assertStringStartsWith('videos/', $path);
 
         $this->actingAs($admin)->post('/admin/item/store', [
-            'name' => 'New art',
-            'price' => 1500,
-            'image' => $this->png('art.jpg'),
-            'description' => 'desc',
+            'title' => 'New art',
+            'artist_profile_id' => $artist->id,
             'category_id' => $category->id,
-            'is_portrait' => 1,
+            'price' => 1500,
+            'stock' => 1,
+            'description' => 'desc',
+            'orientation' => 'portrait',
+            'unit' => 'inch',
+            'width' => 12,
+            'height' => 16,
+            'is_fragile' => 1,
+            'material_ids' => [$material->id],
+            'image' => $this->png('art.jpg'),
             'video' => $path,
         ])->assertRedirect(route('admin.item.index'))->assertSessionHasNoErrors();
 
-        $item = Item::firstWhere('name', 'New art');
-        $this->assertSame($path, $item->video);
-        $this->assertStringStartsWith('images/art/sketch/', $item->image);
-        \Illuminate\Support\Facades\Storage::disk('public')->assertExists($item->image);
+        $artwork = Artwork::firstWhere('title', 'New art');
+        $this->assertSame($path, $artwork->video_path);
+        $this->assertSame('new-art', $artwork->slug);
+        $this->assertTrue($artwork->is_fragile);
+        $this->assertNotNull($artwork->published_at);
+        $this->assertSame('1500.00', $artwork->mainVariant->price);
+        $this->assertSame(['ink'], $artwork->materials->pluck('slug')->all());
+        \Illuminate\Support\Facades\Storage::disk('public')->assertExists($artwork->image_path);
+        $this->get("/items/{$artwork->id}")->assertOk();
     }
 
-    public function test_item_store_rejects_arbitrary_video_paths()
+    public function test_artwork_store_rejects_arbitrary_video_paths_and_unapproved_artists()
     {
-        $category = category::create(['name' => 'Other']);
+        $category = Category::create(['name' => 'Other', 'slug' => 'other']);
+        $draftArtist = \App\Models\ArtistProfile::factory()->create();
 
         $this->actingAs($this->admin())->post('/admin/item/store', [
-            'name' => 'x', 'price' => 1, 'description' => 'd', 'category_id' => $category->id,
-            'is_portrait' => 0, 'video' => '../../.env',
+            'title' => 'x', 'price' => 1, 'stock' => 1, 'description' => 'd', 'category_id' => $category->id,
+            'orientation' => 'landscape', 'unit' => 'cm', 'video' => '../../.env',
+            'artist_profile_id' => $draftArtist->id,
             'image' => $this->png('a.png'),
-        ])->assertSessionHasErrors('video');
+        ])->assertSessionHasErrors(['video', 'artist_profile_id']);
     }
 
     public function test_admin_can_create_blog_and_gets_redirect()

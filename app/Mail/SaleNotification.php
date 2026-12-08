@@ -2,7 +2,7 @@
 
 namespace App\Mail;
 
-use App\Models\Item;
+use App\Models\Artwork;
 use Illuminate\Bus\Queueable;
 use Illuminate\Mail\Mailable;
 use Illuminate\Mail\Mailables\Content;
@@ -13,31 +13,17 @@ class SaleNotification extends Mailable
 {
     use Queueable, SerializesModels;
 
-    public $item;
-    public $quantity;
-
-    public function __construct(Item $item, $quantity)
+    public function __construct(public Artwork $artwork, public int $quantity)
     {
-        $this->item = $item;
-        $this->quantity = $quantity;
     }
 
-    public function envelope()
+    public function envelope(): Envelope
     {
-        return new Envelope(
-            subject: 'New Sale Notification',
-        );
+        return new Envelope(subject: 'New Sale Notification');
     }
 
-    public function content()
+    public function content(): Content
     {
-        return new Content(
-            view: 'emails.sale_notification',
-        );
-    }
-
-    public function attachments()
-    {
-        return [];
+        return new Content(view: 'emails.sale_notification');
     }
 }

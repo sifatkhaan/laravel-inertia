@@ -62,7 +62,7 @@ export default function Category({ filters, items, category }) {
                     </Link>
                   </div>
                   <div className='pt-2 text-center'>
-                    <h1 className='font-cursive text-lg text-center'>{item.name}</h1>
+                    <h1 className='font-cursive text-lg text-center'>{item.title}</h1>
                     <p>৳ {item.price}</p>
                     {/* <p>{item.description}</p> */}
                   </div>
@@ -72,7 +72,7 @@ export default function Category({ filters, items, category }) {
           </div>
         </div>
         <div className='my-2 py-2'>
-          {items.links.map(link => (
+          {items.meta?.links?.map(link => (
             link.url ? (
               <Link
                 key={link.label}

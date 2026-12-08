@@ -1,26 +1,26 @@
 <?php
 
 use Illuminate\Database\Migrations\Migration;
-use Illuminate\Support\Facades\DB;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
     /**
      * users.phone was added as NOT NULL without a default, which breaks
-     * creating users that have no phone. (Raw SQL: doctrine/dbal is not installed.)
+     * creating users that have no phone.
      */
-    public function up()
+    public function up(): void
     {
-        if (DB::getDriverName() === 'mysql') {
-            DB::statement('ALTER TABLE users MODIFY phone VARCHAR(255) NULL');
-        }
+        Schema::table('users', function (Blueprint $table) {
+            $table->string('phone')->nullable()->change();
+        });
     }
 
-    public function down()
+    public function down(): void
     {
-        if (DB::getDriverName() === 'mysql') {
-            DB::statement("UPDATE users SET phone = '' WHERE phone IS NULL");
-            DB::statement('ALTER TABLE users MODIFY phone VARCHAR(255) NOT NULL');
-        }
+        Schema::table('users', function (Blueprint $table) {
+            $table->string('phone')->nullable(false)->change();
+        });
     }
 };

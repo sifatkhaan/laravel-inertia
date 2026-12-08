@@ -2,43 +2,33 @@
 
 namespace App\Http\Controllers;
 
-use App\Events\ItemSold;
-use App\Models\Item;
-use App\Models\ItemStock;
+use App\Http\Resources\ArtworkResource;
+use App\Models\Artwork;
+use App\Services\QuickSaleService;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 
 class SellController extends Controller
 {
-    public function sellItem(Request $request)
+    public function show(int $artwork)
+    {
+        $artwork = Artwork::published()->with('mainVariant')->findOrFail($artwork);
+
+        return inertia('SellItem', ['item' => ArtworkResource::make($artwork)->resolve()]);
+    }
+
+    public function sellItem(Request $request, QuickSaleService $sales)
     {
         $validated = $request->validate([
-            'item_id' => 'required|exists:items,id',
-            'quantity' => 'required|integer|min:1',
+            'artwork_id' => 'required|integer',
+            'quantity' => 'required|integer|min:1|max:100',
         ]);
 
-        $sold = DB::transaction(function () use ($validated) {
-            // Lock the stock row so two buyers can't oversell the same item.
-            $itemStock = ItemStock::where('item_id', $validated['item_id'])->lockForUpdate()->first();
+        $artwork = Artwork::published()->with('mainVariant', 'artist.user')->findOrFail($validated['artwork_id']);
 
-            if (!$itemStock || $itemStock->quantity < $validated['quantity']) {
-                return false;
-            }
-
-            event(new ItemSold($itemStock, (int) $validated['quantity']));
-            return true;
-        });
-
-        if (!$sold) {
+        if (!$sales->sell($artwork, (int) $validated['quantity'])) {
             return response()->json(['error' => 'Not enough stock!'], 400);
         }
 
-        return response()->json(['message' => 'Item sold successfully!'], 200);
-    }
-
-    public function show(Item $item)
-    {
-        $item->load(['category', 'material', 'media', 'stock']);
-        return inertia('SellItem', ['item' => $item]);
+        return response()->json(['message' => 'Item sold successfully!']);
     }
 }

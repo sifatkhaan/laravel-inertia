@@ -2,33 +2,39 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\category;
-use App\Models\Item;
+use App\Http\Resources\ArtworkResource;
+use App\Models\Artwork;
+use App\Models\Category;
 use Illuminate\Http\Request;
 
 class CategoryController extends Controller
 {
-    public function index(Request $request, $categoryId)
+    public function index(Request $request, Category $category)
     {
-        $category = category::findOrFail($categoryId);
-        $query = Item::where('category_id', $categoryId);
+        // A subcategory page shows its own artworks; a top category also shows its children's.
+        $categoryIds = $request->filled('subcategory_id')
+            ? $category->children()->whereKey($request->integer('subcategory_id'))->pluck('id')->all()
+            : $category->familyIds();
 
-        if ($request->filled('subcategory_id')) {
-            $query->where('subcategory_id', $request->subcategory_id);
-        }
-        if ($request->filled('isPortrait')) {
-            $query->where('is_portrait', $request->boolean('isPortrait'));
+        $query = Artwork::published()
+            ->with('mainVariant')
+            ->whereIn('category_id', $categoryIds);
+
+        if (in_array($request->input('orientation'), ['portrait', 'landscape', 'square'], true)) {
+            $query->where('orientation', $request->input('orientation'));
         }
         if ($request->filled('price_min') && $request->filled('price_max')) {
-            $query->whereBetween('price', [(float) $request->price_min, (float) $request->price_max]);
+            $query->whereHas('mainVariant', fn ($q) => $q->whereBetween('price', [
+                (float) $request->price_min, (float) $request->price_max,
+            ]));
         }
 
-        $items = $query->latest()->paginate(4)->withQueryString();
+        $artworks = $query->latest('published_at')->paginate(8)->withQueryString();
 
         return inertia('Category', [
-            'items' => $items,
-            'category' => $category,
-            'filters' => $request->only('subcategory_id', 'isPortrait', 'price_min', 'price_max'),
+            'items' => ArtworkResource::collection($artworks)->response()->getData(true),
+            'category' => $category->only('id', 'name', 'name_bn', 'slug'),
+            'filters' => $request->only('subcategory_id', 'orientation', 'price_min', 'price_max'),
         ]);
     }
 }

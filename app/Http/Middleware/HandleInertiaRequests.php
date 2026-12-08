@@ -2,7 +2,7 @@
 
 namespace App\Http\Middleware;
 
-use App\Models\category;
+use App\Models\Category;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
 
@@ -50,7 +50,7 @@ class HandleInertiaRequests extends Middleware
                 'success' => fn () => $request->session()->get('success'),
             ],
             // Lazy so partial reloads don't run this query.
-            'categories' => fn () => category::with('subCategories')->get(),
+            'categories' => fn () => Category::topLevel()->with('children:id,name,name_bn,slug,parent_id')->get(['id', 'name', 'name_bn', 'slug']),
         ]);
     }
 }

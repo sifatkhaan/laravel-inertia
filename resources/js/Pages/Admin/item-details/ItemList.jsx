@@ -28,23 +28,23 @@ function ItemList({ adminItems, search, sortBy: initialSortBy, sortOrder: initia
     sortBy === field ? (sortOrder === 'asc' ? 'ascend' : 'descend') : null;
 
   const columns = [
-    { title: 'SL', dataIndex: 'id', sorter: true, sortOrder: sortOrderFor('id') },
-    { title: 'Name', dataIndex: 'name', sorter: true, sortOrder: sortOrderFor('name') },
-    { title: 'Category', dataIndex: 'categoryName' },
-    { title: 'Sub Category', dataIndex: 'subcategoryName' },
+    { title: "SL", dataIndex: "id", sorter: true, sortOrder: sortOrderFor("id") },
+    { title: "Title", dataIndex: "title", sorter: true, sortOrder: sortOrderFor("title") },
+    { title: "Artist", dataIndex: "artist_name" },
+    { title: "Category", dataIndex: "category_name" },
+    { title: "Price", dataIndex: "price", sorter: true, sortOrder: sortOrderFor("price") },
+    { title: "Stock", dataIndex: "stock" },
     {
-      title: 'Is Portrait',
-      dataIndex: 'is_portrait',
-      render: (value) => (value ? "Yes" : "No"),
+      title: "Size",
+      key: "size",
+      render: (_, row) => (row.width && row.height ? `${Number(row.width)} × ${Number(row.height)} ${row.unit}` : "—"),
     },
-    { title: 'Price', dataIndex: 'price', sorter: true, sortOrder: sortOrderFor('price') },
-    { title: 'Material', dataIndex: 'materialsName' },
-    { title: 'Height', dataIndex: 'height' },
-    { title: 'Width', dataIndex: 'width' },
+    { title: "Mode", dataIndex: "orientation" },
+    { title: "Status", dataIndex: "status" },
     {
-      title: 'Action',
-      dataIndex: 'id',
-      key: 'action',
+      title: "Action",
+      dataIndex: "id",
+      key: "action",
       render: (id) => (
         <Link href={`/items/${id}`}>
           <EyeOutlined />

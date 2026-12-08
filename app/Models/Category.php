@@ -2,13 +2,13 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-// Class is renamed to Category when the old item tables go away (step 0.4).
-class category extends Model
+class Category extends Model
 {
     use HasFactory;
 
@@ -26,22 +26,22 @@ class category extends Model
 
     public function children(): HasMany
     {
-        return $this->hasMany(self::class, 'parent_id')->orderBy('sort_order');
+        return $this->hasMany(self::class, 'parent_id')->orderBy('sort_order')->orderBy('id');
     }
 
     public function artworks(): HasMany
     {
-        return $this->hasMany(Artwork::class, 'category_id');
+        return $this->hasMany(Artwork::class);
     }
 
-    // Old structure, kept until step 0.4.
-    public function items()
+    public function scopeTopLevel(Builder $query): void
     {
-        return $this->hasMany(Item::class);
+        $query->whereNull('parent_id')->where('is_active', true)->orderBy('sort_order')->orderBy('id');
     }
 
-    public function subCategories()
+    /** This category and its direct children (subcategories). */
+    public function familyIds(): array
     {
-        return $this->hasMany(SubCategory::class, 'category_id', 'id');
+        return [$this->id, ...$this->children()->pluck('id')->all()];
     }
 }

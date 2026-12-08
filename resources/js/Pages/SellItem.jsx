@@ -22,7 +22,7 @@ function SellItem({ item }) {
 
         try {
             const res = await axios.post('/sell-item', {
-                item_id: item.id,
+                artwork_id: item.id,
                 quantity,
             });
             alert(res.data.message);
@@ -54,13 +54,13 @@ function SellItem({ item }) {
                                 )}
                             </div>
                             <div>
-                                <h2>{item.name}</h2>
+                                <h2>{item.title}</h2>
                             </div>
                             <div className='flex w-auto md:w-1/3'>
                                 <input
                                     type="number"
                                     min="1"
-                                    max={item.stock?.quantity || undefined}
+                                    max={item.stock || undefined}
                                     value={quantity}
                                     onChange={(e) => setQuantity(Math.max(1, parseInt(e.target.value, 10) || 1))}
                                     className="md:max-w-full max-w-[90px] border p-2"
