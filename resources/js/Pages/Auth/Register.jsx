@@ -31,8 +31,8 @@ export default function Register() {
                     error={errors.password_confirmation} />
                 <SubmitButton processing={processing} busyText="Creating account…">Create account</SubmitButton>
             </form>
-            <p className="mt-5 text-center text-sm text-gray-600">
-                Already have an account? <Link href="/login" className="text-lime-700 font-semibold hover:underline">Log in</Link>
+            <p className="mt-5 text-center text-sm text-ink-muted">
+                Already have an account? <Link href="/login" className="text-sage-700 font-semibold hover:underline">Log in</Link>
             </p>
         </AuthCard>
     );

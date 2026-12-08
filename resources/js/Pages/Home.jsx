@@ -1,151 +1,104 @@
-import React from 'react'
 import { Head, Link, usePage } from '@inertiajs/react'
-import Slider from 'react-slick';
-// import {useRoute} from "../../../vendor/tightenco/ziggy"
-import Layout from '../Layouts/Layout';
-function Home() {
-  // const router = useRoute();
-  const { component } = usePage()
+import { FiArrowRight } from 'react-icons/fi';
+import ArtImage from '../components/ArtImage';
+import ArtworkCard from '../components/ArtworkCard';
+import Button from '../components/ui/Button';
+import Container from '../components/ui/Container';
+import Price from '../components/ui/Price';
 
-  const topSlider = [
-    {
-      id: 1,
-      image: '/images/art/water-color/tree-root.png',
-      name: 'Tree Root',
-      heading: 'Root is the source of green',
-      bgColor: 'bg-[#ebeae9]'
-    },
-    {
-      id: 2,
-      image: '/images/art/water-color/temple.png',
-      name: 'Temple In Field',
-      heading: 'Open Your Mind Like Open Sky',
-      bgColor: 'bg-[#d7d5d1]'
-    },
-    {
-      id: 3,
-      image: '/images/art/water-color/swan.png',
-      name: 'Swan Bird',
-      heading: 'Free Like the Bird',
-      bgColor: 'bg-[#fce7e9]'
-    },
+const PROMISES = [
+  ['Original work', 'Every piece comes straight from the artist who made it.'],
+  ['Safe delivery', 'Packed with care and tracked to your door.'],
+  ['Pay your way', 'bKash, Nagad, card or cash on delivery.'],
+]
 
-  ]
+export default function Home({ hero, artworks = [] }) {
+  const { categories = [] } = usePage().props
 
-  const settings = {
-    infinite: true,
-    speed: 500,
-    slidesToShow: 1,
-    slidesToScroll: 1,
-    arrows: true,
-    autoplay: true,
-    autoplaySpeed: 3000,
-    centerMode: true, // Center the slides
-    centerPadding: "0px",
-  };
-
-  const homeCategory = [
-    {
-      id: 1,
-      itemName: '',
-      itemId: '',
-      categoryCode: 1,
-      categroyName: '',
-      regularPrice: 10,
-      discountPrice: 8,
-      isSlider: true,
-      bgColor: '',
-      heading: '',
-
-
-    }
-  ]
   return (
-    <div className='w-full overflow-x-hidden'>
-      <Head title={component} />
-      <div className='font-crismo w-full h-auto'>
-        <Slider {...settings}>
-          {topSlider.map((slider) => (
-            <div key={slider.id} className={`relative w-full gap-3 slick-slide items-center justify-center ${slider.bgColor}`}
-            // style={{backgroundColor: '#E25173'}}
-            >
-              <div className='w-full md:w-1/2 absolute md:relative top-0 left-0 flex items-center justify-center h-full bg-black/50 md:bg-transparent'>
-                <div className='w-full flex justify-center'>
-                  <div className='text-center p-2'>
-                    <h1 className='text-4xl font-bold'>{slider.name}</h1>
-                    <h2 className='text-6xl py-2'>{slider.heading}</h2>
-                    <button className='bg-cyan-500 text-white rounded-full shadow-md h-8 px-2'>Shop Now</button>
-                  </div>
-                </div>
-              </div>
-              <div className='w-full md:w-1/2 p-2 md:p-16'>
-                <img src={slider.image} alt={`Slide ${slider.id}`} className="w-full object-cover overflow-hidden" />
-              </div>
-            </div>
-          ))}
-        </Slider>
-      </div>
-      <div className='flex justify-center my-5 md:my-20'>
-        <div className='w-full p-2 md:p-0 md:w-[80%]'>
-          <div className="block md:flex text-xl gap-3 ">
-            <div className="w-full md:w-[30%] overflow-hidden rounded-md hover:cursor-pointer relative my-2 md:my-0" >
-              <div className='absolute p-4 inset-0 flex justify-center text-gray-600 hover:text-white font-bold hover:bg-black/50 rounded-md'>
-                <div className='text-center my-10 font-noto'>
-                  <p className='my-5'>Togor with green leaf</p>
-                  <button className='bg-lime-600 p-1 rounded-full shadow-md px-4 text-yellow-100 duration-500 hover:scale-110'>Shop Now</button>
-                </div>
-              </div>
-              <img src="/images/random/togor.jpg" alt="" className="w-full h-full object-cover duration-500 hover:scale-105 rounded-md" />
-            </div>
-            <div className="w-full md:w-[40%] h-full flex flex-col gap-3">
-              <div className="h-1/2 overflow-hidden rounded-md hover:cursor-pointer relative">
-                <div className='flex justify-center items-end absolute pb-12 inset-0 text-orange-900 hover:text-white font-bold hover:bg-black/50 rounded-md '>
-                  <div className='text-center font-noto'>
-                    <p className='my-1'>Temple In Field</p>
-                    <button className='bg-lime-600 p-1 rounded-full shadow-md px-2 text-yellow-100 text-base duration-500 hover:scale-110'>Shop Now</button>
-                  </div>
-                </div>
-                <img src="/images/random/field_crop.jpg" alt="" className="w-full h-full object-cover rounded-md duration-500 hover:scale-105" />
-              </div>
-              <div className="h-1/2 overflow-hidden rounded-md hover:cursor-pointer relative">
-                <div className='flex justify-center items-end absolute pb-12 inset-0 text-yellow-800 hover:text-white font-bold hover:bg-black/50 rounded-md '>
-                  <div className='text-center font-noto'>
-                    <p className='my-1'>Sweet Home</p>
-                    <button className='bg-lime-600 p-1 rounded-full shadow-md px-2 text-yellow-100 text-base duration-500 hover:scale-110'>Shop Now</button>
-                  </div>
-                </div>
-                <img src="/images/random/home_ground.jpg" alt="" className="w-full h-full duration-500 hover:scale-105 object-cover rounded-md" />
-              </div>
-            </div>
-            <div className="w-full md:w-[30%] my-2 md:my-0 overflow-hidden rounded-md hover:cursor-pointer relative">
-              <div className='flex justify-center items-center absolute p-2 inset-0 text-red-600 hover:text-white font-bold hover:bg-black/50 rounded-md '>
-                <div className='text-center font-noto'>
-                  <p className='my-1'>Hanging Flowers</p>
-                  <button className='bg-lime-600 p-1 rounded-full shadow-md px-4 text-yellow-100 opacity-80 duration-500 hover:scale-110'>Shop Now</button>
-                </div>
-              </div>
-              <img src="/images/random/joba.jpg" alt="" className="w-full h-full object-cover duration-500 hover:scale-105 rounded-md" />
+    <>
+      <Head title="Original art from Bangladesh" />
+
+      {/* Hero: the newest artwork, shown large. */}
+      <section className='border-b border-paper-300 bg-paper-50'>
+        <Container className='grid items-center gap-10 py-12 md:grid-cols-2 md:py-20'>
+          <div>
+            <p className='eyebrow mb-4'>Original art · Bangladesh</p>
+            <h1 className='text-5xl font-semibold leading-[1.05] md:text-6xl'>
+              Art that brings a room to life.
+            </h1>
+            <p className='mt-5 max-w-md text-lg text-ink-muted'>
+              Paintings, sketches and crafts from artists across the country, each one an original.
+            </p>
+            <div className='mt-8 flex flex-wrap gap-3'>
+              {categories[0] && <Button href={`/category/${categories[0].id}`} size="lg">Explore the collection</Button>}
+              <Button href="/blog-list" variant="outline" size="lg">Read the journal</Button>
             </div>
           </div>
-        </div>
-      </div>
+          {hero && (
+            <Link href={`/items/${hero.id}`} className='group'>
+              <div className='overflow-hidden rounded-md bg-paper-200 shadow-lift'>
+                <ArtImage src={hero.image_url} alt={hero.title} className='max-h-[55vh] md:max-h-[70vh] w-full object-cover transition duration-400 group-hover:scale-[1.02]' />
+              </div>
+              <div className='mt-3 flex items-baseline justify-between gap-3 text-sm'>
+                <span><span className='font-display text-lg font-semibold'>{hero.title}</span> <span className='text-ink-muted'>· {hero.artist?.display_name}</span></span>
+                <Price amount={hero.price} className='text-lg' />
+              </div>
+            </Link>
+          )}
+        </Container>
+      </section>
 
-      <div className='w-full bg-green-200 relative'>
-        <div className='flex justify-center items-end p-4 absolute inset-0'>
-          <p className='font-cursive text-3xl md:text-7xl text-white opacity-60'>Art is the Expression of Your Soul</p>
-        </div>
-        <img src='/images/art/water-color/banner_sari.png' alt='banner' className="w-full object-cover overflow-hidden" />
-      </div>
-      <div className='w-full grid grid-cols-4 gap-2 md:gap-4 p-2 my-5 md:my-10 h-12 font-noto text-base md:text-2xl text-gray-600'>
-        <div className='border-r-2 border-gray-600 '>Borno Bilas</div>
-        <div className=' border-r-2 border-gray-600 '>My Account</div>
-        <div className=' border-r-2 border-gray-600'>Contact Us</div>
-        <div className=''>News Letter</div>
-      </div>
-    </div>
+      {/* Collections */}
+      {categories.length > 0 && (
+        <Container as="section" className='py-14 md:py-20'>
+          <div className='mb-8 flex items-end justify-between'>
+            <div>
+              <p className='eyebrow mb-2'>Browse</p>
+              <h2 className='text-3xl font-semibold md:text-4xl'>Collections</h2>
+            </div>
+          </div>
+          <div className='grid grid-cols-2 gap-3 md:grid-cols-4 md:gap-4'>
+            {categories.map((category) => (
+              <Link key={category.id} href={`/category/${category.id}`}
+                className='group flex min-h-28 flex-col justify-between rounded-md border border-paper-300 bg-white p-5 shadow-soft transition hover:border-sage-400 hover:shadow-lift'>
+                <span>
+                  <span className='block font-display text-2xl font-semibold'>{category.name}</span>
+                  {category.name_bn && <span className='font-bangla text-sm text-ink-muted'>{category.name_bn}</span>}
+                </span>
+                <span className='mt-4 flex items-center gap-1 text-sm text-sage-700'>
+                  View <FiArrowRight className='transition group-hover:translate-x-1' aria-hidden />
+                </span>
+              </Link>
+            ))}
+          </div>
+        </Container>
+      )}
+
+      {/* New arrivals */}
+      {artworks.length > 0 && (
+        <Container as="section" className='pb-14 md:pb-20'>
+          <div className='mb-8'>
+            <p className='eyebrow mb-2'>Just in</p>
+            <h2 className='text-3xl font-semibold md:text-4xl'>New arrivals</h2>
+          </div>
+          <div className='grid grid-cols-2 gap-x-4 gap-y-10 md:grid-cols-3 lg:grid-cols-4 md:gap-x-6'>
+            {artworks.map((artwork) => <ArtworkCard key={artwork.id} artwork={artwork} />)}
+          </div>
+        </Container>
+      )}
+
+      {/* Promises */}
+      <section className='border-y border-paper-300 bg-sage-50'>
+        <Container className='grid gap-8 py-12 md:grid-cols-3'>
+          {PROMISES.map(([title, text]) => (
+            <div key={title}>
+              <h3 className='text-2xl font-semibold'>{title}</h3>
+              <p className='mt-2 text-ink-muted'>{text}</p>
+            </div>
+          ))}
+        </Container>
+      </section>
+    </>
   )
 }
-
-Home.layout = page => <Layout children={page} />
-
-export default Home

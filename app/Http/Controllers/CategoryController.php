@@ -17,7 +17,7 @@ class CategoryController extends Controller
             : $category->familyIds();
 
         $query = Artwork::published()
-            ->with(['mainVariant', 'media'])
+            ->with(['mainVariant', 'media', 'artist.user.media'])
             ->whereIn('category_id', $categoryIds);
 
         if (in_array($request->input('orientation'), ['portrait', 'landscape', 'square'], true)) {
@@ -29,7 +29,7 @@ class CategoryController extends Controller
             ]));
         }
 
-        $artworks = $query->latest('published_at')->paginate(8)->withQueryString();
+        $artworks = $query->latest('published_at')->paginate(12)->withQueryString();
 
         return inertia('Category', [
             'items' => ArtworkResource::collection($artworks)->response()->getData(true),

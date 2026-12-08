@@ -7,11 +7,6 @@ use Illuminate\Http\Request;
 
 class BlogController extends Controller
 {
-    public function index()
-    {
-        return inertia('Home');
-    }
-
     public function blogs()
     {
         $blogs = Blog::latest()->paginate(4);

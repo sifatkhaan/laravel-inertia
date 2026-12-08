@@ -19,7 +19,7 @@ export default function ForgotPassword({ status }) {
                 <SubmitButton processing={processing} busyText="Sending…">Send reset link</SubmitButton>
             </form>
             <p className="mt-5 text-center text-sm">
-                <Link href="/login" className="text-lime-700 hover:underline">Back to log in</Link>
+                <Link href="/login" className="text-sage-700 hover:underline">Back to log in</Link>
             </p>
         </AuthCard>
     );

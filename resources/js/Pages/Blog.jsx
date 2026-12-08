@@ -1,76 +1,40 @@
-import { Link } from '@inertiajs/react'
-import React from 'react'
+import { Head, Link } from '@inertiajs/react'
+import Container from '../components/ui/Container'
+import PageHeader from '../components/ui/PageHeader'
+import Pagination from '../components/ui/Pagination'
+
+export const formatDate = (value) => new Date(value).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })
+
+const excerpt = (text, limit = 280) => {
+  if (text.length <= limit) return text
+  return text.slice(0, text.lastIndexOf(' ', limit)).trim() + '…'
+}
 
 export default function Blog({ blogs }) {
-  
-  const truncateText = (text, limit)=>{
-    // if (text.length <= limit || expanded) return text;
-    const words = text.split(" ");
-    let truncatedText = "";
-
-    for (const word of words){
-      if(truncatedText.length + word.length + 1 > limit) break;
-      truncatedText += word + " ";
-    }
- 
-    return truncatedText.trim() + "...";
-  }
-
   return (
-    <div className='w-full flex justify-center my-5 md:my-10 px-2'>
-      <div className="w-full md:w-[80%] flex flex-wrap mb-2 md:mb-5 gap-5">
+    <Container className='py-10 md:py-14'>
+      <Head title="Journal" />
+      <PageHeader eyebrow="Journal" title="Stories from the studio" subtitle="Techniques, inspiration and the people behind the work." className='mb-12' />
+
+      <div className='space-y-14 md:space-y-20'>
         {blogs.data.map((blog, index) => (
-          <div
-            key={blog.id}
-            className={`w-full flex ${index % 2 === 0 ? 'flex-row' : 'flex-row-reverse'} flex-wrap mb-0 md:mb-6 gap-5 justify-between`}
-          >
-            <div className="flex flex-col justify-start w-full md:w-[50%]">
-              <h1 className="text-3xl font-crismo font-bold">{blog.title}</h1>
-              <span>{new Date(blog.created_at).toLocaleDateString()}</span>
-              <span>{new Date(blog.created_at).toLocaleTimeString()}</span>
-              <div className="text-wrap">
-                {truncateText(blog.body, 600)} {"  "}
-                {blog.body.length > 600 && (
-                <Link
-                  href={`/blogs/${blog.id}`}
-                  className="text-blue-500"
-                >
-                  See More
-                </Link>
-                )}
-              </div>
+          <article key={blog.id} className={`grid items-center gap-6 md:grid-cols-2 md:gap-12 ${index % 2 ? 'md:[&>*:first-child]:order-2' : ''}`}>
+            <Link href={`/blogs/${blog.id}`} className='group block overflow-hidden rounded-md bg-paper-200'>
+              <img src={`/storage/${blog.image}`} alt="" loading="lazy" className='aspect-[4/3] w-full object-cover transition duration-400 group-hover:scale-[1.02]' />
+            </Link>
+            <div>
+              <time dateTime={blog.created_at} className='text-sm text-ink-muted'>{formatDate(blog.created_at)}</time>
+              <h2 className='mt-2 text-3xl font-semibold leading-tight md:text-4xl'>
+                <Link href={`/blogs/${blog.id}`} className='hover:text-sage-700'>{blog.title}</Link>
+              </h2>
+              <p className='mt-4 leading-relaxed text-ink-muted'>{excerpt(blog.body)}</p>
+              <Link href={`/blogs/${blog.id}`} className='link mt-4 inline-block text-sm font-medium'>Read more</Link>
             </div>
-              <div className="w-full md:w-[45%] flex flex-col pt-0 md:pt-10">
-              <Link href={`/blogs/${blog.id}`}>
-                <img
-                  src={`/storage/${blog.image}`}
-                  alt=""
-                  className="w-full h-auto object-cover rounded-md"
-                />
-                </Link>
-              </div>
-          </div>
+          </article>
         ))}
-        {/* pagination */}
-        <div>
-          {blogs.links.map(link => (
-            link.url ? (
-              <Link
-                key={link.label}
-                href={link.url}
-                dangerouslySetInnerHTML={{ __html: link.label }}
-                className={`p-1 mx-2 px-2 hover:bg-gray-100 rounded-md ${link.active ? 'text-blue-400 font-bold bg-gray-100 rounded-md' : ''}`}
-              />
-            ) : (<span
-
-              key={link.label}
-              dangerouslySetInnerHTML={{ __html: link.label }}
-              className='p-1 mx-2 text-gray-400'>
-            </span>)
-
-          ))}
-        </div>
       </div>
-    </div>
+
+      <Pagination links={blogs.links} className='mt-16' />
+    </Container>
   )
 }

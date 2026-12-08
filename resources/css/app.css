@@ -6,8 +6,6 @@
 @import '@fontsource/hind-siliguri/bengali-500.css';
 @import '@fontsource/hind-siliguri/bengali-600.css';
 
-@import 'slick-carousel/slick/slick.css';
-@import 'slick-carousel/slick/slick-theme.css';
 
 @tailwind base;
 @tailwind components;
@@ -50,9 +48,4 @@
     animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;
   }
-}
-
-.slick-slide {
-  display: flex !important;
-  flex-direction: row !important;
 }

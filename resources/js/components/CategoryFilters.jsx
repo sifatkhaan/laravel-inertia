@@ -1,5 +1,6 @@
 import { useState, useMemo, useEffect } from 'react';
-import { Slider, ConfigProvider } from 'antd';
+import { Slider } from 'antd';
+import { formatTaka } from './ui/Price';
 import { router } from '@inertiajs/react';
 import debounce from "lodash/debounce";
 
@@ -44,44 +45,38 @@ function CategoryFilters({ filters = {}, categoryId }) {
     applyFilters(cleanedFilters);
   };
 
-  const theme = {
-    components: {
-      Slider: {
-        trackBg: '#68a010',
-        trackHoverBg: '#a7e239',
-      },
-    },
-  };
-
   const modeButton = (value, label) => (
     <button
-      className={`rounded-md shadow-md p-1 px-2 ${orientation === value ? 'bg-yellow-500' : 'bg-yellow-300'}`}
+      type="button"
+      aria-pressed={orientation === value}
+      className={`rounded border px-3 py-1.5 text-sm transition ${orientation === value
+        ? 'border-sage-600 bg-sage-600 text-white'
+        : 'border-paper-400 bg-white text-ink-muted hover:border-sage-500 hover:text-ink'}`}
       onClick={() => handleFilterChange('orientation', orientation === value ? '' : value)}
     >{label}</button>
   );
 
   return (
     <div>
-      <div className="my-5 py-2">
-        <h3 className='font-semibold text-gray-700'>Mode : </h3>
-        <div className='flex gap-2'>
+      <div className="mb-8">
+        <p className='eyebrow mb-3'>Shape</p>
+        <div className='flex flex-wrap gap-2'>
           {modeButton('landscape', 'Landscape')}
           {modeButton('portrait', 'Portrait')}
+          {modeButton('square', 'Square')}
         </div>
       </div>
       <div>
-        <h3 className='font-semibold text-gray-700'>Price range : </h3>
-        <ConfigProvider theme={theme}>
-          <Slider
-            range
-            value={range}
-            min={DEFAULT_RANGE[0]}
-            max={DEFAULT_RANGE[1]}
-            step={500}
-            onChange={(value) => handleFilterChange('price', value)}
-          />
-        </ConfigProvider>
-        <p className='text-sm text-gray-600'>৳ {range[0].toLocaleString()} – ৳ {range[1].toLocaleString()}</p>
+        <p className='eyebrow mb-3'>Price</p>
+        <Slider
+          range
+          value={range}
+          min={DEFAULT_RANGE[0]}
+          max={DEFAULT_RANGE[1]}
+          step={500}
+          onChange={(value) => handleFilterChange('price', value)}
+        />
+        <p className='text-sm text-ink-muted'>{formatTaka(range[0])} – {formatTaka(range[1])}</p>
       </div>
     </div>
   )

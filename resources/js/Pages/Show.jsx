@@ -1,26 +1,16 @@
-import React from 'react'
+import { Head, Link } from '@inertiajs/react'
+import Container from '../components/ui/Container'
+import { formatDate } from './Blog'
 
 export default function Show({ blog }) {
     return (
-        <div className='flex w-full justify-center my-4 md:my-10'>
-            <div className='px-2 w-full w-[80%]'>
-                <div>
-                    <div className="w-full pt-0 md:pt-8 pb-2 md:pb-5">
-                        <img
-                            src={`/storage/${blog.image}`}
-                            alt=""
-                            className="w-full h-auto object-cover rounded-md"
-                        />
-                    </div>
-                    <div className="">
-                        <h1 className="text-3xl font-crismo font-bold">{blog.title}</h1>
-                        <span>{new Date(blog.created_at).toLocaleDateString()}</span>
-                        <span className='px-5'>{new Date(blog.created_at).toLocaleTimeString()}</span>
-                        <div className="text-wrap  font-normal">{blog.body}</div>
-                    </div>
-                </div>
-
-            </div>
-        </div>
+        <Container as="article" className='max-w-3xl py-10 md:py-14'>
+            <Head title={blog.title} />
+            <Link href="/blog-list" className='link text-sm'>← Journal</Link>
+            <h1 className='mt-6 text-4xl font-semibold leading-tight md:text-5xl'>{blog.title}</h1>
+            <time dateTime={blog.created_at} className='mt-3 block text-sm text-ink-muted'>{formatDate(blog.created_at)}</time>
+            <img src={`/storage/${blog.image}`} alt="" className='mt-8 w-full rounded-md object-cover' />
+            <div className='mt-8 whitespace-pre-line text-lg leading-relaxed'>{blog.body}</div>
+        </Container>
     )
 }

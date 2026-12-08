@@ -1,6 +1,7 @@
 import React, { useState } from 'react'
 import {
   DashboardOutlined,
+  BgColorsOutlined,
   FileAddOutlined,
   HomeOutlined,
   LogoutOutlined,
@@ -10,17 +11,13 @@ import {
 } from '@ant-design/icons';
 import { Link, router, usePage } from "@inertiajs/react";
 import { can, PERMISSIONS } from '../lib/permissions';
-import { Avatar, Button, Dropdown, Layout, Menu, theme } from 'antd';
+import { Avatar, Button, Dropdown, Layout, Menu } from 'antd';
 const { Header, Sider, Content } = Layout;
 
 function AdminLayout({ children }) {
   const { auth } = usePage().props
   const { url } = usePage()
   const [collapsed, setCollapsed] = useState(false);
-
-  const {
-    token: { colorBgContainer, borderRadiusLG },
-  } = theme.useToken();
 
   const handleLogout = () => {
     router.post('/logout');
@@ -40,6 +37,7 @@ function AdminLayout({ children }) {
     { key: '/admin/items', icon: <VideoCameraOutlined />, label: <Link href='/admin/items'>Items</Link> },
     can(auth?.user, PERMISSIONS.MANAGE_CONTENT) &&
       { key: '/blogs/create', icon: <FileAddOutlined />, label: <Link href='/blogs/create'>New Blog</Link> },
+    { key: '/admin/design', icon: <BgColorsOutlined />, label: <Link href='/admin/design'>Design system</Link> },
   ].filter(Boolean);
   const selectedKey = navItems.find((item) => url.startsWith(item.key))?.key
     ?? (url.startsWith('/admin/item') ? '/admin/items' : '/admin/dashboard');
@@ -47,7 +45,10 @@ function AdminLayout({ children }) {
   return (
     <Layout>
       <Sider trigger={null} collapsible collapsed={collapsed}>
-        <div className="demo-logo-vertical" />
+        <Link href="/admin/dashboard" className='flex h-16 flex-col justify-center px-6 leading-none text-white'>
+          <span className='font-bangla-display text-xl font-semibold'>{collapsed ? 'ব' : 'বর্ণবিলাস'}</span>
+          {!collapsed && <span className='mt-1 text-[0.6rem] uppercase tracking-[0.3em] text-white/60'>Admin</span>}
+        </Link>
         <Menu
           theme="dark"
           mode="inline"
@@ -56,35 +57,24 @@ function AdminLayout({ children }) {
         />
       </Sider>
       <Layout className='min-h-screen'>
-        <Header style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+        <Header className='flex items-center justify-between border-b border-paper-300'>
           <Button
             type="text"
             icon={collapsed ? <MenuUnfoldOutlined /> : <MenuFoldOutlined />}
             onClick={() => setCollapsed(!collapsed)}
-            style={{
-              fontSize: '16px',
-              width: 74,
-              height: 74,
-            }}
-            className='text-white'
+            aria-label={collapsed ? 'Expand menu' : 'Collapse menu'}
+            className='text-lg'
           />
           <Dropdown menu={userMenu} placement="bottomRight">
-            <Button type="text" className='text-white'>
-              <Avatar style={{ backgroundColor: '#87d068', marginRight: 8 }} size="small">
+            <Button type="text">
+              <Avatar className='mr-2 bg-sage-600' size="small">
                 {auth?.user?.name?.charAt(0).toUpperCase()}
               </Avatar>
               {auth?.user?.name}
             </Button>
           </Dropdown>
         </Header>
-        <Content
-          style={{
-            margin: '24px 16px',
-            padding: 24,
-            background: colorBgContainer,
-            borderRadius: borderRadiusLG,
-          }}
-        >
+        <Content className='m-4 rounded-md border border-paper-300 bg-white p-6 shadow-soft md:m-6'>
           {children}
         </Content>
       </Layout>

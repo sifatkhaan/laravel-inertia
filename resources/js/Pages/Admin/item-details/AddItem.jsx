@@ -10,7 +10,7 @@ const SURFACES = ['paper', 'canvas', 'board', 'wood', 'metal', 'other'];
 function Field({ label, children }) {
   return (
     <label className='block'>
-      <span className='block text-sm text-gray-600 mb-1'>{label}</span>
+      <span className='block text-sm text-ink-muted mb-1'>{label}</span>
       {children}
     </label>
   );
@@ -268,9 +268,9 @@ function AddItem({ categories, artists, materials }) {
         <Row gutter={gutter} className='my-4'>
           <Col span={24} className='flex justify-end gap-2'>
             <Link href='/admin/items'>
-              <button type="button" className="bg-red-500 px-6 py-2 text-white rounded-md">Close</button>
+              <Button>Cancel</Button>
             </Link>
-            <button type="submit" className="bg-green-500 px-6 py-2 text-white rounded-md" disabled={processing || uploading}>Save</button>
+            <Button type="primary" htmlType="submit" loading={processing} disabled={uploading}>Save artwork</Button>
           </Col>
         </Row>
       </form>

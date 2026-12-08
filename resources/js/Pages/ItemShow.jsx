@@ -1,16 +1,14 @@
-import React, { useReducer, useState } from 'react'
+import { Head, router } from '@inertiajs/react';
+import { Rate } from 'antd';
+import { useState } from 'react'
+import { FiPhone } from 'react-icons/fi';
 import ArtImage from '../components/ArtImage';
-import { Button, Rate } from 'antd';
-import { router } from '@inertiajs/react';
+import Badge from '../components/ui/Badge';
+import Button from '../components/ui/Button';
+import Container from '../components/ui/Container';
+import Price from '../components/ui/Price';
 
-const tabReducer = (state, action) => {
-    switch (action.type) {
-        case "SET_TAB":
-            return { activeTab: action.payload }
-        default:
-            return state
-    }
-}
+const TABS = [['description', 'Description'], ['artist', 'About the artist'], ['video', 'Video']];
 
 const capitalize = (text) => text ? text.charAt(0).toUpperCase() + text.slice(1) : null;
 
@@ -20,146 +18,132 @@ function sizeText(item) {
     return `${parts.join(' × ')} ${item.unit}`;
 }
 
-function Detail({ label, value }) {
-    if (!value) return null;
-    return (
-        <div className='py-2'>
-            <span className='font-semibold'>{label}: </span>
-            <span>{value}</span>
-        </div>
-    );
+function Availability({ stock }) {
+    if (stock == null) return <Badge>Not for sale</Badge>;
+    if (stock <= 0) return <Badge tone="danger">Sold out</Badge>;
+    if (stock <= 2) return <Badge tone="warning">Only {stock} left</Badge>;
+    return <Badge tone="success">In stock</Badge>;
 }
 
-function ItemShow({ item }) {
-    const [state, dispatch] = useReducer(tabReducer, { activeTab: "description" });
+export default function ItemShow({ item }) {
+    const [tab, setTab] = useState('description');
     const gallery = item?.gallery ?? [];
     const [activeImage, setActiveImage] = useState(0);
     const mainImage = gallery[activeImage]?.large ?? gallery[activeImage]?.medium ?? item?.image_url;
-    const handleBuyNow = () => {
-        router.get(`/sell-item/${item.id}`);
-    };
+    const canBuy = item?.stock > 0;
 
-    const rating = item?.artist?.rating_avg ?? 0;
-    const stockQty = item?.stock;
-    const isPortrait = item?.orientation === 'portrait';
-    const availability = stockQty == null
-        ? <span className='text-gray-600'>Not for sale</span>
-        : stockQty <= 0
-            ? <span className='text-red-600'>Sold Out</span>
-            : stockQty <= 2
-                ? <span className='text-yellow-600'>Low Stock</span>
-                : <span className='text-green-600'>In Stock</span>;
-
-    const details = (
-        <>
-            <Detail label="Artist" value={item?.artist?.display_name} />
-            <Detail label="Category" value={item?.category?.name} />
-            <Detail label="Surface" value={capitalize(item?.surface)} />
-            <Detail label="Material" value={item?.materials?.join(', ')} />
-            <Detail label="Size" value={sizeText(item)} />
-            <Detail label="Mode" value={capitalize(item?.orientation)} />
-        </>
-    );
-
-    const buyBox = (
-        <div className='py-2 pb-3'>
-            <h2 className='text-2xl font-bold font-noto'>Tk. {item?.price ?? '—'}</h2>
-            <div className='flex gap-2 text-sm py-2'>
-                <Rate disabled allowHalf value={rating} className='text-sm' />
-                <span>Artist rating</span>
-            </div>
-            <div>
-                <span className='font-semibold'>Availability: </span>
-                {availability}
-            </div>
-            <div className='py-4 md:py-8 flex w-full justify-center'>
-                <Button className='bg-lime-600 p-5 px-10 text-white font-bold font-crismo text-lg' onClick={handleBuyNow} disabled={!stockQty || stockQty <= 0}>Buy Now</Button>
-            </div>
-        </div>
-    );
+    const details = [
+        ['Artist', item?.artist?.display_name],
+        ['Category', item?.category?.name],
+        ['Medium', item?.materials?.join(', ')],
+        ['Surface', capitalize(item?.surface)],
+        ['Size', sizeText(item)],
+        ['Shape', capitalize(item?.orientation)],
+    ].filter(([, value]) => value);
 
     return (
-        <div className='flex w-full justify-center '>
-            <div className='w-full md:w-[80%] bg-[#fff6f6e6] px-2'>
-                <div className='md:flex gap-4 items-start'>
-                    <div className={`w-full py-2 md:py-5 md:px-2 ${isPortrait ? 'md:w-[60%]' : 'md:w-[70%]'}`}>
-                        <ArtImage src={mainImage} alt={item.title} className="object-cover rounded-md w-full" />
-                        {gallery.length > 1 && (
-                            <div className='flex gap-2 mt-2 flex-wrap'>
-                                {gallery.map((image, index) => (
-                                    <button key={index} type="button" onClick={() => setActiveImage(index)}
-                                        className={`w-16 h-16 rounded-sm overflow-hidden border-2 ${index === activeImage ? 'border-lime-600' : 'border-transparent'}`}>
-                                        <ArtImage src={image.thumb} alt="" className="w-full h-full object-cover" />
-                                    </button>
-                                ))}
-                            </div>
-                        )}
+        <Container className='py-8 md:py-14'>
+            <Head title={item.title} />
+            <div className='grid gap-10 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:gap-16'>
+                {/* Image and gallery */}
+                <div>
+                    <div className='flex items-center justify-center rounded-md bg-paper-200 p-4 md:p-10'>
+                        <ArtImage src={mainImage} alt={[item.title, item.artist?.display_name].filter(Boolean).join(' by ')}
+                            className='max-h-[75vh] w-auto max-w-full object-contain shadow-lift' />
                     </div>
-                    <div className={`py-2 md:py-5 text-gray-700 ${isPortrait ? 'md:w-[40%]' : 'md:w-[25%]'}`}>
-                        <h1 className='text-2xl font-bold font-noto pb-2'>{item?.title}</h1>
-                        <div className='border-y-2 py-2 font-crismo text-lg px-4'>
-                            {details}
-                        </div>
-                        {buyBox}
-                        <div className='border-y-2 py-3'>
-                            <span className='font-bold'>Call for Order : +8801515249342</span>
-                        </div>
-                    </div>
-                </div>
-
-                <div className='py-2 md:py-5 text-gray-700 px-2'>
-                    <div className='flex gap-5 border-b-4 font-bold text-gray-400'>
-                        {[['description', 'Description'], ['artist', 'Artist'], ['video', 'Video']].map(([key, label]) => (
-                            <button
-                                key={key}
-                                className={`my-2 border-b-2 ${state.activeTab === key ? "border-green-500 text-gray-700" : "border-transparent hover:text-gray-700"}`}
-                                onClick={() => dispatch({ type: "SET_TAB", payload: key })}
-                            >{label}</button>
-                        ))}
-                    </div>
-                    {state.activeTab === "artist" ? (
-                        item?.artist ? (
-                            <div className='w-full flex items-start gap-3 md:gap-5 my-3 py-2'>
-                                {item.artist.image_url && (
-                                    <img src={item.artist.image_url} alt="" className="w-32 object-cover rounded-sm" />
-                                )}
-                                <div className='md:my-3'>
-                                    <p className='font-semibold text-lg'>{item.artist.display_name}</p>
-                                    {item.artist.district && <p>{item.artist.district}</p>}
-                                    <Rate disabled allowHalf value={item.artist.rating_avg} className='text-sm' />
-                                    {item.artist.bio && <p className='pt-2'>{item.artist.bio}</p>}
-                                </div>
-                            </div>
-                        ) : (
-                            <p className='my-3 py-2'>No artist information available.</p>
-                        )
-                    ) : state.activeTab === "video" ? (
-                        <div className='py-3'>
-                            {item?.video_url ? (
-                                <video controls className="w-full md:w-[600px] max-h-[400px]">
-                                    <source src={item.video_url} type="video/mp4" />
-                                    Your browser does not support the video tag.
-                                </video>
-                            ) : (
-                                <div className='w-full md:w-1/2 bg-white flex items-center justify-center'>
-                                    <h2 className='font-semibold text-2xl text-gray-800 p-5'>No video available</h2>
-                                </div>
-                            )}
-                        </div>
-                    ) : (
-                        <div className='w-full md:w-[60%] py-5 font-crismo text-lg px-5'>
-                            <p className='pb-3'>{item?.description}</p>
-                            {details}
-                            <div className='py-2'>
-                                <span className='font-semibold'>Availability: </span>
-                                {availability}
-                            </div>
+                    {gallery.length > 1 && (
+                        <div className='mt-3 flex flex-wrap gap-2'>
+                            {gallery.map((image, index) => (
+                                <button key={index} type="button" onClick={() => setActiveImage(index)}
+                                    aria-label={`Show image ${index + 1}`} aria-pressed={index === activeImage}
+                                    className={`h-16 w-16 overflow-hidden rounded-sm border-2 ${index === activeImage ? 'border-sage-600' : 'border-transparent opacity-70 hover:opacity-100'}`}>
+                                    <ArtImage src={image.thumb} alt="" className="h-full w-full object-cover" />
+                                </button>
+                            ))}
                         </div>
                     )}
                 </div>
+
+                {/* Buy box */}
+                <div className='lg:sticky lg:top-28 lg:self-start'>
+                    {item?.category?.name && <p className='eyebrow mb-3'>{item.category.name}</p>}
+                    <h1 className='text-4xl font-semibold leading-tight md:text-5xl'>{item?.title}</h1>
+                    {item?.artist?.display_name && (
+                        <p className='mt-2 text-lg text-ink-muted'>by <span className='text-ink'>{item.artist.display_name}</span></p>
+                    )}
+
+                    <div className='mt-6 flex items-center gap-4'>
+                        <Price amount={item?.price} className='text-3xl' />
+                        <Availability stock={item?.stock} />
+                    </div>
+
+                    <Button size="lg" block className='mt-6' disabled={!canBuy}
+                        onClick={() => router.get(`/sell-item/${item.id}`)}>
+                        {canBuy ? 'Buy now' : 'Sold out'}
+                    </Button>
+
+                    <dl className='mt-8 divide-y divide-paper-300 border-y border-paper-300 text-sm'>
+                        {details.map(([label, value]) => (
+                            <div key={label} className='flex justify-between gap-4 py-3'>
+                                <dt className='text-ink-muted'>{label}</dt>
+                                <dd className='text-right font-medium'>{value}</dd>
+                            </div>
+                        ))}
+                    </dl>
+
+                    {item?.artist?.rating_avg > 0 && (
+                        <div className='mt-4 flex items-center gap-2 text-sm text-ink-muted'>
+                            <Rate disabled allowHalf value={item.artist.rating_avg} className='text-sm' /> Artist rating
+                        </div>
+                    )}
+
+                    <p className='mt-6 flex items-center gap-2 text-sm text-ink-muted'>
+                        <FiPhone aria-hidden /> Questions? Call us on <a href="tel:+8801515249342" className='link'>+880 1515-249342</a>
+                    </p>
+                </div>
             </div>
-        </div>
+
+            {/* Tabs */}
+            <div className='mt-16 max-w-3xl'>
+                <div role="tablist" className='flex gap-8 border-b border-paper-300'>
+                    {TABS.map(([key, label]) => (
+                        <button key={key} type="button" role="tab" aria-selected={tab === key} onClick={() => setTab(key)}
+                            className={`-mb-px border-b-2 pb-3 text-sm font-medium ${tab === key ? 'border-ink text-ink' : 'border-transparent text-ink-muted hover:text-ink'}`}>
+                            {label}
+                        </button>
+                    ))}
+                </div>
+
+                <div role="tabpanel" className='py-8'>
+                    {tab === 'artist' ? (
+                        item?.artist ? (
+                            <div className='flex items-start gap-5'>
+                                {item.artist.image_url && (
+                                    <img src={item.artist.image_url} alt="" className="h-24 w-24 rounded-full object-cover" />
+                                )}
+                                <div>
+                                    <p className='font-display text-2xl font-semibold'>{item.artist.display_name}</p>
+                                    {item.artist.district && <p className='text-sm text-ink-muted'>{item.artist.district}</p>}
+                                    {item.artist.bio && <p className='mt-3 leading-relaxed'>{item.artist.bio}</p>}
+                                </div>
+                            </div>
+                        ) : (
+                            <p className='text-ink-muted'>No artist information available.</p>
+                        )
+                    ) : tab === 'video' ? (
+                        item?.video_url ? (
+                            <video controls preload="metadata" className="w-full rounded-md bg-ink-900">
+                                <source src={item.video_url} type="video/mp4" />
+                                Your browser does not support the video tag.
+                            </video>
+                        ) : (
+                            <p className='text-ink-muted'>No video for this artwork yet.</p>
+                        )
+                    ) : (
+                        <p className='whitespace-pre-line text-lg leading-relaxed'>{item?.description}</p>
+                    )}
+                </div>
+            </div>
+        </Container>
     )
 }
-
-export default ItemShow

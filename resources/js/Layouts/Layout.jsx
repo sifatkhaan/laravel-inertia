@@ -1,159 +1,166 @@
-
 import { Link, usePage } from '@inertiajs/react'
+import { Drawer, Dropdown } from 'antd';
+import { useState } from 'react'
+import { FiChevronDown, FiMenu, FiUser, FiX } from 'react-icons/fi';
 import { can, PERMISSIONS } from '../lib/permissions'
-import { Dropdown, Space, Button, Drawer } from 'antd';
-import React, { useEffect, useState } from 'react'
-import { FaChevronDown } from 'react-icons/fa';
-import { IoIosArrowBack } from "react-icons/io";
-import { FiMenu } from 'react-icons/fi';
+import Button from '../components/ui/Button';
+import Container from '../components/ui/Container';
+import Logo from '../components/ui/Logo';
+
+const NAV = [
+  { href: '/', label: 'Home' },
+  { href: '/blog-list', label: 'Journal' },
+  { href: '#', label: 'About' },
+  { href: '#', label: 'Contact' },
+];
+
+function Banner({ tone, children }) {
+  const tones = {
+    success: 'bg-success-bg text-success-text',
+    warning: 'bg-warning-bg text-warning-text',
+    danger: 'bg-danger-bg text-danger-text',
+  };
+  return <div role="status" className={`px-4 py-2 text-center text-sm ${tones[tone]}`}>{children}</div>;
+}
 
 export default function Layout({ children }) {
-  const [isMounted, setIsMounted] = useState(false);
-  const [placement, setPlacement] = useState('right');
-  const [isSidMenuOpen, setIsSideMenuOpen] = useState(false);
-
-
-  useEffect(() => {
-    setIsMounted(true);
-  }, []);
-
-  const showDrawer = () => {
-    setIsSideMenuOpen(true);
-  };
-  const onClose = () => {
-    setIsSideMenuOpen(false);
-  };
-
+  const [menuOpen, setMenuOpen] = useState(false);
   const { props: { categories = [], auth, errors, flash }, url } = usePage()
-  const isAdmin = can(auth?.user, PERMISSIONS.ACCESS_ADMIN_PANEL)
-  const canCreateBlog = can(auth?.user, PERMISSIONS.MANAGE_CONTENT)
+  const user = auth?.user
+  const isAdmin = can(user, PERMISSIONS.ACCESS_ADMIN_PANEL)
+  const canCreateBlog = can(user, PERMISSIONS.MANAGE_CONTENT)
+  const isActive = (href) => href !== '#' && (href === '/' ? url === '/' : url.startsWith(href))
 
-  const items = categories.map((category) => ({
-    key: category.id,
-    label: <Link href={`/category/${category.id}`}>{category.name}</Link>,
-    children: category.children?.map((sub) => ({
-      key: sub.id,
-      label: <Link href={`/category/${category.id}?subcategory_id=${sub.id}`}>{sub.name}</Link>,
-    }))
-  }))
+  const categoryMenu = {
+    items: categories.map((category) => ({
+      key: category.id,
+      label: <Link href={`/category/${category.id}`}>{category.name}</Link>,
+      children: category.children?.length ? [
+        { key: `${category.id}-all`, label: <Link href={`/category/${category.id}`}>All {category.name}</Link> },
+        ...category.children.map((sub) => ({
+          key: sub.id,
+          label: <Link href={`/category/${category.id}?subcategory_id=${sub.id}`}>{sub.name}</Link>,
+        })),
+      ] : undefined,
+    })),
+  }
 
-  const buttonClass = "bg-purple-400 px-3 rounded-md shadow-md text-base hover:bg-purple-500 py-0.5 whitespace-nowrap"
-  const authButton = auth?.user ? (
-    <span className='flex gap-2 items-center'>
-      {isAdmin && <Link href="/admin/dashboard" className={buttonClass}>Admin</Link>}
-      <Link href="/profile" className={buttonClass}>Profile</Link>
-      <Link as="button" method="post" href="/logout" className={buttonClass}>Logout</Link>
-    </span>
+  const navLink = (item, extra = '') => (
+    <Link key={item.label} href={item.href}
+      className={`text-[0.95rem] ${isActive(item.href) ? 'text-ink font-semibold' : 'text-ink-muted hover:text-ink'} ${extra}`}>
+      {item.label}
+    </Link>
+  )
+
+  const accountActions = user ? (
+    <>
+      {isAdmin && <Button href="/admin/dashboard" variant="ghost" size="sm">Admin</Button>}
+      <Button href="/profile" variant="ghost" size="sm"><FiUser aria-hidden /> {user.name?.split(' ')[0]}</Button>
+      <Button href="/logout" method="post" variant="outline" size="sm">Log out</Button>
+    </>
   ) : (
-    <span className='flex gap-2 items-center'>
-      <Link href="/login" className={buttonClass}>Login</Link>
-      <Link href="/register" className={buttonClass}>Register</Link>
-    </span>
+    <>
+      <Button href="/login" variant="ghost" size="sm">Log in</Button>
+      <Button href="/register" variant="secondary" size="sm">Sign up</Button>
+    </>
   )
 
   return (
-    <>
-      {errors?.access && (
-        <div className='bg-red-100 text-red-700 text-center py-1'>{errors.access}</div>
+    <div className='flex min-h-screen flex-col'>
+      {errors?.access && <Banner tone="danger">{errors.access}</Banner>}
+      {flash?.success && <Banner tone="success">{flash.success}</Banner>}
+      {user && user.email_verified === false && !url.startsWith('/verify-email') && (
+        <Banner tone="warning">
+          Please confirm your email address. <Link href="/verify-email" className='font-semibold underline'>Send the link again</Link>
+        </Banner>
       )}
-      {flash?.success && (
-        <div className='bg-green-100 text-green-800 text-center py-1'>{flash.success}</div>
-      )}
-      {auth?.user && auth.user.email_verified === false && !url.startsWith('/verify-email') && (
-        <div className='bg-yellow-100 text-yellow-900 text-center py-1 text-sm'>
-          Please confirm your email address. <Link href="/verify-email" className='underline font-semibold'>Send the link again</Link>
-        </div>
-      )}
-      <div className='flex flex-col min-h-screen '>
-        <div className='flex justify-end md:justify-normal'>
-          <header className='hidden md:flex bg-lime-700 w-full justify-center items-center h-14 text-white text-xl'>
-            <nav className='w-[95%] lg:w-[80%] flex justify-between items-center gap-3 font-cursive'>
-              <Link className='hover:text-purple-200' href="/">Home</Link>
-              <Link className='hover:text-purple-200' href="#">About</Link>
-              <Link className='hover:text-purple-200' href="#">Contact</Link>
-              <Link className='hover:text-purple-200' href="/blog-list">Blog</Link>
-              <div className='flex justify-center items-center'>
-                <Dropdown menu={{ items, }}>
-                  <a href='#' onClick={(e) => e.preventDefault()} className='w-full flex justify-between items-center'>
-                    <Space>
-                      Category
-                    </Space>
-                    <FaChevronDown className='p-1 mx-1' />
-                  </a>
-                </Dropdown>
-              </div>
-              {canCreateBlog && <Link className='hover:text-purple-200' href="/blogs/create">Create</Link>}
-              {authButton}
-            </nav>
-          </header>
 
-          <FiMenu
-            onClick={showDrawer}
-            className="cursor-pointer my-2 text-black text-4xl md:hidden m-2 "
-          />
-          <Drawer
-            placement={placement}
-            closable={false}
-            onClose={onClose}
-            open={isSidMenuOpen}
-            key={placement}
-            styles={{ body: { padding: 0 } }}
-            width={window.innerWidth * 0.8}
-          >
-            <div className='my-2'>
-              <Button onClick={onClose} className='border-none font-bold text-lg'><IoIosArrowBack /> Back</Button>
-            </div>
-            <div>
-              <header className=' bg-lime-700 w-full  text-white text-xl'>
-                <nav className='p-2 font-cursive'>
-                  <div className='border-b border-white py-1'>
-                    <Link className='hover:text-purple-200' href="/">Home</Link>
-                  </div>
-                  <div className='border-b border-white py-1'>
-                    <Link className='hover:text-purple-200' href="#">About</Link>
-                  </div>
-                  <div className='border-b border-white py-1'>
-                    <Link className='hover:text-purple-200' href="#">Contact</Link>
-                  </div>
-                  <div className='border-b border-white py-1'>
-                    <Link className='hover:text-purple-200' href="/blog-list">Blog</Link>
-                  </div>
-                  <div className='flex justify-center items-center border-b border-white py-1' >
-                    <Dropdown menu={{ items, }}>
-                      <a href='#' onClick={(e) => e.preventDefault()} className='w-full flex justify-between items-center'>
-                        <Space>
-                          Category
-                        </Space>
-                        <FaChevronDown className='p-1 mx-1' />
-                      </a>
-                    </Dropdown>
-                  </div>
-                  {canCreateBlog && (
-                    <div className='border-b border-white py-1'>
-                      <Link className='hover:text-purple-200' href="/blogs/create">Create</Link>
-                    </div>
-                  )}
-                  <div className='py-4'>
-                    {authButton}
-                  </div>
-                </nav>
-              </header>
-            </div>
-          </Drawer>
+      <header className='sticky top-0 z-30 border-b border-paper-300 bg-paper-50/95 backdrop-blur'>
+        <Container className='flex h-16 items-center justify-between gap-6 md:h-20'>
+          <Logo />
+
+          <nav className='hidden items-center gap-7 lg:flex' aria-label="Main">
+            {navLink(NAV[0])}
+            <Dropdown menu={categoryMenu} placement="bottom">
+              <button type="button" className={`flex items-center gap-1 text-[0.95rem] ${url.startsWith('/category') ? 'text-ink font-semibold' : 'text-ink-muted hover:text-ink'}`}>
+                Collections <FiChevronDown aria-hidden />
+              </button>
+            </Dropdown>
+            {NAV.slice(1).map((item) => navLink(item))}
+            {canCreateBlog && navLink({ href: '/blogs/create', label: 'Write' })}
+          </nav>
+
+          <div className='hidden items-center gap-1 lg:flex'>{accountActions}</div>
+
+          <button type="button" onClick={() => setMenuOpen(true)} className='rounded p-2 text-2xl text-ink lg:hidden' aria-label="Open menu">
+            <FiMenu />
+          </button>
+        </Container>
+      </header>
+
+      <Drawer
+        placement="right"
+        closable={false}
+        onClose={() => setMenuOpen(false)}
+        open={menuOpen}
+        width="min(85vw, 360px)"
+        styles={{ body: { padding: 0, background: '#FDFBF8' } }}
+      >
+        <div className='flex items-center justify-between border-b border-paper-300 px-5 py-4'>
+          <Logo />
+          <button type="button" onClick={() => setMenuOpen(false)} className='rounded p-2 text-2xl' aria-label="Close menu"><FiX /></button>
         </div>
-        <main className='flex-grow'>
-          {children}
-        </main>
-        <footer className="flex justify-center items-center h-20 bg-gray-800 text-white text-sm">
-          <div className="w-full md:w-[80%] block md:flex md:justify-between items-center justify-center px-2">
-            <p className='text-center'>© {new Date().getFullYear()} Your Company. All rights reserved.</p>
-            <nav className="flex space-x-4 justify-center pt-2">
-              <Link className="hover:text-gray-400" href="/">Privacy Policy</Link>
-              <Link className="hover:text-gray-400" href="#">Terms of Service</Link>
-            </nav>
+        <nav className='flex flex-col px-5 py-3' aria-label="Main" onClick={(e) => e.target.closest('a') && setMenuOpen(false)}>
+          {navLink(NAV[0], 'border-b border-paper-200 py-3')}
+          <p className='eyebrow pt-5 pb-2'>Collections</p>
+          {categories.map((category) => (
+            <Link key={category.id} href={`/category/${category.id}`} className='border-b border-paper-200 py-3 text-ink-muted hover:text-ink'>
+              {category.name}
+            </Link>
+          ))}
+          <div className='pt-4' />
+          {NAV.slice(1).map((item) => navLink(item, 'border-b border-paper-200 py-3'))}
+          {canCreateBlog && navLink({ href: '/blogs/create', label: 'Write' }, 'border-b border-paper-200 py-3')}
+          <div className='flex flex-wrap gap-2 pt-6'>{accountActions}</div>
+        </nav>
+      </Drawer>
+
+      <main className='flex-grow'>
+        {children}
+      </main>
+
+      <footer className="mt-16 bg-ink-900 text-paper-300">
+        <Container className='grid gap-10 py-12 md:grid-cols-[2fr_1fr_1fr]'>
+          <div>
+            <Logo light />
+            <p className='mt-4 max-w-sm text-sm leading-relaxed text-paper-400'>
+              Original art from Bangladeshi artists, chosen with care and delivered safely to your door.
+            </p>
           </div>
-        </footer>
-      </div>
-    </>
+          <div>
+            <p className='mb-3 text-xs font-semibold uppercase tracking-[0.18em] text-white'>Explore</p>
+            <ul className='space-y-2 text-sm'>
+              {categories.slice(0, 5).map((category) => (
+                <li key={category.id}><Link href={`/category/${category.id}`} className='hover:text-white'>{category.name}</Link></li>
+              ))}
+              <li><Link href="/blog-list" className='hover:text-white'>Journal</Link></li>
+            </ul>
+          </div>
+          <div>
+            <p className='mb-3 text-xs font-semibold uppercase tracking-[0.18em] text-white'>Help</p>
+            <ul className='space-y-2 text-sm'>
+              <li><Link href="#" className='hover:text-white'>Contact us</Link></li>
+              <li><Link href="#" className='hover:text-white'>Privacy policy</Link></li>
+              <li><Link href="#" className='hover:text-white'>Terms of service</Link></li>
+            </ul>
+          </div>
+        </Container>
+        <div className='border-t border-white/10'>
+          <Container className='py-5 text-xs text-paper-400'>
+            © {new Date().getFullYear()} Borno Bilash. All rights reserved.
+          </Container>
+        </div>
+      </footer>
+    </div>
   )
 }

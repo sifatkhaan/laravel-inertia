@@ -4,6 +4,8 @@ import { createInertiaApp } from '@inertiajs/react'
 import { createRoot } from 'react-dom/client'
 import Layout from './Layouts/Layout';
 import AdminLayout from './Layouts/AdminLayout';
+import { ConfigProvider } from 'antd';
+import { antdTheme } from './lib/antdTheme';
 
 // Pages are loaded lazily so each page ships as its own chunk.
 const pages = import.meta.glob('./Pages/**/*.jsx')
@@ -26,10 +28,14 @@ createInertiaApp({
     return page;
   },
   setup({ el, App, props }) {
-    createRoot(el).render(<App {...props} />)
+    createRoot(el).render(
+      <ConfigProvider theme={antdTheme}>
+        <App {...props} />
+      </ConfigProvider>
+    )
   },
   progress: {
-    color: '#DE3163',
+    color: '#C46A4A',
     showSpinner: true
   }
 })

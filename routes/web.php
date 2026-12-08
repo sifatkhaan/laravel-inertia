@@ -9,6 +9,7 @@ use App\Http\Controllers\Auth\PasswordResetController;
 use App\Http\Controllers\Auth\RegisterController;
 use App\Http\Controllers\BlogController;
 use App\Http\Controllers\CategoryController;
+use App\Http\Controllers\HomeController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\SellController;
 use Illuminate\Support\Facades\Route;
@@ -23,7 +24,7 @@ use Inertia\Inertia;
 |
 */
 
-Route::get('/', [BlogController::class, 'index'])->name('index');
+Route::get('/', HomeController::class)->name('index');
 
 // Sign up, log in, password reset
 Route::middleware('guest')->group(function () {
@@ -58,6 +59,7 @@ Route::middleware(['auth', 'admin'])->group(function () {
         return Inertia::render('Admin/Dashboard');
     })->name('admin.dashboard');
     Route::get('/admin/items', [AdminArtworkController::class, 'index'])->name('admin.item.index');
+    Route::inertia('/admin/design', 'Admin/DesignSystem')->name('admin.design');
 
     Route::middleware('permission:' . Permission::ManageCatalog->value)->group(function () {
         Route::get('/admin/item/create', [AdminArtworkController::class, 'create'])->name('admin.item.create');

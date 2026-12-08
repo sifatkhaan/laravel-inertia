@@ -23,16 +23,16 @@ export default function Login({ status }) {
                     value={data.password} onChange={(e) => setData('password', e.target.value)} error={errors.password}
                 />
                 <div className="flex items-center justify-between mb-4 text-sm">
-                    <label className="flex items-center gap-2 text-gray-700">
+                    <label className="flex items-center gap-2 text-ink-700">
                         <input type="checkbox" checked={data.remember} onChange={(e) => setData('remember', e.target.checked)} />
                         Remember me
                     </label>
-                    <Link href="/forgot-password" className="text-lime-700 hover:underline">Forgot password?</Link>
+                    <Link href="/forgot-password" className="text-sage-700 hover:underline">Forgot password?</Link>
                 </div>
                 <SubmitButton processing={processing} busyText="Logging in…">Log in</SubmitButton>
             </form>
-            <p className="mt-5 text-center text-sm text-gray-600">
-                New here? <Link href="/register" className="text-lime-700 font-semibold hover:underline">Create an account</Link>
+            <p className="mt-5 text-center text-sm text-ink-muted">
+                New here? <Link href="/register" className="text-sage-700 font-semibold hover:underline">Create an account</Link>
             </p>
         </AuthCard>
     );
