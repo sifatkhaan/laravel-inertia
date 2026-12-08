@@ -121,6 +121,12 @@ class ArtistProfile extends Model implements HasMedia
         return $this->payoutMethods()->exists();
     }
 
+    /** The fee has been worked out (due, or waived by a coupon); paying it comes later. */
+    public function hasCompletedFee(): bool
+    {
+        return $this->registrations()->exists();
+    }
+
     public function hasCompletedIdentity(): bool
     {
         return (bool) $this->verification()->first()?->isComplete();
@@ -134,6 +140,7 @@ class ArtistProfile extends Model implements HasMedia
             !$this->hasCompletedSamples() => 'samples',
             !$this->hasCompletedPayout() => 'payout',
             !$this->hasCompletedIdentity() => 'identity',
+            !$this->hasCompletedFee() => 'fee',
             default => null,
         };
     }
@@ -167,6 +174,12 @@ class ArtistProfile extends Model implements HasMedia
     public function registrations(): HasMany
     {
         return $this->hasMany(ArtistRegistration::class);
+    }
+
+    /** The current registration fee record (the newest one). */
+    public function registration(): HasOne
+    {
+        return $this->hasOne(ArtistRegistration::class)->latestOfMany();
     }
 
     public function artworks(): HasMany

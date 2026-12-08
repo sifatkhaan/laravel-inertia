@@ -83,7 +83,7 @@ class ArtistIdentityTest extends TestCase
     {
         $user = $this->applicant();
 
-        $this->post('/artist/apply/identity', $this->valid())->assertRedirect(route('artist.apply.agreement'));
+        $this->post('/artist/apply/identity', $this->valid())->assertRedirect(route('artist.apply.fee'));
 
         $check = $this->verificationOf($user);
         $this->assertSame('1990261234567', $check->nid_number);

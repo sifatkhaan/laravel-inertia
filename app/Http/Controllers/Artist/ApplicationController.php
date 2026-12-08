@@ -11,29 +11,31 @@ use App\Models\Setting;
 use App\Notifications\PayoutDetailsChanged;
 use App\Services\ArtistAgreement;
 use App\Services\IdentityDocuments;
+use App\Services\RegistrationFee;
 use App\Support\Bangladesh;
 use App\Support\Phone;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Spatie\MediaLibrary\MediaCollections\Models\Media;
 
 /**
  * Becoming an artist: profile (1.1) → work samples (1.1) → payout details (1.2) → NID (1.3)
- * → agreement (1.1) → sent for review. The registration fee is added in 1.4.
+ * → registration fee and coupon (1.4) → agreement (1.1) → sent for review.
  */
 class ApplicationController extends Controller
 {
-    public const STEPS = ['profile', 'samples', 'payout', 'identity', 'agreement'];
+    public const STEPS = ['profile', 'samples', 'payout', 'identity', 'fee', 'agreement'];
 
     public const SOCIAL_NETWORKS = ['facebook', 'instagram', 'youtube', 'behance'];
 
     /** Public page that explains selling here. */
-    public function join(Request $request)
+    public function join(Request $request, RegistrationFee $fees)
     {
         return inertia('Artist/Join', [
             'commission' => (float) Setting::get('commission.minimum_rate', 15),
-            'fee' => (float) Setting::get('registration.fee', 1000),
+            'fee' => (float) $fees->amount(),
             'application' => $this->profileOf($request)?->status?->value,
         ]);
     }
@@ -278,7 +280,7 @@ class ApplicationController extends Controller
         // Old photos are removed only after the new ones are safely saved.
         array_map(fn ($path) => $documents->delete($path), $replaced);
 
-        return redirect()->route('artist.apply.agreement');
+        return redirect()->route('artist.apply.fee');
     }
 
     /** The artist's own NID photo, decrypted on the fly; never cached and never a public file. */
@@ -296,6 +298,60 @@ class ApplicationController extends Controller
         ]);
     }
 
+    public function fee(Request $request, RegistrationFee $fees)
+    {
+        $profile = $this->editableProfile($request, 'fee');
+        if (!$profile instanceof ArtistProfile) {
+            return $profile;
+        }
+
+        return inertia('Artist/Apply/Fee', $this->shared($profile) + [
+            'fee' => (float) $fees->amount(),
+        ]);
+    }
+
+    /** Checks a coupon code and, when it is good, prices the fee with it. Counted only when the application is sent. */
+    public function applyCoupon(Request $request, RegistrationFee $fees)
+    {
+        $profile = $this->profileOf($request);
+        abort_unless($profile?->isEditable() && $profile->hasCompletedProfile(), 403);
+        abort_if($profile->registration()->first()?->isLocked(), 409);
+
+        $request->merge(['coupon' => RegistrationFee::normalizeCode($request->input('coupon'))]);
+        $request->validate(['coupon' => ['required', 'string', 'regex:/^[A-Z0-9-]{3,40}$/']], [
+            'coupon.regex' => __('This coupon code is not valid.'),
+        ]);
+
+        $coupon = $fees->couponFor($request->input('coupon'), $request->user(), $fees->amount(), $profile->registration()->first());
+        $fees->prepare($profile, $coupon);
+
+        return back()->with('success', __('Coupon applied.'));
+    }
+
+    public function removeCoupon(Request $request, RegistrationFee $fees)
+    {
+        $profile = $this->profileOf($request);
+        abort_unless($profile?->isEditable(), 403);
+        abort_if($profile->registration()->first()?->isLocked(), 409);
+
+        $fees->removeCoupon($profile);
+
+        return back();
+    }
+
+    /** No payment now: the fee is written down as due (or waived by a coupon) and the artist moves on. */
+    public function saveFee(Request $request, RegistrationFee $fees)
+    {
+        $profile = $this->profileOf($request);
+        abort_unless($profile?->isEditable() && $profile->hasCompletedProfile(), 403);
+
+        $registration = $profile->registration()->first();
+        if (!$registration) {
+            $fees->prepare($profile, null);
+        }
+
+        return redirect()->route('artist.apply.agreement');
+    }
     public function agreement(Request $request, ArtistAgreement $agreement)
     {
         $profile = $this->editableProfile($request, 'agreement');
@@ -308,7 +364,7 @@ class ApplicationController extends Controller
         ]);
     }
 
-    public function submit(Request $request, ArtistAgreement $agreement)
+    public function submit(Request $request, ArtistAgreement $agreement, RegistrationFee $fees)
     {
         $user = $request->user();
         $profile = $this->profileOf($request);
@@ -324,14 +380,25 @@ class ApplicationController extends Controller
             'accepted.accepted' => __('Please tick the box to accept the agreement.'),
         ]);
 
-        DB::transaction(function () use ($agreement, $user, $profile, $validated, $request) {
-            $agreement->accept($user, $profile, trim($validated['signed_name']), $request);
-            $profile->forceFill([
-                'status' => ArtistStatus::PendingReview,
-                'submitted_at' => now(),
-                'rejection_reason' => null,
-            ])->save();
-        });
+        try {
+            DB::transaction(function () use ($agreement, $fees, $user, $profile, $validated, $request) {
+                // The coupon is counted here, under a lock, so its limits hold.
+                $fees->lock($profile, $user);
+                $agreement->accept($user, $profile, trim($validated['signed_name']), $request);
+                $profile->forceFill([
+                    'status' => ArtistStatus::PendingReview,
+                    'submitted_at' => now(),
+                    'rejection_reason' => null,
+                ])->save();
+            });
+        } catch (ValidationException $e) {
+            // The coupon stopped being valid (expired, used up): back to the full fee, and tell the artist.
+            $fees->removeCoupon($profile);
+
+            return redirect()->route('artist.apply.fee')->withErrors([
+                'coupon' => $e->getMessage() . ' ' . __('The full fee applies now. You can try another code.'),
+            ]);
+        }
 
         return redirect()->route('artist.apply.status')
             ->with('success', __('Your application has been sent. We will let you know after reviewing it.'));
@@ -390,6 +457,7 @@ class ApplicationController extends Controller
                     'samples' => (bool) $profile?->hasCompletedSamples(),
                     'payout' => (bool) $profile?->hasCompletedPayout(),
                     'identity' => (bool) $profile?->hasCompletedIdentity(),
+                    'fee' => (bool) $profile?->hasCompletedFee(),
                     'agreement' => $profile?->submitted_at !== null && $profile?->agreement_accepted_at !== null,
                 },
             ])->all(),
@@ -415,6 +483,14 @@ class ApplicationController extends Controller
                     'front' => $check->document('front') !== null,
                     'back' => $check->document('back') !== null,
                     'status' => $check->status,
+                ] : null,
+                'registration' => ($registration = $profile->registration()->with('coupon:id,code')->first()) ? [
+                    'fee' => (float) $registration->fee,
+                    'discount' => (float) $registration->discount,
+                    'amount_due' => (float) $registration->amount_due,
+                    'status' => $registration->status->value,
+                    'coupon' => $registration->coupon?->code,
+                    'locked' => $registration->isLocked(),
                 ] : null,
                 'payout' => ($method = $profile->payoutMethods()->where('is_default', true)->first()) ? [
                     'type' => $method->type,

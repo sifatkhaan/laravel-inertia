@@ -61,6 +61,7 @@ class ArtistApplicationTest extends TestCase
             'nid_number' => '1234567890', 'name_on_nid' => 'Nila Rahman', 'date_of_birth' => '1995-04-12',
             'front' => $this->photo(), 'back' => $this->photo(),
         ]);
+        $this->post('/artist/apply/fee');
 
         return $user->fresh();
     }

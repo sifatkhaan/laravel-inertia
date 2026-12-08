@@ -15,7 +15,8 @@ const STATES = {
 };
 
 export default function Status({ steps, profile }) {
-    const { t, date } = useT();
+    const { t, date, taka } = useT();
+    const fee = profile.registration;
     const state = STATES[profile.status] ?? STATES.draft;
     const Icon = state.icon;
     const canEdit = ['draft', 'rejected'].includes(profile.status);
@@ -42,6 +43,18 @@ export default function Status({ steps, profile }) {
                     <p className="text-sm text-ink-muted">{profile.place}</p>
                 </div>
             </Card>
+
+            {fee && (
+                <Card className="mt-6 flex flex-wrap items-center justify-between gap-3">
+                    <span className="text-ink-muted">{t('Registration fee')}</span>
+                    <span className="font-medium">
+                        {fee.status === 'paid' ? t('Paid')
+                            : fee.amount_due > 0 ? t(':amount due', { amount: taka(fee.amount_due) })
+                                : t('Waived')}
+                        {fee.coupon && <span className="ml-2 rounded bg-sage-50 px-2 py-0.5 font-mono text-sm text-sage-800">{fee.coupon}</span>}
+                    </span>
+                </Card>
+            )}
         </ApplicationShell>
     );
 }

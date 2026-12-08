@@ -10,6 +10,8 @@
 - Model-এ `guarded`: status, মালিক (user_id), commission, review-এর ঘর form থেকে বদলানো যায় না।
 - চুক্তি মেনে নেওয়ার প্রমাণ (ঠিক লেখাটা, সময়, IP, browser) আলাদা table-এ থাকে, পরে বদলানো হয় না।
 - NID নম্বর আর জন্ম তারিখ **encrypted**; নম্বরের শুধু শেষ ৪ সংখ্যা আর HMAC আলাদা (একই NID দুই account-এ দিলে ধরা পড়ে)।
+- টাকার হিসাব `decimal(12,2)`-এ, হিসাব bcmath দিয়ে (float কখনো না)। Registration fee-র টাকা, ছাড়, বকেয়া আর status form থেকে বদলানো যায় না (`guarded = ['*']`), শুধু server-এর হিসাব থেকে আসে।
+- Coupon গোনা হয় আবেদন পাঠানোর মুহূর্তে, database lock (`lockForUpdate`) দিয়ে: একসাথে অনেকে একই coupon দিলেও ব্যবহারের সীমা ছাড়ায় না; একই registration-এ দুবার গোনা যায় না (unique index)। পাঠানোর পর fee আর বদলানো যায় না।
 - প্রতি রাতে backup (docs/BACKUP.md), NID ফাইলসহ।
 
 ### Login ও account
@@ -26,13 +28,15 @@
 - Upload: শুধু jpg/png/webp, সর্বোচ্চ ১০MB, ন্যূনতম মাপ। আসল ছবি private disk-এ।
 - NID-এর ছবি: `storage/app/kyc`-এ (web থেকে সরাসরি খোলা যায় না)। Save-এর আগে ছবি নতুন করে বানানো হয় (ফোনের GPS/EXIF তথ্য মুছে যায়), তারপর ফাইলটাই encrypted করে রাখা হয়। শুধু মালিক (পরে যাচাই দল) একটা route দিয়ে দেখতে পারে, `no-store` সহ; পুরনো ছবি বদলালে মুছে ফেলা হয়।
 - Test কখনো আসল ফাইলে হাত দেয় না: সব disk test-এ নকল (fake)।
-- লেখার (write) route-এ throttle।
+- লেখার (write) route-এ throttle, প্রতিটি route-এর আলাদা গণনা (`throttle:10,1,payout`)। আগে সব route এক গণনায় ছিল, তাই ছবি upload-এর পর অন্য ধাপ আটকে যেতে পারত।
+- Coupon কোড অনুমান ঠেকাতে মিনিটে ৬ বার চেষ্টা; ভুল, বন্ধ বা অন্যের জন্য রাখা কোড, সবগুলোতেই একই বার্তা (কোন কোড আছে তা বোঝা যায় না)।
+- Coupon পাতা শুধু `manage coupons` অনুমতি থাকা admin দেখে; coupon মোছা যায় না, শুধু বন্ধ করা যায় (ইতিহাস থাকে)।
 - CSRF সুরক্ষা (Laravel default), session cookie `HttpOnly` ও `SameSite=Lax`, session data encrypted।
 - Markdown থেকে HTML বানানোর সময় raw HTML বাদ দেওয়া হয় (XSS ঠেকাতে)।
 - সব response-এ security header (PHP-র version জানানো `X-Powered-By` বাদ): `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy`, `Permissions-Policy`; login থাকলে `Cache-Control: no-store`; HTTPS-এ `Strict-Transport-Security`।
 
 ### নজরদারি
-- Activity log: শিল্পকর্ম, দাম, শিল্পী, user, setting, টাকা পাওয়ার তথ্য ও NID (শুধু শেষ ৪ সংখ্যা) কে কখন বদলেছে; login, ব্যর্থ login, role বদল।
+- Activity log: শিল্পকর্ম, দাম, শিল্পী, user, setting, টাকা পাওয়ার তথ্য ও NID (শুধু শেষ ৪ সংখ্যা), coupon আর registration fee কে কখন বদলেছে; login, ব্যর্থ login, role বদল।
 
 ## Live server-এ যাওয়ার আগে (অবশ্যই)
 - [ ] `.env`: `APP_ENV=production`, `APP_DEBUG=false` (না হলে ভুলের পাতায় গোপন তথ্য দেখা যায়)

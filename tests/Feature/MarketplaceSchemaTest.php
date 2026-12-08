@@ -53,7 +53,7 @@ class MarketplaceSchemaTest extends TestCase
     public function test_default_settings_plan_and_shipping_rates_are_seeded()
     {
         $this->assertSame(15, Setting::get('commission.minimum_rate'));
-        $this->assertSame(1000, Setting::get('registration.fee'));
+        $this->assertNull(Setting::get('registration.fee')); // the active registration plan holds the fee now
         $this->assertFalse(Setting::get('registration.require_payment'));
         $this->assertSame('bn', Setting::get('locale.default'));
         $this->assertSame(['bn', 'en'], Setting::get('locale.available'));
@@ -105,11 +105,13 @@ class MarketplaceSchemaTest extends TestCase
     public function test_registration_fee_can_stay_due_without_payment()
     {
         $artist = ArtistProfile::factory()->create();
-        $registration = ArtistRegistration::create([
+        // Money and status are never mass assigned.
+        $registration = new ArtistRegistration;
+        $registration->forceFill([
             'artist_profile_id' => $artist->id,
             'registration_plan_id' => RegistrationPlan::first()->id,
             'fee' => 1000, 'discount' => 0, 'amount_due' => 1000, 'status' => 'due',
-        ]);
+        ])->save();
 
         $this->assertSame('due', $registration->fresh()->status->value);
         $this->assertCount(0, $registration->payments);

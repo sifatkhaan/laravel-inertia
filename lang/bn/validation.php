@@ -50,6 +50,13 @@ return [
     'url' => ':attribute সঠিক লিংক নয়।',
 
     'attributes' => [
+        'coupon' => 'কুপন কোড',
+        'code' => 'কোড',
+        'value' => 'ছাড়ের পরিমাণ',
+        'max_discount' => 'সর্বোচ্চ ছাড়',
+        'usage_limit' => 'ব্যবহারের সীমা',
+        'starts_at' => 'শুরুর সময়',
+        'ends_at' => 'শেষের সময়',
         'name' => 'নাম',
         'email' => 'ইমেইল',
         'phone' => 'মোবাইল নম্বর',

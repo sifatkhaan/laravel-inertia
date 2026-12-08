@@ -6,7 +6,9 @@ use App\Http\Controllers\Controller;
 use App\Models\ArtistProfile;
 use App\Models\Artwork;
 use App\Models\ArtworkVariant;
+use App\Models\ArtistRegistration;
 use App\Models\Category;
+use App\Models\Coupon;
 use App\Models\Setting;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Model;
@@ -78,6 +80,8 @@ class ActivityLogController extends Controller
             $model instanceof User => $model->name,
             $model instanceof Category => $model->name,
             $model instanceof Setting => $model->key,
+            $model instanceof Coupon => $model->code,
+            $model instanceof ArtistRegistration => $model->artist?->display_name,
             default => null,
         };
 

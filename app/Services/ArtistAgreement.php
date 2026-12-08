@@ -24,7 +24,7 @@ class ArtistAgreement
 
         return strtr((string) $page->translated('body'), [
             '{commission}' => $this->number((float) Setting::get('commission.minimum_rate', 15), $bn),
-            '{fee}' => $this->number((float) Setting::get('registration.fee', 1000), $bn),
+            '{fee}' => $this->number((float) app(RegistrationFee::class)->amount(), $bn),
         ]);
     }
 

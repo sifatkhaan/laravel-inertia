@@ -9,12 +9,14 @@ const EVENTS = {
   'role added': 'Role added', 'role removed': 'Role removed',
 }
 const EVENT_COLORS = { deleted: 'red', 'login failed': 'orange', 'role added': 'blue', 'role removed': 'blue', 'password reset': 'gold' }
-const TYPES = { Artwork: 'Artwork', ArtworkVariant: 'Price and stock', ArtistProfile: 'Artist', User: 'User', Category: 'Category', Setting: 'Setting' }
+const TYPES = { Artwork: 'Artwork', ArtworkVariant: 'Price and stock', ArtistProfile: 'Artist', User: 'User', Category: 'Category', Setting: 'Setting', Coupon: 'Coupon', ArtistRegistration: 'Registration fee' }
 const FIELDS = {
   title: 'Title', title_bn: 'Title in Bangla', status: 'Status', category_id: 'Category', artist_profile_id: 'Artist',
   published_at: 'Published', deleted_at: 'Deleted', price: 'Price', stock: 'Stock', is_active: 'Active',
   display_name: 'Name', commission_rate: 'Commission %', is_featured: 'Featured', name: 'Name', name_bn: 'Name in Bangla',
   email: 'Email', phone: 'Mobile number', parent_id: 'Parent category', key: 'Setting', value: 'Value',
+  code: 'Code', type: 'Type', fee: 'Fee', discount: 'Discount', amount_due: 'Amount due', coupon_id: 'Coupon', usage_limit: 'Usage limit',
+  locked_at: 'Sent with application', ends_at: 'Ends', starts_at: 'Starts', user_id: 'Only for',
   ip: 'IP address', agent: 'Browser', login: 'Email or mobile number', roles: 'Roles',
 }
 

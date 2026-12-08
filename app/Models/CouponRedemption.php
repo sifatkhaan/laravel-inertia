@@ -8,7 +8,8 @@ use Illuminate\Database\Eloquent\Relations\MorphTo;
 
 class CouponRedemption extends Model
 {
-    protected $guarded = ['id'];
+    // Written only by RegistrationFee::lock (and later checkout), never from a form.
+    protected $guarded = ['*'];
 
     protected function casts(): array
     {

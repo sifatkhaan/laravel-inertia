@@ -3,6 +3,7 @@ import {
   DashboardOutlined,
   BgColorsOutlined,
   HistoryOutlined,
+  TagOutlined,
   FileAddOutlined,
   HomeOutlined,
   LogoutOutlined,
@@ -61,6 +62,8 @@ function AdminLayout({ children }) {
     { key: '/admin/items', icon: <VideoCameraOutlined />, label: <Link href='/admin/items'>{t('Artworks')}</Link> },
     can(auth?.user, PERMISSIONS.MANAGE_CONTENT) &&
       { key: '/blogs/create', icon: <FileAddOutlined />, label: <Link href='/blogs/create'>{t('New journal post')}</Link> },
+    can(auth?.user, PERMISSIONS.MANAGE_COUPONS) &&
+      { key: '/admin/coupons', icon: <TagOutlined />, label: <Link href='/admin/coupons'>{t('Coupons')}</Link> },
     can(auth?.user, PERMISSIONS.VIEW_ACTIVITY_LOG) &&
       { key: '/admin/activity', icon: <HistoryOutlined />, label: <Link href='/admin/activity'>{t('Activity log')}</Link> },
     { key: '/admin/design', icon: <BgColorsOutlined />, label: <Link href='/admin/design'>{t('Design system')}</Link> },
