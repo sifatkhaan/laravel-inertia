@@ -19,7 +19,7 @@ class UserFactory extends Factory
             'email' => fake()->unique()->safeEmail(),
             'email_verified_at' => now(),
             'password' => 'password',
-            'phone' => fake()->phoneNumber(),
+            'phone' => fake()->unique()->numerify('017########'),
             'remember_token' => Str::random(10),
         ];
     }

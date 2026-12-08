@@ -1,0 +1,39 @@
+import { Link, useForm } from '@inertiajs/react';
+import AuthCard from '../../components/AuthCard';
+import FormField from '../../components/FormField';
+import SubmitButton from '../../components/SubmitButton';
+
+export default function Register() {
+    const { data, setData, post, processing, errors, reset } = useForm({
+        name: '', email: '', phone: '', password: '', password_confirmation: '',
+    });
+
+    const submit = (e) => {
+        e.preventDefault();
+        post('/register', { onFinish: () => reset('password', 'password_confirmation') });
+    };
+
+    return (
+        <AuthCard title="Create an account" subtitle="Buy original art from Bangladeshi artists">
+            <form onSubmit={submit}>
+                <FormField id="name" label="Full name" autoComplete="name" autoFocus required
+                    value={data.name} onChange={(e) => setData('name', e.target.value)} error={errors.name} />
+                <FormField id="email" type="email" label="Email" autoComplete="email" required
+                    value={data.email} onChange={(e) => setData('email', e.target.value)} error={errors.email} />
+                <FormField id="phone" type="tel" label="Mobile number (optional)" autoComplete="tel" placeholder="01XXXXXXXXX"
+                    hint="Used for delivery updates. You can also log in with it."
+                    value={data.phone} onChange={(e) => setData('phone', e.target.value)} error={errors.phone} />
+                <FormField id="password" type="password" label="Password" autoComplete="new-password" required
+                    hint="At least 8 characters."
+                    value={data.password} onChange={(e) => setData('password', e.target.value)} error={errors.password} />
+                <FormField id="password_confirmation" type="password" label="Confirm password" autoComplete="new-password" required
+                    value={data.password_confirmation} onChange={(e) => setData('password_confirmation', e.target.value)}
+                    error={errors.password_confirmation} />
+                <SubmitButton processing={processing} busyText="Creating account…">Create account</SubmitButton>
+            </form>
+            <p className="mt-5 text-center text-sm text-gray-600">
+                Already have an account? <Link href="/login" className="text-lime-700 font-semibold hover:underline">Log in</Link>
+            </p>
+        </AuthCard>
+    );
+}

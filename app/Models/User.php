@@ -3,16 +3,19 @@
 namespace App\Models;
 
 use App\Enums\Permission;
+use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Facades\Log;
 use Laravel\Sanctum\HasApiTokens;
 use Spatie\Permission\Traits\HasRoles;
+use Throwable;
 
-class User extends Authenticatable
+class User extends Authenticatable implements MustVerifyEmail
 {
     use HasApiTokens, HasFactory, HasRoles, Notifiable;
 
@@ -48,6 +51,26 @@ class User extends Authenticatable
     public function isBlocked(): bool
     {
         return $this->status === 'blocked';
+    }
+
+    /** A mail outage must not break sign-up; the user can ask for the link again. */
+    public function sendEmailVerificationNotification(): void
+    {
+        $this->sendSafely(fn () => parent::sendEmailVerificationNotification(), 'verification');
+    }
+
+    public function sendPasswordResetNotification($token): void
+    {
+        $this->sendSafely(fn () => parent::sendPasswordResetNotification($token), 'password reset');
+    }
+
+    private function sendSafely(callable $send, string $what): void
+    {
+        try {
+            $send();
+        } catch (Throwable $e) {
+            Log::error("Could not send {$what} mail", ['user_id' => $this->id, 'error' => $e->getMessage()]);
+        }
     }
 
     public function artistProfile(): HasOne

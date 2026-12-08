@@ -84,7 +84,7 @@ class AppFixesTest extends TestCase
     {
         $admin = User::factory()->admin()->create(['password' => 'secret123']);
 
-        $this->post('/login', ['email' => $admin->email, 'password' => 'secret123'])
+        $this->post('/login', ['login' => $admin->email, 'password' => 'secret123'])
             ->assertRedirect(route('admin.dashboard'));
         $this->assertAuthenticatedAs($admin);
 

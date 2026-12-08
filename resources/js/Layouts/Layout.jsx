@@ -24,7 +24,7 @@ export default function Layout({ children }) {
     setIsSideMenuOpen(false);
   };
 
-  const { categories = [], auth, errors } = usePage().props
+  const { props: { categories = [], auth, errors, flash }, url } = usePage()
   const isAdmin = can(auth?.user, PERMISSIONS.ACCESS_ADMIN_PANEL)
   const canCreateBlog = can(auth?.user, PERMISSIONS.MANAGE_CONTENT)
 
@@ -37,17 +37,18 @@ export default function Layout({ children }) {
     }))
   }))
 
-  const buttonClass = "bg-purple-400 px-3 rounded-md shadow-md text-base hover:bg-purple-500 py-0.5"
-  const authButton = isAdmin ? (
-    <Link className="hover:text-purple-200" href="/admin/dashboard">
-      <button className={buttonClass}>Admin</button>
-    </Link>
-  ) : auth?.user ? (
-    <Link as="button" method="post" href="/logout" className={buttonClass}>Logout</Link>
+  const buttonClass = "bg-purple-400 px-3 rounded-md shadow-md text-base hover:bg-purple-500 py-0.5 whitespace-nowrap"
+  const authButton = auth?.user ? (
+    <span className='flex gap-2 items-center'>
+      {isAdmin && <Link href="/admin/dashboard" className={buttonClass}>Admin</Link>}
+      <Link href="/profile" className={buttonClass}>Profile</Link>
+      <Link as="button" method="post" href="/logout" className={buttonClass}>Logout</Link>
+    </span>
   ) : (
-    <Link className="hover:text-purple-200" href="/login">
-      <button className={buttonClass}>Login</button>
-    </Link>
+    <span className='flex gap-2 items-center'>
+      <Link href="/login" className={buttonClass}>Login</Link>
+      <Link href="/register" className={buttonClass}>Register</Link>
+    </span>
   )
 
   return (
@@ -55,10 +56,18 @@ export default function Layout({ children }) {
       {errors?.access && (
         <div className='bg-red-100 text-red-700 text-center py-1'>{errors.access}</div>
       )}
+      {flash?.success && (
+        <div className='bg-green-100 text-green-800 text-center py-1'>{flash.success}</div>
+      )}
+      {auth?.user && auth.user.email_verified === false && !url.startsWith('/verify-email') && (
+        <div className='bg-yellow-100 text-yellow-900 text-center py-1 text-sm'>
+          Please confirm your email address. <Link href="/verify-email" className='underline font-semibold'>Send the link again</Link>
+        </div>
+      )}
       <div className='flex flex-col min-h-screen '>
         <div className='flex justify-end md:justify-normal'>
           <header className='hidden md:flex bg-lime-700 w-full justify-center items-center h-14 text-white text-xl'>
-            <nav className='w-[80%] flex justify-between font-cursive '>
+            <nav className='w-[95%] lg:w-[80%] flex justify-between items-center gap-3 font-cursive'>
               <Link className='hover:text-purple-200' href="/">Home</Link>
               <Link className='hover:text-purple-200' href="#">About</Link>
               <Link className='hover:text-purple-200' href="#">Contact</Link>

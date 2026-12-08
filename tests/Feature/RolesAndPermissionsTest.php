@@ -65,12 +65,12 @@ class RolesAndPermissionsTest extends TestCase
     public function test_login_sends_panel_users_to_dashboard_and_others_home()
     {
         $moderator = User::factory()->moderator()->create(['password' => 'secret123']);
-        $this->post('/login', ['email' => $moderator->email, 'password' => 'secret123'])
+        $this->post('/login', ['login' => $moderator->email, 'password' => 'secret123'])
             ->assertRedirect(route('admin.dashboard'));
         $this->post('/logout');
 
         $customer = User::factory()->customer()->create(['password' => 'secret123']);
-        $this->post('/login', ['email' => $customer->email, 'password' => 'secret123'])
+        $this->post('/login', ['login' => $customer->email, 'password' => 'secret123'])
             ->assertRedirect(route('index'));
     }
 }

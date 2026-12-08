@@ -9,7 +9,7 @@ import AdminLayout from './Layouts/AdminLayout';
 const pages = import.meta.glob('./Pages/**/*.jsx')
 
 createInertiaApp({
-  title: title => title ? `${title} - laravel inertia` : 'laravel inertia',
+  title: title => title ? `${title} - Borno Bilash` : 'Borno Bilash',
   resolve: async name => {
     const importPage = pages[`./Pages/${name}.jsx`]
     if (!importPage) {
