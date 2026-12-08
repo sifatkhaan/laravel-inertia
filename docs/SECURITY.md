@@ -30,6 +30,8 @@
 - Test কখনো আসল ফাইলে হাত দেয় না: সব disk test-এ নকল (fake)।
 - লেখার (write) route-এ throttle, প্রতিটি route-এর আলাদা গণনা (`throttle:10,1,payout`)। আগে সব route এক গণনায় ছিল, তাই ছবি upload-এর পর অন্য ধাপ আটকে যেতে পারত।
 - Coupon কোড অনুমান ঠেকাতে মিনিটে ৬ বার চেষ্টা; ভুল, বন্ধ বা অন্যের জন্য রাখা কোড, সবগুলোতেই একই বার্তা (কোন কোড আছে তা বোঝা যায় না)।
+- শিল্পী যাচাইয়ের পাতা শুধু `manage artists` অনুমতি থাকা admin দেখে (moderator নয়), আর খোলার আগে আবার password চায়। সেখানেও account আর NID নম্বরের শুধু শেষ ৪ সংখ্যা; NID-এর ছবি প্রতিবার খুললে কে, কখন, কোন IP থেকে, security log-এ লেখা থাকে।
+- অনুমোদন/ফেরত/স্থগিত database lock দিয়ে হয়, আর শুধু নিয়মমতো অবস্থা থেকে (যেমন শুধু পাঠানো আবেদনই অনুমোদন করা যায়); দুই admin একসাথে দুরকম সিদ্ধান্ত নিতে পারেন না। Commission কখনো ন্যূনতম হারের নিচে নয়; ফি কখনো বকেয়ার বেশি চাওয়া যায় না। স্থগিত শিল্পীর শিল্পী-অধিকার (role) সাথে সাথে চলে যায়।
 - Coupon পাতা শুধু `manage coupons` অনুমতি থাকা admin দেখে; coupon মোছা যায় না, শুধু বন্ধ করা যায় (ইতিহাস থাকে)।
 - CSRF সুরক্ষা (Laravel default), session cookie `HttpOnly` ও `SameSite=Lax`, session data encrypted।
 - Markdown থেকে HTML বানানোর সময় raw HTML বাদ দেওয়া হয় (XSS ঠেকাতে)।
@@ -52,5 +54,4 @@
 - [ ] Content-Security-Policy header (Vite build-এর সাথে মিলিয়ে)
 
 ## এখনো বাকি (পরের ধাপে)
-- পুরনো quick-sale route (`/sell-item`) login ছাড়াই order নেয়; Phase 3-এ আসল cart/checkout এলে এটা সরানো হবে।
-- Admin-এর NID দেখার পাতা (ধাপ ১.৫): শুধু যাচাই-অনুমতি থাকা admin, প্রতিবার খোলা log-এ লেখা হবে।
+- পুরনো quick-sale route (`/sell-item`) এখনো আছে (login লাগে); Phase 3-এ আসল cart/checkout এলে এটা সরানো হবে।

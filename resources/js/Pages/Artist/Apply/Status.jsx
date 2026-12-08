@@ -31,6 +31,9 @@ export default function Status({ steps, profile }) {
                 {profile.status === 'rejected' && profile.rejection_reason && (
                     <Alert tone="danger" className="mx-auto mt-5 max-w-md text-left">{profile.rejection_reason}</Alert>
                 )}
+                {profile.status === 'suspended' && profile.suspension_reason && (
+                    <Alert tone="danger" className="mx-auto mt-5 max-w-md text-left">{profile.suspension_reason}</Alert>
+                )}
                 {canEdit && <Button href="/artist/apply" className="mt-6">{t('Continue the application')}</Button>}
             </Card>
 

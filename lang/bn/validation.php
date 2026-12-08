@@ -50,6 +50,10 @@ return [
     'url' => ':attribute সঠিক লিংক নয়।',
 
     'attributes' => [
+        'reason' => 'কারণ',
+        'commission_rate' => 'commission',
+        'amount_due' => 'আদায়ের পরিমাণ',
+        'fee_note' => 'ফি-র নোট',
         'coupon' => 'কুপন কোড',
         'code' => 'কোড',
         'value' => 'ছাড়ের পরিমাণ',

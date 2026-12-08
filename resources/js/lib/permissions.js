@@ -1,6 +1,7 @@
 // Mirrors App\Enums\Permission names shared by HandleInertiaRequests.
 export const PERMISSIONS = {
   ACCESS_ADMIN_PANEL: 'access admin panel',
+  MANAGE_ARTISTS: 'manage artists',
   MANAGE_CATALOG: 'manage catalog',
   MANAGE_CONTENT: 'manage content',
   MANAGE_COUPONS: 'manage coupons',

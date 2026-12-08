@@ -472,6 +472,7 @@ class ApplicationController extends Controller
                 'social_links' => (object) ($profile->social_links ?? []),
                 'status' => $profile->status->value,
                 'rejection_reason' => $profile->rejection_reason,
+                'suspension_reason' => $profile->suspension_reason,
                 'submitted_at' => $profile->submitted_at?->toIso8601String(),
                 'photo' => $media('photo', 'square')[0] ?? null,
                 'cover' => $media('cover', 'wide')[0] ?? null,

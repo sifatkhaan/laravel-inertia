@@ -4,6 +4,7 @@ import {
   BgColorsOutlined,
   HistoryOutlined,
   TagOutlined,
+  TeamOutlined,
   FileAddOutlined,
   HomeOutlined,
   LogoutOutlined,
@@ -60,6 +61,8 @@ function AdminLayout({ children }) {
   const navItems = [
     { key: '/admin/dashboard', icon: <DashboardOutlined />, label: <Link href='/admin/dashboard'>{t('Dashboard')}</Link> },
     { key: '/admin/items', icon: <VideoCameraOutlined />, label: <Link href='/admin/items'>{t('Artworks')}</Link> },
+    can(auth?.user, PERMISSIONS.MANAGE_ARTISTS) &&
+      { key: '/admin/artists', icon: <TeamOutlined />, label: <Link href='/admin/artists'>{t('Artists')}</Link> },
     can(auth?.user, PERMISSIONS.MANAGE_CONTENT) &&
       { key: '/blogs/create', icon: <FileAddOutlined />, label: <Link href='/blogs/create'>{t('New journal post')}</Link> },
     can(auth?.user, PERMISSIONS.MANAGE_COUPONS) &&

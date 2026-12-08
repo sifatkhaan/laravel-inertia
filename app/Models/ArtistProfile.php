@@ -28,11 +28,11 @@ class ArtistProfile extends Model implements HasMedia
     /** Fields whose changes are written to the activity log. */
     protected function activityAttributes(): array
     {
-        return ['display_name', 'status', 'commission_rate', 'is_featured'];
+        return ['display_name', 'status', 'commission_rate', 'is_featured', 'rejection_reason', 'suspension_reason'];
     }
 
     // Only the artist's own text fields can be mass assigned; status, owner, review and money fields cannot.
-    protected $guarded = ['id', 'user_id', 'status', 'rejection_reason', 'reviewed_by', 'reviewed_at', 'commission_rate', 'is_featured',
+    protected $guarded = ['id', 'user_id', 'status', 'rejection_reason', 'suspension_reason', 'reviewed_by', 'reviewed_at', 'commission_rate', 'is_featured',
         'agreement_accepted_at', 'submitted_at',
         'rating_avg', 'rating_count', 'followers_count'];
 

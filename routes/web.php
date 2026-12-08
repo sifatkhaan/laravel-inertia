@@ -2,6 +2,7 @@
 
 use App\Enums\Permission;
 use App\Http\Controllers\Admin\ActivityLogController;
+use App\Http\Controllers\Admin\ArtistController as AdminArtistProfileController;
 use App\Http\Controllers\Admin\CouponController;
 use App\Http\Controllers\Admin\ArtworkController as AdminArtworkController;
 use App\Http\Controllers\Artist\ApplicationController as ArtistApplicationController;
@@ -105,6 +106,22 @@ Route::middleware(['auth', 'admin'])->group(function () {
         Route::post('/admin/item/store', [AdminArtworkController::class, 'store'])->name('admin.item.store');
         Route::post('/admin/item/upload-video', [AdminArtworkController::class, 'uploadVideo'])->name('admin.item.uploadVideo');
     });
+
+    // Artist applications and accounts. The review page shows payout and NID details: password asked again first.
+    Route::middleware('permission:' . Permission::ManageArtists->value)->prefix('/admin/artists')->name('admin.artists.')
+        ->controller(AdminArtistProfileController::class)->group(function () {
+            Route::get('/', 'index')->name('index');
+            Route::middleware('password.confirm')->group(function () {
+                Route::get('/{artist}', 'show')->whereNumber('artist')->name('show');
+                Route::get('/{artist}/identity/{side}', 'document')->whereNumber('artist')->middleware('throttle:30,1,admin-nid')->name('document');
+                Route::post('/{artist}/approve', 'approve')->whereNumber('artist')->middleware('throttle:20,1,admin-artist')->name('approve');
+                Route::post('/{artist}/reject', 'reject')->whereNumber('artist')->middleware('throttle:20,1,admin-artist')->name('reject');
+                Route::post('/{artist}/suspend', 'suspend')->whereNumber('artist')->middleware('throttle:20,1,admin-artist')->name('suspend');
+                Route::post('/{artist}/reinstate', 'reinstate')->whereNumber('artist')->middleware('throttle:20,1,admin-artist')->name('reinstate');
+                Route::put('/{artist}/commission', 'commission')->whereNumber('artist')->middleware('throttle:20,1,admin-artist')->name('commission');
+                Route::put('/{artist}/fee', 'fee')->whereNumber('artist')->middleware('throttle:20,1,admin-artist')->name('fee');
+            });
+        });
 
     Route::middleware('permission:' . Permission::ManageCoupons->value)->group(function () {
         Route::get('/admin/coupons', [CouponController::class, 'index'])->name('admin.coupons.index');
