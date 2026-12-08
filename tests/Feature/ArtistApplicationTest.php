@@ -53,6 +53,9 @@ class ArtistApplicationTest extends TestCase
         foreach (range(1, 3) as $i) {
             $this->post('/artist/apply/media', ['collection' => 'portfolio', 'file' => $this->photo()]);
         }
+        $this->withSession(['auth.password_confirmed_at' => time()])->post('/artist/apply/payout', [
+            'type' => 'bkash', 'account_name' => 'Nila Rahman', 'account_number' => '01712345678',
+        ]);
 
         return $user->fresh();
     }
@@ -135,7 +138,7 @@ class ArtistApplicationTest extends TestCase
 
         $this->post('/artist/apply/media', ['collection' => 'portfolio', 'file' => $this->photo()]);
         $this->post('/artist/apply/media', ['collection' => 'portfolio', 'file' => $this->photo()]);
-        $this->post('/artist/apply/samples')->assertRedirect(route('artist.apply.agreement'));
+        $this->post('/artist/apply/samples')->assertRedirect(route('artist.apply.payout'));
 
         // Work samples keep their original private; the resized copy is public.
         $sample = $user->artistProfile()->first()->getFirstMedia('portfolio');
@@ -216,6 +219,8 @@ class ArtistApplicationTest extends TestCase
 
         $this->post('/artist/apply/profile', $this->validProfile());
         $this->get('/artist/apply/agreement')->assertRedirect(route('artist.apply.samples'));
+        $this->get('/artist/apply/payout')->assertRedirect(route('password.confirm'));
+        $this->withSession(['auth.password_confirmed_at' => time()])->get('/artist/apply/payout')->assertRedirect(route('artist.apply.samples'));
         $this->post('/artist/apply/agreement', ['accepted' => true, 'signed_name' => 'Nila'])->assertRedirect(route('artist.apply.resume'));
         $this->get('/artist/apply')->assertRedirect(route('artist.apply.samples'));
     }

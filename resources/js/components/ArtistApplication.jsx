@@ -7,8 +7,8 @@ import InputLabel from './InputLabel';
 import Container from './ui/Container';
 import PageHeader from './ui/PageHeader';
 
-const STEP_LABELS = { profile: 'Your profile', samples: 'Photos and work', agreement: 'Agreement' };
-const STEP_URLS = { profile: '/artist/apply/profile', samples: '/artist/apply/samples', agreement: '/artist/apply/agreement' };
+const STEP_LABELS = { profile: 'Your profile', samples: 'Photos and work', payout: 'Payment details', agreement: 'Agreement' };
+const STEP_URLS = { profile: '/artist/apply/profile', samples: '/artist/apply/samples', payout: '/artist/apply/payout', agreement: '/artist/apply/agreement' };
 
 /** Numbered steps at the top of the artist application; finished steps can be revisited. */
 export function ApplicationSteps({ steps, current }) {
@@ -16,7 +16,7 @@ export function ApplicationSteps({ steps, current }) {
     const currentIndex = steps.findIndex((step) => step.key === current);
 
     return (
-        <ol className="mb-8 grid grid-cols-3 gap-2 text-sm" aria-label={t('Application steps')}>
+        <ol className="mb-8 grid grid-cols-4 gap-2 text-xs sm:text-sm" aria-label={t('Application steps')}>
             {steps.map((step, index) => {
                 const isCurrent = step.key === current;
                 // A step can be opened once every step before it is done.

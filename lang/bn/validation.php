@@ -88,5 +88,11 @@ return [
         'collection' => 'ছবির ধরন',
         'signed_name' => 'পুরো নাম',
         'accepted' => 'সম্মতি',
+        'type' => 'ধরন',
+        'account_name' => 'Account-ধারীর নাম',
+        'account_number' => 'Account নম্বর',
+        'bank_name' => 'ব্যাংকের নাম',
+        'branch_name' => 'শাখা',
+        'routing_number' => 'Routing নম্বর',
     ],
 ];

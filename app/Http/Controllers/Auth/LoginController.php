@@ -25,6 +25,8 @@ class LoginController extends Controller
 
         // Prevent session fixation.
         $request->session()->regenerate();
+        // The password was just typed, so sensitive pages need not ask again for the next 15 minutes.
+        $request->session()->passwordConfirmed();
         $user->forceFill(['last_login_at' => now()])->saveQuietly();
 
         return redirect()->intended(route($user->canAccessAdminPanel() ? 'admin.dashboard' : 'index'));

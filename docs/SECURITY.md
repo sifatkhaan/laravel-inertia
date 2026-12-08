@@ -1,0 +1,49 @@
+# নিরাপত্তা
+
+বর্ণবিলাসে টাকার লেনদেন, শিল্পীর টাকা পাওয়ার তথ্য আর পরিচয়ের কাগজ থাকে। তাই প্রতিটি ধাপে নিচের নিয়মগুলো মানা হয়। নতুন ফিচার যোগ করার সময় এই তালিকা মিলিয়ে দেখুন।
+
+## যা এখন চালু আছে
+
+### Database
+- টাকা পাওয়ার account নম্বর **encrypted** (`APP_KEY` দিয়ে)। শুধু শেষ ৪ সংখ্যা আলাদা রাখা আছে, যাতে স্ক্রিন বা log-এ পুরো নম্বর না লাগে।
+- একই account দুই শিল্পী ব্যবহার করছে কিনা ধরতে নম্বরের একটা keyed hash (HMAC) রাখা হয়। এটা থেকে নম্বর বের করা যায় না।
+- Model-এ `guarded`: status, মালিক (user_id), commission, review-এর ঘর form থেকে বদলানো যায় না।
+- চুক্তি মেনে নেওয়ার প্রমাণ (ঠিক লেখাটা, সময়, IP, browser) আলাদা table-এ থাকে, পরে বদলানো হয় না।
+- প্রতি রাতে backup (docs/BACKUP.md)।
+
+### Login ও account
+- Password কমপক্ষে ৮ অক্ষর, bcrypt hash।
+- Login, register, password reset-এ rate limit। একই account-এ বারবার ভুল password দিলে আটকে যায়।
+- Block করা account ঢুকতে পারে না।
+- শিল্পী-আবেদনের জন্য ইমেইল নিশ্চিত থাকা লাগে।
+- **টাকা পাওয়ার তথ্য দেখা বা বদলানোর আগে আবার password চাওয়া হয়** (login বা password দেওয়ার পর ১৫ মিনিট পর্যন্ত মনে রাখে)।
+- টাকা পাওয়ার তথ্য বদলালে শিল্পীকে ইমেইল যায়। বদলানো account আবার যাচাই না হওয়া পর্যন্ত টাকা পাঠানো যাবে না।
+
+### Route ও code
+- প্রতিটি route-এ `auth`, `verified`, role/permission বা মালিকানা যাচাই। অন্যের ছবি বা তথ্য বদলাতে গেলে 403/404।
+- Server-এ সব input যাচাই (validation); browser-এর যাচাইয়ের ওপর ভরসা করা হয় না।
+- Upload: শুধু jpg/png/webp, সর্বোচ্চ ১০MB, ন্যূনতম মাপ। আসল ছবি private disk-এ।
+- লেখার (write) route-এ throttle।
+- CSRF সুরক্ষা (Laravel default), session cookie `HttpOnly` ও `SameSite=Lax`, session data encrypted।
+- Markdown থেকে HTML বানানোর সময় raw HTML বাদ দেওয়া হয় (XSS ঠেকাতে)।
+- সব response-এ security header (PHP-র version জানানো `X-Powered-By` বাদ): `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy`, `Permissions-Policy`; login থাকলে `Cache-Control: no-store`; HTTPS-এ `Strict-Transport-Security`।
+
+### নজরদারি
+- Activity log: শিল্পকর্ম, দাম, শিল্পী, user, setting, টাকা পাওয়ার তথ্য (শুধু শেষ ৪ সংখ্যা) কে কখন বদলেছে; login, ব্যর্থ login, role বদল।
+
+## Live server-এ যাওয়ার আগে (অবশ্যই)
+- [ ] `.env`: `APP_ENV=production`, `APP_DEBUG=false` (না হলে ভুলের পাতায় গোপন তথ্য দেখা যায়)
+- [ ] নতুন `APP_KEY`, আর সেটা নিরাপদ জায়গায় লিখে রাখা। **Key হারালে encrypted account নম্বর আর পড়া যাবে না।**
+- [ ] HTTPS (SSL certificate), `SESSION_SECURE_COOKIE=true`
+- [ ] Database-এর আলাদা user, শুধু এই database-এ অনুমতি; root password দেওয়া
+- [ ] `storage` আর `.env` বাইরে থেকে দেখা যায় না (web root শুধু `public/`)
+- [ ] Backup কম্পিউটারের বাইরে কপি, `BACKUP_ARCHIVE_PASSWORD` দেওয়া
+- [ ] Admin-দের জন্য 2FA (পরিকল্পনায় আছে)
+- [ ] Payment gateway-এর callback-এ signature যাচাই (gateway যোগ করার ধাপে)
+- [ ] `php.ini`-এ `expose_php=Off`, `display_errors=Off`
+- [ ] `composer audit` ও `npm audit` চালিয়ে দেখা
+- [ ] Content-Security-Policy header (Vite build-এর সাথে মিলিয়ে)
+
+## এখনো বাকি (পরের ধাপে)
+- পুরনো quick-sale route (`/sell-item`) login ছাড়াই order নেয়; Phase 3-এ আসল cart/checkout এলে এটা সরানো হবে।
+- NID ছবি private disk-এ, শুধু admin দেখবে (ধাপ ১.৩)।

@@ -150,7 +150,7 @@ class DemoDataSeeder extends Seeder
         $profile = ArtistProfile::firstOrNew(['user_id' => $user->id]);
         if (!$profile->exists) {
             $profile->fill(['slug' => $this->freeSlug(ArtistProfile::class, Str::slug($name)), 'display_name' => $name, 'district' => $district, 'bio' => $bio]);
-            $profile->forceFill(['status' => ArtistStatus::Approved, 'reviewed_at' => now()])->save();
+            $profile->forceFill(['user_id' => $user->id, 'status' => ArtistStatus::Approved, 'reviewed_at' => now()])->save();
         }
 
         return $profile;

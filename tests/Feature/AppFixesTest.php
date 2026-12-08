@@ -97,7 +97,7 @@ class AppFixesTest extends TestCase
         Mail::fake();
         $artwork = $this->makeArtwork();
 
-        $this->postJson('/sell-item', ['artwork_id' => $artwork->id, 'quantity' => 2])
+        $this->actingAs($this->buyer())->postJson('/sell-item', ['artwork_id' => $artwork->id, 'quantity' => 2])
             ->assertOk();
 
         $this->assertSame(3, $artwork->mainVariant()->first()->stock);
@@ -109,7 +109,7 @@ class AppFixesTest extends TestCase
     {
         $artwork = $this->makeArtwork([], 1);
 
-        $this->postJson('/sell-item', ['artwork_id' => $artwork->id, 'quantity' => 2])
+        $this->actingAs($this->buyer())->postJson('/sell-item', ['artwork_id' => $artwork->id, 'quantity' => 2])
             ->assertStatus(400);
 
         $this->assertSame(1, $artwork->mainVariant()->first()->stock);
@@ -121,8 +121,22 @@ class AppFixesTest extends TestCase
         Mail::shouldReceive('to')->andThrow(new \RuntimeException('SMTP down'));
         $artwork = $this->makeArtwork();
 
-        $this->postJson('/sell-item', ['artwork_id' => $artwork->id, 'quantity' => 1])->assertOk();
+        $this->actingAs($this->buyer())->postJson('/sell-item', ['artwork_id' => $artwork->id, 'quantity' => 1])->assertOk();
         $this->assertSame(4, $artwork->mainVariant()->first()->stock);
+    }
+
+    private function buyer(): User
+    {
+        return User::factory()->customer()->create();
+    }
+
+    public function test_quick_sale_needs_a_signed_in_buyer()
+    {
+        $artwork = $this->makeArtwork();
+
+        $this->get("/sell-item/{$artwork->id}")->assertRedirect('/login');
+        $this->postJson('/sell-item', ['artwork_id' => $artwork->id, 'quantity' => 1])->assertUnauthorized();
+        $this->assertSame(5, $artwork->mainVariant()->first()->stock);
     }
 
     public function test_draft_artworks_cannot_be_seen_or_bought()
@@ -131,8 +145,8 @@ class AppFixesTest extends TestCase
         ArtworkVariant::factory()->create(['artwork_id' => $artwork->id]);
 
         $this->get("/items/{$artwork->id}")->assertNotFound();
-        $this->get("/sell-item/{$artwork->id}")->assertNotFound();
-        $this->postJson('/sell-item', ['artwork_id' => $artwork->id, 'quantity' => 1])->assertNotFound();
+        $this->actingAs($this->buyer())->get("/sell-item/{$artwork->id}")->assertNotFound();
+        $this->actingAs($this->buyer())->postJson('/sell-item', ['artwork_id' => $artwork->id, 'quantity' => 1])->assertNotFound();
     }
 
     public function test_item_page_works_without_media_or_stock_and_hides_artist_contacts()

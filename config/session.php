@@ -46,7 +46,8 @@ return [
     |
     */
 
-    'encrypt' => false,
+    // Session data is encrypted on disk (it can hold the "password confirmed" time and other state).
+    'encrypt' => env('SESSION_ENCRYPT', true),
 
     /*
     |--------------------------------------------------------------------------

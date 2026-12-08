@@ -90,16 +90,16 @@ class MarketplaceSchemaTest extends TestCase
     public function test_payout_account_numbers_are_encrypted_at_rest()
     {
         $artist = ArtistProfile::factory()->create();
-        $method = PayoutMethod::create([
-            'artist_profile_id' => $artist->id, 'type' => 'bkash',
-            'account_name' => 'Rafi', 'account_number' => '01700000000',
+        $method = $artist->payoutMethods()->create([
+            'type' => 'bkash', 'account_name' => 'Rafi', 'account_number' => '01700000000',
         ]);
 
         $raw = DB::table('payout_methods')->where('id', $method->id)->value('account_number');
         $this->assertNotSame('01700000000', $raw);
         $this->assertSame('01700000000', $method->fresh()->account_number);
-        $this->assertSame('****0000', $method->maskedNumber());
+        $this->assertSame('•••• 0000', $method->maskedNumber());
         $this->assertArrayNotHasKey('account_number', $method->toArray());
+        $this->assertArrayNotHasKey('account_fingerprint', $method->toArray());
     }
 
     public function test_registration_fee_can_stay_due_without_payment()

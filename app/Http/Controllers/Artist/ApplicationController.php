@@ -5,21 +5,24 @@ namespace App\Http\Controllers\Artist;
 use App\Enums\ArtistStatus;
 use App\Http\Controllers\Controller;
 use App\Models\ArtistProfile;
+use App\Models\PayoutMethod;
 use App\Models\Setting;
+use App\Notifications\PayoutDetailsChanged;
 use App\Services\ArtistAgreement;
 use App\Support\Bangladesh;
+use App\Support\Phone;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Spatie\MediaLibrary\MediaCollections\Models\Media;
 
 /**
- * Becoming an artist (step 1.1): profile → work samples → agreement → sent for review.
- * Payout details, NID and the registration fee are added as steps in 1.2–1.4.
+ * Becoming an artist: profile (1.1) → work samples (1.1) → payout details (1.2) → agreement (1.1)
+ * → sent for review. NID and the registration fee are added as steps in 1.3–1.4.
  */
 class ApplicationController extends Controller
 {
-    public const STEPS = ['profile', 'samples', 'agreement'];
+    public const STEPS = ['profile', 'samples', 'payout', 'agreement'];
 
     public const SOCIAL_NETWORKS = ['facebook', 'instagram', 'youtube', 'behance'];
 
@@ -41,8 +44,7 @@ class ApplicationController extends Controller
         return redirect()->route('artist.apply.' . match (true) {
             !$profile || !$profile->hasCompletedProfile() => 'profile',
             !$profile->isEditable() => 'status',
-            !$profile->hasCompletedSamples() => 'samples',
-            default => 'agreement',
+            default => $profile->firstIncompleteStep() ?? 'agreement',
         });
     }
 
@@ -90,7 +92,7 @@ class ApplicationController extends Controller
 
     public function samples(Request $request)
     {
-        $profile = $this->editableProfile($request, 'profile');
+        $profile = $this->editableProfile($request, 'samples');
         if (!$profile instanceof ArtistProfile) {
             return $profile;
         }
@@ -148,12 +150,78 @@ class ApplicationController extends Controller
             return back()->withErrors($errors);
         }
 
+        return redirect()->route('artist.apply.payout');
+    }
+
+    public function payout(Request $request)
+    {
+        $profile = $this->editableProfile($request, 'payout');
+        if (!$profile instanceof ArtistProfile) {
+            return $profile;
+        }
+
+        return inertia('Artist/Apply/Payout', $this->shared($profile) + ['types' => PayoutMethod::TYPES]);
+    }
+
+    /**
+     * One payout account for now (more, and changes after approval, come with the dashboard).
+     * The number is never sent back to the browser; leave it empty to keep the saved one.
+     */
+    public function savePayout(Request $request)
+    {
+        $profile = $this->profileOf($request);
+        abort_unless($profile?->isEditable() && $profile->hasCompletedProfile(), 403);
+        $current = $profile->payoutMethods()->where('is_default', true)->first();
+
+        $type = $request->input('type');
+        $isWallet = in_array($type, PayoutMethod::WALLETS, true);
+        if ($isWallet) {
+            $request->merge(['account_number' => Phone::normalize($request->input('account_number')) ?? $request->input('account_number')]);
+        } else {
+            $request->merge(['account_number' => preg_replace('/[\s-]/', '', (string) $request->input('account_number')) ?: null]);
+        }
+        $keepNumber = $current && $current->type === $type && blank($request->input('account_number'));
+
+        $validated = $request->validate([
+            'type' => ['required', Rule::in(PayoutMethod::TYPES)],
+            'account_name' => ['required', 'string', 'min:3', 'max:100'],
+            'account_number' => [
+                Rule::requiredIf(!$keepNumber), 'nullable', 'string',
+                $isWallet ? 'regex:' . Phone::PATTERN : 'regex:/^\d{8,20}$/',
+            ],
+            'bank_name' => ['exclude_unless:type,bank', 'required', 'string', 'max:100'],
+            'branch_name' => ['exclude_unless:type,bank', 'required', 'string', 'max:100'],
+            'routing_number' => ['exclude_unless:type,bank', 'required', 'digits:9'],
+        ], [
+            'account_number.regex' => $isWallet
+                ? __('Enter the 11-digit mobile number of the account, like 01712345678.')
+                : __('Enter the account number in digits only (8 to 20 digits).'),
+            'routing_number.digits' => __('The routing number has 9 digits. Your bank or cheque book shows it.'),
+        ]);
+        if ($keepNumber) {
+            unset($validated['account_number']);
+        }
+        if ($isWallet) {
+            $validated += ['bank_name' => null, 'branch_name' => null, 'routing_number' => null];
+        }
+
+        $method = DB::transaction(function () use ($profile, $current, $validated) {
+            $method = $current ?? $profile->payoutMethods()->make(['is_default' => true]);
+            $method->fill($validated + ['is_default' => true])->save();
+
+            return $method;
+        });
+
+        if ($method->wasRecentlyCreated || $method->wasChanged(['type', 'account_last4', 'account_fingerprint', 'account_name'])) {
+            $request->user()->notify(PayoutDetailsChanged::for($method, $request->ip()));
+        }
+
         return redirect()->route('artist.apply.agreement');
     }
 
     public function agreement(Request $request, ArtistAgreement $agreement)
     {
-        $profile = $this->editableProfile($request, 'samples');
+        $profile = $this->editableProfile($request, 'agreement');
         if (!$profile instanceof ArtistProfile) {
             return $profile;
         }
@@ -168,7 +236,7 @@ class ApplicationController extends Controller
         $user = $request->user();
         $profile = $this->profileOf($request);
         abort_unless($profile?->isEditable(), 403);
-        if (!$profile->hasCompletedProfile() || !$profile->hasCompletedSamples()) {
+        if ($profile->firstIncompleteStep() !== null) {
             return redirect()->route('artist.apply.resume');
         }
 
@@ -208,8 +276,8 @@ class ApplicationController extends Controller
         return $request->user() ? ArtistProfile::where('user_id', $request->user()->id)->first() : null;
     }
 
-    /** The artist's profile if the given earlier step is done; otherwise a redirect. */
-    private function editableProfile(Request $request, string $previous): ArtistProfile|\Illuminate\Http\RedirectResponse
+    /** The artist's profile if every step before $step is done; otherwise a redirect to the missing one. */
+    private function editableProfile(Request $request, string $step): ArtistProfile|\Illuminate\Http\RedirectResponse
     {
         $profile = $this->profileOf($request);
         if ($profile && !$profile->isEditable()) {
@@ -218,8 +286,9 @@ class ApplicationController extends Controller
         if (!$profile?->hasCompletedProfile()) {
             return redirect()->route('artist.apply.profile');
         }
-        if ($previous === 'samples' && !$profile->hasCompletedSamples()) {
-            return redirect()->route('artist.apply.samples');
+        $missing = $profile->firstIncompleteStep();
+        if ($missing && array_search($missing, self::STEPS, true) < array_search($step, self::STEPS, true)) {
+            return redirect()->route('artist.apply.' . $missing);
         }
 
         return $profile;
@@ -242,6 +311,7 @@ class ApplicationController extends Controller
                 'done' => match ($key) {
                     'profile' => (bool) $profile?->hasCompletedProfile(),
                     'samples' => (bool) $profile?->hasCompletedSamples(),
+                    'payout' => (bool) $profile?->hasCompletedPayout(),
                     'agreement' => $profile?->submitted_at !== null && $profile?->agreement_accepted_at !== null,
                 },
             ])->all(),
@@ -260,6 +330,14 @@ class ApplicationController extends Controller
                 'photo' => $media('photo', 'square')[0] ?? null,
                 'cover' => $media('cover', 'wide')[0] ?? null,
                 'portfolio' => $media('portfolio', 'thumb'),
+                'payout' => ($method = $profile->payoutMethods()->where('is_default', true)->first()) ? [
+                    'type' => $method->type,
+                    'account_name' => $method->account_name,
+                    'masked_number' => $method->maskedNumber(), // never the full number
+                    'bank_name' => $method->bank_name,
+                    'branch_name' => $method->branch_name,
+                    'routing_number' => $method->routing_number,
+                ] : null,
             ] : null,
         ];
     }

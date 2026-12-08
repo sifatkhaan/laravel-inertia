@@ -30,7 +30,9 @@ class ArtistProfile extends Model implements HasMedia
         return ['display_name', 'status', 'commission_rate', 'is_featured'];
     }
 
-    protected $guarded = ['id', 'status', 'reviewed_by', 'reviewed_at', 'commission_rate', 'is_featured',
+    // Only the artist's own text fields can be mass assigned; status, owner, review and money fields cannot.
+    protected $guarded = ['id', 'user_id', 'status', 'rejection_reason', 'reviewed_by', 'reviewed_at', 'commission_rate', 'is_featured',
+        'agreement_accepted_at', 'submitted_at',
         'rating_avg', 'rating_count', 'followers_count'];
 
     protected function casts(): array
@@ -111,6 +113,22 @@ class ArtistProfile extends Model implements HasMedia
     public function hasCompletedSamples(): bool
     {
         return $this->getMedia('photo')->isNotEmpty() && $this->getMedia('portfolio')->count() >= self::PORTFOLIO_MIN;
+    }
+
+    public function hasCompletedPayout(): bool
+    {
+        return $this->payoutMethods()->exists();
+    }
+
+    /** The first application step still to do before the agreement, or null when all are done. */
+    public function firstIncompleteStep(): ?string
+    {
+        return match (true) {
+            !$this->hasCompletedProfile() => 'profile',
+            !$this->hasCompletedSamples() => 'samples',
+            !$this->hasCompletedPayout() => 'payout',
+            default => null,
+        };
     }
 
     public function user(): BelongsTo

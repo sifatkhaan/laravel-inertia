@@ -5,6 +5,7 @@ use App\Http\Controllers\Admin\ActivityLogController;
 use App\Http\Controllers\Admin\ArtworkController as AdminArtworkController;
 use App\Http\Controllers\Artist\ApplicationController as ArtistApplicationController;
 use App\Http\Controllers\ArtworkController;
+use App\Http\Controllers\Auth\ConfirmPasswordController;
 use App\Http\Controllers\Auth\EmailVerificationController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\PasswordResetController;
@@ -53,6 +54,9 @@ Route::middleware('auth')->group(function () {
     Route::post('/email/verification-notification', [EmailVerificationController::class, 'send'])
         ->middleware('throttle:6,1')->name('verification.send');
 
+    Route::get('/confirm-password', [ConfirmPasswordController::class, 'show'])->name('password.confirm');
+    Route::post('/confirm-password', [ConfirmPasswordController::class, 'store'])->middleware('throttle:6,1');
+
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
     Route::put('/profile/password', [ProfileController::class, 'updatePassword'])->middleware('throttle:6,1')->name('profile.password');
@@ -68,6 +72,11 @@ Route::middleware(['auth', 'verified'])->prefix('artist/apply')->name('artist.ap
     Route::post('/samples', 'saveSamples')->name('samples.save');
     Route::post('/media', 'upload')->middleware('throttle:60,1')->name('media');
     Route::delete('/media/{media}', 'removeUpload')->name('media.destroy');
+    // Where money goes: password asked again first (config auth.password_timeout).
+    Route::middleware('password.confirm')->group(function () {
+        Route::get('/payout', 'payout')->name('payout');
+        Route::post('/payout', 'savePayout')->middleware('throttle:10,1')->name('payout.save');
+    });
     Route::get('/agreement', 'agreement')->name('agreement');
     Route::post('/agreement', 'submit')->middleware('throttle:10,1')->name('agreement.submit');
     Route::get('/status', 'status')->name('status');
@@ -99,5 +108,8 @@ Route::get('/blog-list', [BlogController::class, 'blogs'])->name('blogs.list');
 Route::get('/blogs/{blog}', [BlogController::class, 'show'])->name('blogs.show');
 Route::get('/items/{artwork}', [ArtworkController::class, 'show'])->whereNumber('artwork')->name('items.show');
 Route::get('/category/{category}', [CategoryController::class, 'index'])->whereNumber('category')->name('categories.index');
-Route::get('/sell-item/{artwork}', [SellController::class, 'show'])->whereNumber('artwork')->name('sell.show');
-Route::post('/sell-item', [SellController::class, 'sellItem'])->middleware('throttle:10,1')->name('sell.store');
+// Quick sale (replaced by the real cart in Phase 3). Signed-in buyers only, so nobody can empty stock anonymously.
+Route::middleware('auth')->group(function () {
+    Route::get('/sell-item/{artwork}', [SellController::class, 'show'])->whereNumber('artwork')->name('sell.show');
+    Route::post('/sell-item', [SellController::class, 'sellItem'])->middleware('throttle:10,1')->name('sell.store');
+});

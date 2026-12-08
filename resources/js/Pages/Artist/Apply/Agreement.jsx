@@ -39,7 +39,7 @@ export default function Agreement({ steps, agreement }) {
                         error={errors.signed_name} />
                 </Card>
                 <div className="flex flex-wrap justify-between gap-3">
-                    <Button href="/artist/apply/samples" variant="ghost">{t('Back')}</Button>
+                    <Button href="/artist/apply/payout" variant="ghost">{t('Back')}</Button>
                     <Button type="submit" loading={processing}>{t('Accept and send application')}</Button>
                 </div>
             </form>
