@@ -44,6 +44,9 @@ class ApplicationController extends Controller
     public function resume(Request $request)
     {
         $profile = $this->profileOf($request);
+        if ($profile?->isApproved()) {
+            return redirect()->route('artist.dashboard');
+        }
 
         return redirect()->route('artist.apply.' . match (true) {
             !$profile || !$profile->hasCompletedProfile() => 'profile',

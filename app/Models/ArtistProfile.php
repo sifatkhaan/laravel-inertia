@@ -25,6 +25,9 @@ class ArtistProfile extends Model implements HasMedia
 
     public const PORTFOLIO_MAX = 8;
 
+    /** Not usable as an artist address: /artists/join is the join page. */
+    public const RESERVED_SLUGS = ['join', 'apply', 'follow'];
+
     /** Fields whose changes are written to the activity log. */
     protected function activityAttributes(): array
     {
@@ -83,6 +86,12 @@ class ArtistProfile extends Model implements HasMedia
         return self::convertedUrl($this->getFirstMedia('photo'), 'square');
     }
 
+    /** The resized photo, or the original (public) while the copy is being made. */
+    public function publicPhotoUrl(): ?string
+    {
+        return $this->photoUrl() ?? $this->getFirstMedia('photo')?->getUrl();
+    }
+
     public function coverUrl(): ?string
     {
         return self::convertedUrl($this->getFirstMedia('cover'), 'wide');
@@ -92,6 +101,10 @@ class ArtistProfile extends Model implements HasMedia
     public static function uniqueSlug(string $name, ?int $ignoreId = null): string
     {
         $base = Str::slug(Str::limit($name, 50, '')) ?: 'artist';
+        // Words used by other addresses under /artists/.
+        if (in_array($base, self::RESERVED_SLUGS, true)) {
+            $base .= '-artist';
+        }
         $slug = $base;
         for ($i = 2; static::where('slug', $slug)->when($ignoreId, fn ($q) => $q->whereKeyNot($ignoreId))->exists(); $i++) {
             $slug = "{$base}-{$i}";

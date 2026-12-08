@@ -6,6 +6,8 @@ use App\Http\Controllers\Admin\ArtistController as AdminArtistProfileController;
 use App\Http\Controllers\Admin\CouponController;
 use App\Http\Controllers\Admin\ArtworkController as AdminArtworkController;
 use App\Http\Controllers\Artist\ApplicationController as ArtistApplicationController;
+use App\Http\Controllers\Artist\DashboardController as ArtistDashboardController;
+use App\Http\Controllers\ArtistPageController;
 use App\Http\Controllers\ArtworkController;
 use App\Http\Controllers\Auth\ConfirmPasswordController;
 use App\Http\Controllers\Auth\EmailVerificationController;
@@ -92,6 +94,11 @@ Route::middleware(['auth', 'verified'])->prefix('artist/apply')->name('artist.ap
     Route::get('/status', 'status')->name('status');
 });
 
+// The artist's own panel (step 1.6): approved artists only, checked on every request.
+Route::middleware(['auth', 'verified', 'artist'])->prefix('artist')->name('artist.')->group(function () {
+    Route::get('/', [ArtistDashboardController::class, 'index'])->name('dashboard');
+});
+
 Route::middleware(['auth', 'admin'])->group(function () {
     Route::get('/admin/dashboard', function () {
         return Inertia::render('Admin/Dashboard');
@@ -138,6 +145,12 @@ Route::middleware(['auth', 'admin'])->group(function () {
 // Public pages
 Route::get('/blog-list', [BlogController::class, 'blogs'])->name('blogs.list');
 Route::get('/blogs/{blog}', [BlogController::class, 'show'])->name('blogs.show');
+// Public artist page (after /artists/join, which is also a reserved slug).
+Route::get('/artists/{slug}', [ArtistPageController::class, 'show'])->where('slug', '[a-z0-9]+(?:-[a-z0-9]+)*')->name('artists.show');
+Route::middleware(['auth', 'throttle:30,1,follow'])->group(function () {
+    Route::post('/artists/{slug}/follow', [ArtistPageController::class, 'follow'])->where('slug', '[a-z0-9-]+')->name('artists.follow');
+    Route::delete('/artists/{slug}/follow', [ArtistPageController::class, 'unfollow'])->where('slug', '[a-z0-9-]+')->name('artists.unfollow');
+});
 Route::get('/items/{artwork}', [ArtworkController::class, 'show'])->whereNumber('artwork')->name('items.show');
 Route::get('/category/{category}', [CategoryController::class, 'index'])->whereNumber('category')->name('categories.index');
 // Quick sale (replaced by the real cart in Phase 3). Signed-in buyers only, so nobody can empty stock anonymously.

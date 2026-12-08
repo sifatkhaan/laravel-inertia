@@ -178,6 +178,8 @@ class Artwork extends Model implements HasMedia
     /** Only artworks customers may see. */
     public function scopePublished(Builder $query): void
     {
-        $query->where('status', ArtworkStatus::Approved)->whereNotNull('published_at');
+        // A suspended artist's work leaves the shop with them (step 1.6).
+        $query->where('status', ArtworkStatus::Approved)->whereNotNull('published_at')
+            ->whereHas('artist', fn (Builder $artist) => $artist->where('status', \App\Enums\ArtistStatus::Approved));
     }
 }

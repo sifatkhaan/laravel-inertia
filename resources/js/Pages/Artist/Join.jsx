@@ -23,7 +23,9 @@ export default function Join({ commission, fee, application }) {
     const { auth } = usePage().props;
 
     const cta = application
-        ? { href: '/artist/apply', label: ['draft', 'rejected'].includes(application) ? t('Continue your application') : t('See your application') }
+        ? application === 'approved'
+            ? { href: '/artist', label: t('Open my dashboard') }
+            : { href: '/artist/apply', label: ['draft', 'rejected'].includes(application) ? t('Continue your application') : t('See your application') }
         : { href: auth?.user ? '/artist/apply' : '/register?artist=1', label: t('Apply to sell') };
 
     return (

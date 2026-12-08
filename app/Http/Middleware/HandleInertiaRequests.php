@@ -44,6 +44,8 @@ class HandleInertiaRequests extends Middleware
                         'email_verified' => $request->user()->hasVerifiedEmail(),
                         'roles' => $request->user()->getRoleNames(),
                         'permissions' => $request->user()->getAllPermissions()->pluck('name'),
+                        // For the "Artist dashboard" link; only the status and public address.
+                        'artist' => $request->user()->artistProfile()->first(['status', 'slug'])?->only('status', 'slug'),
                     ]
                     : null,
             ],

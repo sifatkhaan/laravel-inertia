@@ -4,6 +4,7 @@ import { createInertiaApp } from '@inertiajs/react'
 import { createRoot } from 'react-dom/client'
 import Layout from './Layouts/Layout';
 import AdminLayout from './Layouts/AdminLayout';
+import ArtistLayout from './Layouts/ArtistLayout';
 import { ConfigProvider } from 'antd';
 import { antdTheme } from './lib/antdTheme';
 
@@ -25,6 +26,9 @@ createInertiaApp({
     page.default.layout = page.default.layout || ((page) => {
       if (name.startsWith('Admin/')) {
         return <AdminLayout>{page}</AdminLayout>
+      }
+      if (name.startsWith('ArtistPanel/')) {
+        return <ArtistLayout>{page}</ArtistLayout>
       }
       return <Layout>{page}</Layout>
     });

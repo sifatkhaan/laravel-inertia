@@ -52,10 +52,11 @@ class ArtworkResource extends JsonResource
             'artist' => $this->whenLoaded('artist', fn () => [
                 'display_name' => $this->artist->display_name,
                 'slug' => $this->artist->slug,
+                'url' => $this->artist->isApproved() ? route('artists.show', $this->artist->slug, false) : null,
                 'bio' => $this->artist->bio,
-                'district' => $this->artist->district,
+                'district' => \App\Support\Bangladesh::districtName($this->artist->district),
                 'rating_avg' => (float) $this->artist->rating_avg,
-                'image_url' => $this->artist->user?->avatarUrl(),
+                'image_url' => $this->artist->publicPhotoUrl() ?? $this->artist->user?->avatarUrl(),
             ]),
         ];
     }

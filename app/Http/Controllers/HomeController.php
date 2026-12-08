@@ -10,7 +10,7 @@ class HomeController extends Controller
     public function __invoke()
     {
         $artworks = Artwork::published()
-            ->with(['mainVariant', 'media', 'artist.user.media'])
+            ->with(['mainVariant', 'media', 'artist.media', 'artist.user.media'])
             ->latest('published_at')
             ->limit(9)
             ->get();

@@ -37,6 +37,7 @@ export default function Layout({ children }) {
   const user = auth?.user
   const isAdmin = can(user, PERMISSIONS.ACCESS_ADMIN_PANEL)
   const canCreateBlog = can(user, PERMISSIONS.MANAGE_CONTENT)
+  const isArtist = user?.artist?.status === 'approved'
   const isActive = (href) => href !== '#' && (href === '/' ? url === '/' : url.startsWith(href))
 
   const nav = [
@@ -72,6 +73,7 @@ export default function Layout({ children }) {
   const accountActions = user ? (
     <>
       {isAdmin && <Button href="/admin/dashboard" variant="ghost" size="sm">{t('Admin')}</Button>}
+      {isArtist && <Button href="/artist" variant="ghost" size="sm">{t('Artist dashboard')}</Button>}
       <Button href="/profile" variant="ghost" size="sm"><FiUser aria-hidden /> {user.name?.split(' ')[0]}</Button>
       <Button href="/logout" method="post" variant="outline" size="sm">{t('Log out')}</Button>
     </>

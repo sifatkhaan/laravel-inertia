@@ -9,7 +9,7 @@ const STATES = {
     draft: { icon: FiClock, tone: 'text-ink-muted', title: 'Your application is not finished', text: 'Finish the remaining steps to send it for review.' },
     pending_payment: { icon: FiClock, tone: 'text-warning-text', title: 'Waiting for the registration fee', text: 'Your application will be reviewed once the fee is settled.' },
     pending_review: { icon: FiClock, tone: 'text-info-text', title: 'Your application is being reviewed', text: 'Our team usually replies within 3 working days. We will email you.' },
-    approved: { icon: FiCheckCircle, tone: 'text-success-text', title: 'You are a Borno Bilash artist', text: 'Your artist dashboard is coming soon. You will be able to add artworks there.' },
+    approved: { icon: FiCheckCircle, tone: 'text-success-text', title: 'You are a Borno Bilash artist', text: 'Your artist dashboard is ready.' },
     rejected: { icon: FiXCircle, tone: 'text-danger-text', title: 'Your application was not approved', text: 'Please read the reason below, update your application and send it again.' },
     suspended: { icon: FiXCircle, tone: 'text-danger-text', title: 'Your artist account is suspended', text: 'Please contact us to find out more.' },
 };
@@ -35,6 +35,7 @@ export default function Status({ steps, profile }) {
                     <Alert tone="danger" className="mx-auto mt-5 max-w-md text-left">{profile.suspension_reason}</Alert>
                 )}
                 {canEdit && <Button href="/artist/apply" className="mt-6">{t('Continue the application')}</Button>}
+                {profile.status === 'approved' && <Button href="/artist" className="mt-6">{t('Open my dashboard')}</Button>}
             </Card>
 
             <Card className="flex items-center gap-4">

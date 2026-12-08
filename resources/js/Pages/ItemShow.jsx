@@ -1,4 +1,4 @@
-import { Head, router } from '@inertiajs/react';
+import { Head, Link, router } from '@inertiajs/react';
 import { Rate } from 'antd';
 import { useState } from 'react'
 import { FiPhone } from 'react-icons/fi';
@@ -74,7 +74,11 @@ export default function ItemShow({ item }) {
                     {item?.category?.name && <p className='eyebrow mb-3'>{item.category.name}</p>}
                     <h1 className='text-4xl font-semibold leading-tight md:text-5xl'>{item?.title}</h1>
                     {artist && (
-                        <p className='mt-2 text-lg text-ink-muted'>{t('by :artist', { artist })}</p>
+                        <p className='mt-2 text-lg text-ink-muted'>
+                            {item.artist?.url
+                                ? <Link href={item.artist.url} className='hover:text-sage-700 hover:underline'>{t('by :artist', { artist })}</Link>
+                                : t('by :artist', { artist })}
+                        </p>
                     )}
 
                     <div className='mt-6 flex items-center gap-4'>
@@ -130,6 +134,9 @@ export default function ItemShow({ item }) {
                                     <p className='font-display text-2xl font-semibold'>{item.artist.display_name}</p>
                                     {item.artist.district && <p className='text-sm text-ink-muted'>{item.artist.district}</p>}
                                     {item.artist.bio && <p className='mt-3 leading-relaxed'>{item.artist.bio}</p>}
+                                    {item.artist.url && (
+                                        <Link href={item.artist.url} className='mt-4 inline-block font-medium text-sage-700 underline'>{t('See all work by :artist', { artist })}</Link>
+                                    )}
                                 </div>
                             </div>
                         ) : (
