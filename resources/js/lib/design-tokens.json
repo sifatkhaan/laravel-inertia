@@ -1,0 +1,23 @@
+{
+  "colors": {
+    "paper": { "50": "#FDFBF8", "DEFAULT": "#FAF7F2", "100": "#FAF7F2", "200": "#F1EBE1", "300": "#E4DACB", "400": "#CFC2AE" },
+    "ink": { "DEFAULT": "#2B2B2B", "900": "#1F1F1F", "800": "#2B2B2B", "700": "#3D3A37", "muted": "#6B6560", "soft": "#8A827A" },
+    "sage": { "50": "#F2F4EF", "100": "#E3E8DE", "200": "#C9D2C0", "300": "#AEBBA3", "400": "#95A48A", "500": "#7A8B6F", "600": "#627257", "700": "#4C5944", "800": "#3A4434" },
+    "clay": { "50": "#FBF1EC", "100": "#F5DDD2", "200": "#EBBDA9", "300": "#DE9C80", "400": "#D4866A", "500": "#C46A4A", "600": "#A9553A", "700": "#8A452F", "800": "#6B3524" },
+    "success": { "bg": "#E3E8DE", "border": "#C9D2C0", "text": "#3A4434" },
+    "warning": { "bg": "#FBF3E2", "border": "#EBD6A8", "text": "#8A5A12" },
+    "danger": { "bg": "#FBEAE7", "border": "#F0C4BC", "text": "#B4412F" },
+    "info": { "bg": "#EAF0F4", "border": "#C7D6E0", "text": "#3B5566" }
+  },
+  "fonts": {
+    "sans": ["\"Inter Variable\"", "\"Hind Siliguri\"", "system-ui", "-apple-system", "\"Segoe UI\"", "sans-serif"],
+    "display": ["\"Cormorant Garamond Variable\"", "\"Noto Serif Bengali Variable\"", "Georgia", "serif"],
+    "bangla": ["\"Hind Siliguri\"", "\"Inter Variable\"", "sans-serif"],
+    "bangla-display": ["\"Noto Serif Bengali Variable\"", "Georgia", "serif"]
+  },
+  "radius": { "sm": "4px", "DEFAULT": "6px", "md": "8px", "lg": "12px" },
+  "shadow": {
+    "soft": "0 1px 2px rgba(43,43,43,0.04), 0 2px 8px rgba(43,43,43,0.05)",
+    "lift": "0 4px 12px rgba(43,43,43,0.08), 0 12px 32px rgba(43,43,43,0.08)"
+  }
+}
