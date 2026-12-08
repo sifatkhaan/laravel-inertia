@@ -10,92 +10,25 @@ class CategoryController extends Controller
 {
     public function index(Request $request, $categoryId)
     {
-        $category = category::with('items')->findOrFail($categoryId);
+        $category = category::findOrFail($categoryId);
         $query = Item::where('category_id', $categoryId);
-        
-        if ($request->has('subcategory_id')) {
+
+        if ($request->filled('subcategory_id')) {
             $query->where('subcategory_id', $request->subcategory_id);
         }
-        if ($request->has('isPortrait')) {
-            $query->where('is_portrait', $request->isPortrait);
+        if ($request->filled('isPortrait')) {
+            $query->where('is_portrait', $request->boolean('isPortrait'));
+        }
+        if ($request->filled('price_min') && $request->filled('price_max')) {
+            $query->whereBetween('price', [(float) $request->price_min, (float) $request->price_max]);
         }
 
-        if ($request->has('price_min') && $request->has('price_max')) {
-            $query->whereBetween('price', [$request->price_min, $request->price_max]);
-        }
-    
-        $items = $query->latest()->paginate(4);
+        $items = $query->latest()->paginate(4)->withQueryString();
 
         return inertia('Category', [
             'items' => $items,
             'category' => $category,
-            'filters' => $request->all(),
+            'filters' => $request->only('subcategory_id', 'isPortrait', 'price_min', 'price_max'),
         ]);
-    }
-
-    /**
-     * Show the form for creating a new resource.
-     *
-     * @return \Illuminate\Http\Response
-     */
-    public function create()
-    {
-        //
-    }
-
-    /**
-     * Store a newly created resource in storage.
-     *
-     * @param  \Illuminate\Http\Request  $request
-     * @return \Illuminate\Http\Response
-     */
-    public function store(Request $request)
-    {
-        //
-    }
-
-    /**
-     * Display the specified resource.
-     *
-     * @param  int  $id
-     * @return \Illuminate\Http\Response
-     */
-    public function show($id)
-    {
-        //
-    }
-
-    /**
-     * Show the form for editing the specified resource.
-     *
-     * @param  int  $id
-     * @return \Illuminate\Http\Response
-     */
-    public function edit($id)
-    {
-        //
-    }
-
-    /**
-     * Update the specified resource in storage.
-     *
-     * @param  \Illuminate\Http\Request  $request
-     * @param  int  $id
-     * @return \Illuminate\Http\Response
-     */
-    public function update(Request $request, $id)
-    {
-        //
-    }
-
-    /**
-     * Remove the specified resource from storage.
-     *
-     * @param  int  $id
-     * @return \Illuminate\Http\Response
-     */
-    public function destroy($id)
-    {
-        //
     }
 }

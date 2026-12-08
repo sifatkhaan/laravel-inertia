@@ -4,39 +4,27 @@ namespace App\Listeners;
 
 use App\Events\ItemSold;
 use App\Mail\SaleNotification;
-use Illuminate\Contracts\Queue\ShouldQueue;
-use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
+use Throwable;
 
 class SendSaleNotification
 {
-    /**
-     * Create the event listener.
-     *
-     * @return void
-     */
-    public function __construct()
-    {
-        //
-    }
-
-    /**
-     * Handle the event.
-     *
-     * @param  \App\Events\ItemSold  $event
-     * @return void
-     */
     public function handle(ItemSold $event)
     {
-
-        Log::info('Notification listner:', [
-            'author' => $event->author,
-            
-        ]);
         $author = $event->author;
-        if($author && $author->email){
+        if (!$author || !$author->email) {
+            return;
+        }
+
+        // A mail failure must not roll back or fail the sale itself.
+        try {
             Mail::to($author->email)->send(new SaleNotification($event->item->item, $event->quantity));
+        } catch (Throwable $e) {
+            Log::error('Sale notification mail failed', [
+                'item_id' => $event->item->item->id,
+                'error' => $e->getMessage(),
+            ]);
         }
     }
 }

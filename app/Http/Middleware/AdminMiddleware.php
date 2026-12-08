@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\Auth;
 class AdminMiddleware
 {
     /**
-     * Handle an incoming request.
+     * Allow the request through only for admin users.
      *
      * @param  \Illuminate\Http\Request  $request
      * @param  \Closure(\Illuminate\Http\Request): (\Illuminate\Http\Response|\Illuminate\Http\RedirectResponse)  $next
@@ -17,10 +17,14 @@ class AdminMiddleware
      */
     public function handle(Request $request, Closure $next)
     {
-
-        if(Auth::check() && Auth::user()->role === 'admin'){
+        if (Auth::check() && Auth::user()->role === 'admin') {
             return $next($request);
         }
-        return redirect()->route('home')->withErrors('Access denied.');
+
+        if ($request->expectsJson()) {
+            abort(403, 'Access denied.');
+        }
+
+        return redirect()->route('index')->withErrors(['access' => 'Access denied.']);
     }
 }

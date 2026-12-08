@@ -12,23 +12,30 @@ class AuthController extends Controller
         return inertia('Auth/Login');
     }
 
-    public function login(Request $request){
-        // var_dump($request);
+    public function login(Request $request)
+    {
         $credentials = $request->validate([
-            'email'=>'required| email',
-            'password'=>'required| min:6',
+            'email' => 'required|email',
+            'password' => 'required|min:6',
         ]);
-        if(Auth::attempt($credentials)){
-            $user= Auth::user();
-            return redirect()->route($user->role === 'admin' ? 'admin.dashboard' : 'index');
+
+        if (Auth::attempt($credentials)) {
+            // Prevent session fixation.
+            $request->session()->regenerate();
+
+            $user = Auth::user();
+            return redirect()->intended(route($user->role === 'admin' ? 'admin.dashboard' : 'index'));
         }
 
-        return back()->withErrors(['email'=> 'Invalid credentials']);
+        return back()->withErrors(['email' => 'Invalid credentials'])->onlyInput('email');
     }
 
-    public function logout()
+    public function logout(Request $request)
     {
         Auth::logout();
+        $request->session()->invalidate();
+        $request->session()->regenerateToken();
+
         return redirect()->route('index');
     }
 }

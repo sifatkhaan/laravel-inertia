@@ -17,7 +17,8 @@ class ItemService
             'description' => 'required|string',
             'category_id' => 'required|exists:categories,id',
             'is_portrait' => 'required|boolean',
-            'video' => 'nullable|file|mimes:mp4,mov,avi|max:302400',
+            // Path returned by uploadVideo() (the video is uploaded separately first).
+            'video' => ['nullable', 'string', 'max:255', 'regex:/^videos\/[\w\-.]+$/'],
             'subcategory_id' => 'nullable|exists:sub_categories,id',
             'media_id' => 'nullable|exists:media,id',
             'material_id' => 'nullable|exists:materials,id',
@@ -27,30 +28,26 @@ class ItemService
 
         $categoryName = category::where('id', $request->category_id)->value('name');
         $folderPath = match ($categoryName) {
-            'Pen Sketch' => '/images/art/sketch',
-            'Water Color' => '/images/art/water-color',
-            default => '/images/random',
+            'Pen Sketch' => 'images/art/sketch',
+            'Water Color' => 'images/art/water-color',
+            default => 'images/random',
         };
 
-        if ($request->hasFile('image')) {
-            $fileName = time() . '_' . $request->file('image')->getClientOriginalName();
-            $validated['image'] = $request->file('image')->storeAs($folderPath, $fileName, 'public');
-        }
-
-        if ($request->hasFile('video')) {
-            $videoPath = $request->file('video')->store('videos', 'public');
-            $validated['video'] = $videoPath;
-        }
+        $fileName = time() . '_' . $request->file('image')->hashName();
+        $validated['image'] = $request->file('image')->storeAs($folderPath, $fileName, 'public');
 
         return Item::create($validated);
     }
 
-    public function uploadVideo(Request $request)
+    /**
+     * Store an uploaded video on the public disk and return its relative path.
+     */
+    public function uploadVideo(Request $request): string
     {
         $request->validate([
             'video' => 'required|file|mimes:mp4,mov,avi|max:302400',
         ]);
-        $path = $request->file('video')->store('videoes', 'public');
-        return asset('storage/' . $path);
+
+        return $request->file('video')->store('videos', 'public');
     }
 }

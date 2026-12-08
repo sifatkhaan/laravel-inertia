@@ -37,10 +37,17 @@ class HandleInertiaRequests extends Middleware
     public function share(Request $request): array
     {
         return array_merge(parent::share($request), [
-            'flash'=> [
-                'message'=> fn ()=>$request->session()->get('message')
+            'auth' => [
+                'user' => fn () => $request->user()
+                    ? $request->user()->only('id', 'name', 'email', 'role')
+                    : null,
             ],
-            'categories' => category::with('subCategories')->get(),
+            'flash' => [
+                'message' => fn () => $request->session()->get('message'),
+                'success' => fn () => $request->session()->get('success'),
+            ],
+            // Lazy so partial reloads don't run this query.
+            'categories' => fn () => category::with('subCategories')->get(),
         ]);
     }
 }

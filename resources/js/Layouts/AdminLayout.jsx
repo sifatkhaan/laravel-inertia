@@ -1,67 +1,59 @@
 import React, { useState } from 'react'
 import {
+  DashboardOutlined,
+  FileAddOutlined,
+  HomeOutlined,
   LogoutOutlined,
   MenuFoldOutlined,
   MenuUnfoldOutlined,
-  UploadOutlined,
-  UserOutlined,
   VideoCameraOutlined,
 } from '@ant-design/icons';
 import { Link, router, usePage } from "@inertiajs/react";
 import { Avatar, Button, Dropdown, Layout, Menu, theme } from 'antd';
 const { Header, Sider, Content } = Layout;
 
-function AdminLayout({children}) {
-  const {auth} = usePage().props
+function AdminLayout({ children }) {
+  const { auth } = usePage().props
+  const { url } = usePage()
   const [collapsed, setCollapsed] = useState(false);
 
   const {
     token: { colorBgContainer, borderRadiusLG },
   } = theme.useToken();
+
   const handleLogout = () => {
-    router.post('/logout'); 
+    router.post('/logout');
   };
 
-  const userMenu = (
-    <Menu>
-      <Menu.Item key="profile" icon={<UserOutlined />}>
-        <a href="/profile">Profile</a>
-      </Menu.Item>
-      <Menu.Divider />
-      <Menu.Item key="logout" icon={<LogoutOutlined />} onClick={handleLogout}>
-        Logout
-      </Menu.Item>
-    </Menu>
-  );
+  // antd v5 Dropdown expects a menu config object, not a <Menu> element.
+  const userMenu = {
+    items: [
+      { key: 'home', icon: <HomeOutlined />, label: <Link href='/'>Visit site</Link> },
+      { type: 'divider' },
+      { key: 'logout', icon: <LogoutOutlined />, label: 'Logout', onClick: handleLogout },
+    ],
+  };
+
+  const navItems = [
+    { key: '/admin/dashboard', icon: <DashboardOutlined />, label: <Link href='/admin/dashboard'>Dashboard</Link> },
+    { key: '/admin/items', icon: <VideoCameraOutlined />, label: <Link href='/admin/items'>Items</Link> },
+    { key: '/blogs/create', icon: <FileAddOutlined />, label: <Link href='/blogs/create'>New Blog</Link> },
+  ];
+  const selectedKey = navItems.find((item) => url.startsWith(item.key))?.key
+    ?? (url.startsWith('/admin/item') ? '/admin/items' : '/admin/dashboard');
 
   return (
-    <Layout >
+    <Layout>
       <Sider trigger={null} collapsible collapsed={collapsed}>
         <div className="demo-logo-vertical" />
         <Menu
           theme="dark"
           mode="inline"
-          defaultSelectedKeys={['1']}
-          items={[
-            {
-              key: '1',
-              icon: <UserOutlined />,
-              label: 'nav 1',
-            },
-            {
-              key: '2',
-              icon: <VideoCameraOutlined />,
-              label: <Link href='/admin/items'>Items</Link>,
-            },
-            {
-              key: '3',
-              icon: <UploadOutlined />,
-              label: 'nav 3',
-            },
-          ]}
+          selectedKeys={[selectedKey]}
+          items={navItems}
         />
       </Sider>
-      <Layout  className='min-h-screen'>
+      <Layout className='min-h-screen'>
         <Header style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
           <Button
             type="text"
@@ -73,26 +65,23 @@ function AdminLayout({children}) {
               height: 74,
             }}
             className='text-white'
-          /> 
+          />
           <Dropdown menu={userMenu} placement="bottomRight">
-          <Button type="text" className='text-white'>
-            <Avatar style={{ backgroundColor: '#87d068', marginRight: 8 }} size="small">
-              {auth?.user?.name?.charAt(0).toUpperCase()}
-            </Avatar>
-            {auth?.user?.name}
-          </Button>
-        </Dropdown>
-          {/* <div>Hellow</div> */}
+            <Button type="text" className='text-white'>
+              <Avatar style={{ backgroundColor: '#87d068', marginRight: 8 }} size="small">
+                {auth?.user?.name?.charAt(0).toUpperCase()}
+              </Avatar>
+              {auth?.user?.name}
+            </Button>
+          </Dropdown>
         </Header>
         <Content
           style={{
             margin: '24px 16px',
             padding: 24,
-            // minHeight: 280,
             background: colorBgContainer,
             borderRadius: borderRadiusLG,
           }}
-         
         >
           {children}
         </Content>

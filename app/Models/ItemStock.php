@@ -8,7 +8,11 @@ use Illuminate\Database\Eloquent\Model;
 class ItemStock extends Model
 {
     use HasFactory;
-    public function item(){
+
+    protected $fillable = ['item_id', 'quantity'];
+
+    public function item()
+    {
         return $this->belongsTo(Item::class, 'item_id');
     }
 }
