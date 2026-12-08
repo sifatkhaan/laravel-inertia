@@ -113,8 +113,8 @@ function AddItem({ categories, artists, materials }) {
       )}
       {uploadError && <Alert type="error" className='mb-4' message={uploadError} />}
       <form onSubmit={onSubmit} className='block'>
-        <Row gutter={gutter} className='mb-4'>
-          <Col span={6}>
+        <Row gutter={[16, 8]} className='mb-4'>
+          <Col xs={24} sm={12} lg={6}>
             <Field label={t('Title')}>
               <Input value={data.title} onChange={(e) => setData('title', e.target.value)} placeholder={t('Artwork title')} />
             </Field>
@@ -122,7 +122,7 @@ function AddItem({ categories, artists, materials }) {
               <Input className='mt-1' value={data.title_bn} onChange={(e) => setData('title_bn', e.target.value)} lang="bn" />
             </Field>
           </Col>
-          <Col span={6}>
+          <Col xs={24} sm={12} lg={6}>
             <Field label={t('Artist')}>
               <Select
                 showSearch
@@ -135,7 +135,7 @@ function AddItem({ categories, artists, materials }) {
               />
             </Field>
           </Col>
-          <Col span={6}>
+          <Col xs={24} sm={12} lg={6}>
             <Field label={t('Category')}>
               <Select
                 className='w-full'
@@ -149,7 +149,7 @@ function AddItem({ categories, artists, materials }) {
               />
             </Field>
           </Col>
-          <Col span={6}>
+          <Col xs={24} sm={12} lg={6}>
             <Field label={t('Subcategory (optional)')}>
               <Select
                 allowClear
@@ -162,18 +162,18 @@ function AddItem({ categories, artists, materials }) {
             </Field>
           </Col>
         </Row>
-        <Row gutter={gutter} className='mb-4'>
-          <Col span={6}>
+        <Row gutter={[16, 8]} className='mb-4'>
+          <Col xs={24} sm={12} lg={6}>
             <Field label={t('Price (৳)')}>
               <InputNumber className='w-full' min={0} value={data.price} onChange={(value) => setData('price', value)} />
             </Field>
           </Col>
-          <Col span={6}>
+          <Col xs={24} sm={12} lg={6}>
             <Field label={t('Stock')}>
               <InputNumber className='w-full' min={0} value={data.stock} onChange={(value) => setData('stock', value)} />
             </Field>
           </Col>
-          <Col span={6}>
+          <Col xs={24} sm={12} lg={6}>
             <Field label={t('Surface')}>
               <Select
                 allowClear
@@ -185,7 +185,7 @@ function AddItem({ categories, artists, materials }) {
               />
             </Field>
           </Col>
-          <Col span={6}>
+          <Col xs={24} sm={12} lg={6}>
             <Field label={t('Materials')}>
               <Select
                 mode="multiple"
@@ -198,23 +198,23 @@ function AddItem({ categories, artists, materials }) {
             </Field>
           </Col>
         </Row>
-        <Row gutter={gutter} className='mb-4'>
-          <Col span={4}>
+        <Row gutter={[16, 8]} className='mb-4'>
+          <Col xs={12} sm={8} lg={4}>
             <Field label={t('Width')}>
               <InputNumber className='w-full' min={0} value={data.width} onChange={(value) => setData('width', value)} />
             </Field>
           </Col>
-          <Col span={4}>
+          <Col xs={12} sm={8} lg={4}>
             <Field label={t('Height')}>
               <InputNumber className='w-full' min={0} value={data.height} onChange={(value) => setData('height', value)} />
             </Field>
           </Col>
-          <Col span={4}>
+          <Col xs={12} sm={8} lg={4}>
             <Field label={t('Depth (sculpture)')}>
               <InputNumber className='w-full' min={0} value={data.depth} onChange={(value) => setData('depth', value)} />
             </Field>
           </Col>
-          <Col span={4}>
+          <Col xs={12} sm={8} lg={4}>
             <Field label={t('Unit')}>
               <Radio.Group value={data.unit} onChange={(e) => setData('unit', e.target.value)}>
                 <Radio value="inch">{t('inch')}</Radio>
@@ -222,7 +222,7 @@ function AddItem({ categories, artists, materials }) {
               </Radio.Group>
             </Field>
           </Col>
-          <Col span={8}>
+          <Col xs={24} sm={12} lg={8}>
             <Field label={t('Shape')}>
               <Radio.Group value={data.orientation} onChange={(e) => setData('orientation', e.target.value)}>
                 <Radio value="landscape">{t('Landscape')}</Radio>
@@ -232,8 +232,8 @@ function AddItem({ categories, artists, materials }) {
             </Field>
           </Col>
         </Row>
-        <Row gutter={gutter}>
-          <Col span={6}>
+        <Row gutter={[16, 8]}>
+          <Col xs={24} sm={12} lg={6}>
             <Field label={t('Image')}>
               <Upload
                 listType="picture-card"
@@ -247,7 +247,7 @@ function AddItem({ categories, artists, materials }) {
               </Upload>
             </Field>
           </Col>
-          <Col span={10}>
+          <Col xs={24} lg={10}>
             <Field label={t('Description')}>
               <TextArea rows={4} value={data.description} onChange={(e) => setData('description', e.target.value)} />
             </Field>
@@ -258,7 +258,7 @@ function AddItem({ categories, artists, materials }) {
               {t('Fragile (glass frame, sculpture)')}
             </Checkbox>
           </Col>
-          <Col span={8}>
+          <Col xs={24} sm={12} lg={8}>
             <Field label={t('Video (optional)')}>
               <Upload
                 beforeUpload={() => false} // upload is handled in handleVideoUpload

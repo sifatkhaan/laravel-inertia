@@ -62,7 +62,7 @@ export default function ActivityLog({ activities, log }) {
       <Head title={t('Activity log')} />
       <div className='mb-6 flex flex-wrap items-end justify-between gap-4'>
         <div>
-          <h1 className='text-4xl font-semibold'>{t('Activity log')}</h1>
+          <h1 className='text-3xl font-semibold sm:text-4xl'>{t('Activity log')}</h1>
           <p className='mt-1 text-ink-muted'>{t('Who changed what, and when. Kept for one year.')}</p>
         </div>
         <Segmented
@@ -83,13 +83,14 @@ export default function ActivityLog({ activities, log }) {
         scroll={{ x: 900 }}
         locale={{ emptyText: t('Nothing recorded yet.') }}
       />
-      <div className='mt-5 flex items-center justify-between text-sm text-ink-muted'>
+      <div className='mt-5 flex flex-wrap items-center justify-between gap-3 text-sm text-ink-muted'>
         <span>{t(':count entries', { count: n(activities.total) })}</span>
         <Pagination
           current={activities.current_page}
           total={activities.total}
           pageSize={activities.per_page}
           showSizeChanger={false}
+          showLessItems
           onChange={(page) => router.get('/admin/activity', { ...(log ? { log } : {}), page }, { preserveState: true })}
         />
       </div>

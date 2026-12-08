@@ -74,7 +74,7 @@ function ItemList({ adminItems, search, sortBy: initialSortBy, sortOrder: initia
   return (
     <div>
       {flash?.success && <Alert type="success" message={flash.success} showIcon className='mb-2' />}
-      <div className='flex justify-between items-center my-2 py-2'>
+      <div className='my-2 flex flex-wrap items-center justify-between gap-3 py-2'>
         <div>
           {can(auth?.user, PERMISSIONS.MANAGE_CATALOG) && (
             <Link href='/admin/item/create' className='inline-flex h-9 items-center rounded bg-sage-600 px-4 text-sm font-medium text-white hover:bg-sage-700'>
@@ -82,7 +82,7 @@ function ItemList({ adminItems, search, sortBy: initialSortBy, sortOrder: initia
             </Link>
           )}
         </div>
-        <div>
+        <div className='w-full sm:w-64'>
           <Input
             type='text'
             value={searchTerm}
@@ -101,15 +101,17 @@ function ItemList({ adminItems, search, sortBy: initialSortBy, sortOrder: initia
           dataSource={adminItems?.data}
           pagination={false}
           onChange={onTableChange}
+          scroll={{ x: 'max-content' }}
         />
       </div>
-      <div className='flex justify-end px-4'>
+      <div className='flex justify-center sm:justify-end sm:px-4'>
         <Pagination
           current={adminItems?.current_page}
           total={adminItems?.total}
           pageSize={adminItems?.per_page}
           onChange={setCurrentPage}
           showSizeChanger={false}
+          showLessItems
           style={{ marginTop: 20, textAlign: "center" }}
         />
       </div>
