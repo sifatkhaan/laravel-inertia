@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\RecordsActivity;
 use App\Models\Concerns\HasBanglaFields;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -11,7 +12,13 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Category extends Model
 {
-    use HasBanglaFields, HasFactory;
+    use HasBanglaFields, HasFactory, RecordsActivity;
+
+    /** Fields whose changes are written to the activity log. */
+    protected function activityAttributes(): array
+    {
+        return ['name', 'name_bn', 'parent_id', 'is_active'];
+    }
 
     protected $fillable = ['name', 'name_bn', 'slug', 'parent_id', 'type', 'icon', 'sort_order', 'is_active'];
 

@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\Permission;
+use App\Http\Controllers\Admin\ActivityLogController;
 use App\Http\Controllers\Admin\ArtworkController as AdminArtworkController;
 use App\Http\Controllers\ArtworkController;
 use App\Http\Controllers\Auth\EmailVerificationController;
@@ -62,6 +63,8 @@ Route::middleware(['auth', 'admin'])->group(function () {
     })->name('admin.dashboard');
     Route::get('/admin/items', [AdminArtworkController::class, 'index'])->name('admin.item.index');
     Route::inertia('/admin/design', 'Admin/DesignSystem')->name('admin.design');
+    Route::get('/admin/activity', [ActivityLogController::class, 'index'])
+        ->middleware('permission:' . Permission::ViewActivityLog->value)->name('admin.activity');
 
     Route::middleware('permission:' . Permission::ManageCatalog->value)->group(function () {
         Route::get('/admin/item/create', [AdminArtworkController::class, 'create'])->name('admin.item.create');

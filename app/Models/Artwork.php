@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\RecordsActivity;
 use App\Models\Concerns\HasBanglaFields;
 use App\Enums\ArtworkStatus;
 use Illuminate\Database\Eloquent\Builder;
@@ -19,7 +20,13 @@ use Spatie\MediaLibrary\MediaCollections\Models\Media;
 
 class Artwork extends Model implements HasMedia
 {
-    use HasBanglaFields, HasFactory, InteractsWithMedia, SoftDeletes;
+    use HasBanglaFields, HasFactory, InteractsWithMedia, RecordsActivity, SoftDeletes;
+
+    /** Fields whose changes are written to the activity log. */
+    protected function activityAttributes(): array
+    {
+        return ['title', 'title_bn', 'status', 'category_id', 'artist_profile_id', 'published_at', 'deleted_at'];
+    }
 
     /** Image sizes made from each upload (longest side in pixels, WebP). Biggest first. */
     public const IMAGE_SIZES = ['large' => 1800, 'medium' => 1000, 'thumb' => 400];

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\RecordsActivity;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Cache;
 
@@ -11,6 +12,14 @@ use Illuminate\Support\Facades\Cache;
  */
 class Setting extends Model
 {
+    use RecordsActivity;
+
+    /** Fields whose changes are written to the activity log. */
+    protected function activityAttributes(): array
+    {
+        return ['key', 'value'];
+    }
+
     private const CACHE_KEY = 'settings.all';
 
     protected $fillable = ['key', 'value'];

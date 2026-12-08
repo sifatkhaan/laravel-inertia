@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\RecordsActivity;
 use App\Enums\ArtistStatus;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -11,7 +12,13 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class ArtistProfile extends Model
 {
-    use HasFactory;
+    use HasFactory, RecordsActivity;
+
+    /** Fields whose changes are written to the activity log. */
+    protected function activityAttributes(): array
+    {
+        return ['display_name', 'status', 'commission_rate', 'is_featured'];
+    }
 
     protected $guarded = ['id', 'status', 'reviewed_by', 'reviewed_at', 'commission_rate', 'is_featured',
         'rating_avg', 'rating_count', 'followers_count'];

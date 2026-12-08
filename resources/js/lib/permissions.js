@@ -3,6 +3,7 @@ export const PERMISSIONS = {
   ACCESS_ADMIN_PANEL: 'access admin panel',
   MANAGE_CATALOG: 'manage catalog',
   MANAGE_CONTENT: 'manage content',
+  VIEW_ACTIVITY_LOG: 'view activity log',
 }
 
 export function can(user, permission) {

@@ -19,6 +19,7 @@ enum Permission: string
     case ManageUsers = 'manage users';
     case ManageSettings = 'manage settings';
     case ViewReports = 'view reports';
+    case ViewActivityLog = 'view activity log';
 
     // Artist panel
     case ManageOwnArtworks = 'manage own artworks';

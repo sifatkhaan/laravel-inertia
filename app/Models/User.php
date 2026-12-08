@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\RecordsActivity;
 use App\Enums\Permission;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Contracts\Translation\HasLocalePreference;
@@ -24,7 +25,13 @@ use Throwable;
 
 class User extends Authenticatable implements HasLocalePreference, HasMedia, MustVerifyEmail
 {
-    use HasApiTokens, HasFactory, HasRoles, InteractsWithMedia, Notifiable;
+    use HasApiTokens, HasFactory, HasRoles, InteractsWithMedia, Notifiable, RecordsActivity;
+
+    /** Fields whose changes are written to the activity log. */
+    protected function activityAttributes(): array
+    {
+        return ['name', 'email', 'phone', 'status'];
+    }
 
     public function registerMediaCollections(): void
     {

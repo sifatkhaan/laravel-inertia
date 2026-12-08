@@ -45,6 +45,14 @@ return [
             'throw' => false,
         ],
 
+        // Daily backups (zip of the database and uploaded files). Copy them off this
+        // computer too: a backup on the same disk does not survive a dead disk.
+        'backups' => [
+            'driver' => 'local',
+            'root' => storage_path('app/backups'),
+            'throw' => false,
+        ],
+
         'public' => [
             'driver' => 'local',
             'root' => storage_path('app/public'),

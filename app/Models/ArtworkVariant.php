@@ -2,13 +2,20 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\RecordsActivity;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class ArtworkVariant extends Model
 {
-    use HasFactory;
+    use HasFactory, RecordsActivity;
+
+    /** Fields whose changes are written to the activity log. */
+    protected function activityAttributes(): array
+    {
+        return ['price', 'stock', 'is_active'];
+    }
 
     protected $guarded = ['id', 'editions_sold'];
 
