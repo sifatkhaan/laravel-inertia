@@ -2,40 +2,26 @@
 
 namespace App\Providers;
 
-use Illuminate\Support\Facades\Auth;
+use App\Events\ItemSold;
+use App\Listeners\RecordSale;
+use App\Listeners\SendSaleNotification;
+use App\Listeners\UpdateAuthorRating;
+use App\Listeners\UpdateStock;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\ServiceProvider;
-use Inertia\Inertia;
 
 class AppServiceProvider extends ServiceProvider
 {
-    /**
-     * Register any application services.
-     *
-     * @return void
-     */
-    public function register()
+    public function register(): void
     {
         //
     }
 
-    /**
-     * Bootstrap any application services.
-     *
-     * @return void
-     */
-    public function boot()
+    public function boot(): void
     {
-        Inertia::share([
-            'auth'=> function (){
-                return [
-                    'user'=> Auth::user() ? [
-                        'id' => Auth::user()->id,
-                    'name' => Auth::user()->name,
-                    'email' => Auth::user()->email,
-                    'role' => Auth::user()->role
-                    ] : null,
-                    ];
-            }
-        ]);
+        // Order matters: the sale is recorded before the author rating is recalculated.
+        foreach ([RecordSale::class, UpdateStock::class, UpdateAuthorRating::class, SendSaleNotification::class] as $listener) {
+            Event::listen(ItemSold::class, $listener);
+        }
     }
 }
