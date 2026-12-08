@@ -21,6 +21,7 @@ class ArtistApplicationTest extends TestCase
         parent::setUp();
         Storage::fake('public');
         Storage::fake('originals');
+        Storage::fake('kyc');
     }
 
     private function photo(int $width = 800, int $height = 600): UploadedFile
@@ -55,6 +56,10 @@ class ArtistApplicationTest extends TestCase
         }
         $this->withSession(['auth.password_confirmed_at' => time()])->post('/artist/apply/payout', [
             'type' => 'bkash', 'account_name' => 'Nila Rahman', 'account_number' => '01712345678',
+        ]);
+        $this->post('/artist/apply/identity', [
+            'nid_number' => '1234567890', 'name_on_nid' => 'Nila Rahman', 'date_of_birth' => '1995-04-12',
+            'front' => $this->photo(), 'back' => $this->photo(),
         ]);
 
         return $user->fresh();

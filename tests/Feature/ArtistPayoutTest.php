@@ -85,7 +85,7 @@ class ArtistPayoutTest extends TestCase
         $user = $this->applicant();
 
         $this->post('/artist/apply/payout', ['type' => 'bkash', 'account_name' => 'Nila Rahman', 'account_number' => '+880 1712-345678'])
-            ->assertRedirect(route('artist.apply.agreement'));
+            ->assertRedirect(route('artist.apply.identity'));
 
         $method = $this->profileOf($user)->payoutMethods()->firstOrFail();
         $this->assertSame('01712345678', $method->account_number);

@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Str;
 use Spatie\Image\Enums\Fit;
 use Spatie\MediaLibrary\HasMedia;
@@ -120,6 +121,11 @@ class ArtistProfile extends Model implements HasMedia
         return $this->payoutMethods()->exists();
     }
 
+    public function hasCompletedIdentity(): bool
+    {
+        return (bool) $this->verification()->first()?->isComplete();
+    }
+
     /** The first application step still to do before the agreement, or null when all are done. */
     public function firstIncompleteStep(): ?string
     {
@@ -127,6 +133,7 @@ class ArtistProfile extends Model implements HasMedia
             !$this->hasCompletedProfile() => 'profile',
             !$this->hasCompletedSamples() => 'samples',
             !$this->hasCompletedPayout() => 'payout',
+            !$this->hasCompletedIdentity() => 'identity',
             default => null,
         };
     }
@@ -144,6 +151,12 @@ class ArtistProfile extends Model implements HasMedia
     public function verifications(): HasMany
     {
         return $this->hasMany(ArtistVerification::class);
+    }
+
+    /** One NID check per artist (unique in the database). */
+    public function verification(): HasOne
+    {
+        return $this->hasOne(ArtistVerification::class);
     }
 
     public function payoutMethods(): HasMany

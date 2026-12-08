@@ -7,8 +7,8 @@ import InputLabel from './InputLabel';
 import Container from './ui/Container';
 import PageHeader from './ui/PageHeader';
 
-const STEP_LABELS = { profile: 'Your profile', samples: 'Photos and work', payout: 'Payment details', agreement: 'Agreement' };
-const STEP_URLS = { profile: '/artist/apply/profile', samples: '/artist/apply/samples', payout: '/artist/apply/payout', agreement: '/artist/apply/agreement' };
+const STEP_LABELS = { profile: 'Your profile', samples: 'Photos and work', payout: 'Payment details', identity: 'Identity', agreement: 'Agreement' };
+const STEP_URLS = { profile: '/artist/apply/profile', samples: '/artist/apply/samples', payout: '/artist/apply/payout', identity: '/artist/apply/identity', agreement: '/artist/apply/agreement' };
 
 /** Numbered steps at the top of the artist application; finished steps can be revisited. */
 export function ApplicationSteps({ steps, current }) {
@@ -16,7 +16,7 @@ export function ApplicationSteps({ steps, current }) {
     const currentIndex = steps.findIndex((step) => step.key === current);
 
     return (
-        <ol className="mb-8 grid grid-cols-4 gap-2 text-xs sm:text-sm" aria-label={t('Application steps')}>
+        <ol className="mb-8 grid grid-cols-6 gap-1.5 text-xs sm:grid-cols-5 sm:gap-2 sm:text-sm" aria-label={t('Application steps')}>
             {steps.map((step, index) => {
                 const isCurrent = step.key === current;
                 // A step can be opened once every step before it is done.
@@ -30,11 +30,11 @@ export function ApplicationSteps({ steps, current }) {
                 const body = (
                     <>
                         {badge}
-                        <span className={`leading-tight ${isCurrent ? 'font-semibold text-ink' : 'text-ink-muted'}`}>{t(STEP_LABELS[step.key])}</span>
+                        <span className={`leading-tight ${isCurrent ? 'font-semibold text-ink' : 'sr-only text-ink-muted sm:not-sr-only'}`}>{t(STEP_LABELS[step.key])}</span>
                     </>
                 );
                 return (
-                    <li key={step.key} className={`border-t-2 pt-3 ${index <= currentIndex ? 'border-sage-600' : 'border-paper-300'}`}>
+                    <li key={step.key} className={`border-t-2 pt-3 ${isCurrent ? "col-span-2 sm:col-span-1" : ""} ${index <= currentIndex ? 'border-sage-600' : 'border-paper-300'}`}>
                         {reachable && !isCurrent ? (
                             <Link href={STEP_URLS[step.key]} className="flex flex-col items-start gap-2 hover:text-ink sm:flex-row sm:items-center">{body}</Link>
                         ) : (

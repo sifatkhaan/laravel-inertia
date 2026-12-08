@@ -94,5 +94,10 @@ return [
         'bank_name' => 'ব্যাংকের নাম',
         'branch_name' => 'শাখা',
         'routing_number' => 'Routing নম্বর',
+        'nid_number' => 'NID নম্বর',
+        'name_on_nid' => 'NID-তে লেখা নাম',
+        'date_of_birth' => 'জন্ম তারিখ',
+        'front' => 'NID-এর সামনের ছবি',
+        'back' => 'NID-এর পেছনের ছবি',
     ],
 ];

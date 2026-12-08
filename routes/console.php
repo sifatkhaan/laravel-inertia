@@ -25,3 +25,33 @@ Schedule::command('activitylog:clean')->weekly();
 Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
 })->purpose('Display an inspiring quote');
+
+// Checks the mail settings in .env: php artisan mail:test you@example.com
+Artisan::command('mail:test {to : Address to send the test mail to}', function (string $to) {
+    if (!filter_var($to, FILTER_VALIDATE_EMAIL)) {
+        $this->error('That is not an email address.');
+
+        return 1;
+    }
+
+    $mailer = config('mail.default');
+    if ($mailer === 'log') {
+        $this->warn('MAIL_MAILER is "log": the mail goes to storage/logs/laravel.log, not to an inbox.');
+    }
+
+    try {
+        Illuminate\Support\Facades\Mail::raw(
+            'This is a test mail from Borno Bilash. If you can read this, email works.',
+            fn ($message) => $message->to($to)->subject('Borno Bilash: test mail'),
+        );
+    } catch (Throwable $e) {
+        // Shows the reason (wrong password, blocked port…) but never the password itself.
+        $this->error('Sending failed: ' . $e->getMessage());
+
+        return 1;
+    }
+
+    $this->info("Sent with \"{$mailer}\" to {$to}. Check the inbox (and the spam folder).");
+
+    return 0;
+})->purpose('Send a test mail to check the mail settings');

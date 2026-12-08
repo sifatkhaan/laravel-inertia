@@ -72,10 +72,13 @@ Route::middleware(['auth', 'verified'])->prefix('artist/apply')->name('artist.ap
     Route::post('/samples', 'saveSamples')->name('samples.save');
     Route::post('/media', 'upload')->middleware('throttle:60,1')->name('media');
     Route::delete('/media/{media}', 'removeUpload')->name('media.destroy');
-    // Where money goes: password asked again first (config auth.password_timeout).
+    // Where money goes and who the artist is: password asked again first (config auth.password_timeout).
     Route::middleware('password.confirm')->group(function () {
         Route::get('/payout', 'payout')->name('payout');
         Route::post('/payout', 'savePayout')->middleware('throttle:10,1')->name('payout.save');
+        Route::get('/identity', 'identity')->name('identity');
+        Route::post('/identity', 'saveIdentity')->middleware('throttle:10,1')->name('identity.save');
+        Route::get('/identity/document/{side}', 'identityDocument')->middleware('throttle:30,1')->name('identity.document');
     });
     Route::get('/agreement', 'agreement')->name('agreement');
     Route::post('/agreement', 'submit')->middleware('throttle:10,1')->name('agreement.submit');

@@ -5,10 +5,12 @@ namespace App\Http\Controllers\Artist;
 use App\Enums\ArtistStatus;
 use App\Http\Controllers\Controller;
 use App\Models\ArtistProfile;
+use App\Models\ArtistVerification;
 use App\Models\PayoutMethod;
 use App\Models\Setting;
 use App\Notifications\PayoutDetailsChanged;
 use App\Services\ArtistAgreement;
+use App\Services\IdentityDocuments;
 use App\Support\Bangladesh;
 use App\Support\Phone;
 use Illuminate\Http\Request;
@@ -17,12 +19,12 @@ use Illuminate\Validation\Rule;
 use Spatie\MediaLibrary\MediaCollections\Models\Media;
 
 /**
- * Becoming an artist: profile (1.1) → work samples (1.1) → payout details (1.2) → agreement (1.1)
- * → sent for review. NID and the registration fee are added as steps in 1.3–1.4.
+ * Becoming an artist: profile (1.1) → work samples (1.1) → payout details (1.2) → NID (1.3)
+ * → agreement (1.1) → sent for review. The registration fee is added in 1.4.
  */
 class ApplicationController extends Controller
 {
-    public const STEPS = ['profile', 'samples', 'payout', 'agreement'];
+    public const STEPS = ['profile', 'samples', 'payout', 'identity', 'agreement'];
 
     public const SOCIAL_NETWORKS = ['facebook', 'instagram', 'youtube', 'behance'];
 
@@ -216,7 +218,82 @@ class ApplicationController extends Controller
             $request->user()->notify(PayoutDetailsChanged::for($method, $request->ip()));
         }
 
+        return redirect()->route('artist.apply.identity');
+    }
+
+    public function identity(Request $request)
+    {
+        $profile = $this->editableProfile($request, 'identity');
+        if (!$profile instanceof ArtistProfile) {
+            return $profile;
+        }
+
+        return inertia('Artist/Apply/Identity', $this->shared($profile));
+    }
+
+    /**
+     * NID number, name and date of birth, and photos of both sides of the card.
+     * Saved values are never sent back: leave a field empty to keep what is saved.
+     */
+    public function saveIdentity(Request $request, IdentityDocuments $documents)
+    {
+        $profile = $this->profileOf($request);
+        abort_unless($profile?->isEditable() && $profile->hasCompletedProfile(), 403);
+        $current = $profile->verification()->first();
+
+        $request->merge(['nid_number' => preg_replace('/[\s-]/', '', (string) $request->input('nid_number')) ?: null]);
+        $image = ['file', 'mimes:jpg,jpeg,png,webp', 'max:10240', 'dimensions:min_width=500,min_height=300'];
+
+        $validated = $request->validate([
+            'nid_number' => [Rule::requiredIf(!$current?->nid_number), 'nullable', 'regex:/^(\d{10}|\d{13}|\d{17})$/'],
+            'name_on_nid' => ['required', 'string', 'min:3', 'max:100'],
+            'date_of_birth' => [Rule::requiredIf(!$current?->date_of_birth), 'nullable', 'date_format:Y-m-d', 'after:1900-01-01',
+                'before_or_equal:' . now()->subYears(18)->toDateString()],
+            'front' => [Rule::requiredIf(!$current?->document('front')), 'nullable', ...$image],
+            'back' => [Rule::requiredIf(!$current?->document('back')), 'nullable', ...$image],
+        ], [
+            'nid_number.regex' => __('An NID number has 10, 13 or 17 digits.'),
+            'date_of_birth.before_or_equal' => __('You must be at least 18 years old to sell on Borno Bilash.'),
+            'front.dimensions' => __('The photo is too small to read. Take it closer, in good light.'),
+            'back.dimensions' => __('The photo is too small to read. Take it closer, in good light.'),
+        ]);
+
+        $verification = $current ?? $profile->verification()->make();
+        $files = $verification->documents ?? [];
+        $replaced = [];
+        foreach (ArtistVerification::SIDES as $side) {
+            if ($request->hasFile($side)) {
+                $replaced[] = $files[$side]['path'] ?? null;
+                $files[$side] = $documents->store($request->file($side), $profile->id);
+            }
+        }
+
+        $verification->fill(array_filter([
+            'nid_number' => $validated['nid_number'] ?? null,
+            'name_on_nid' => trim($validated['name_on_nid']),
+            'date_of_birth' => $validated['date_of_birth'] ?? null,
+        ], fn ($value) => $value !== null));
+        $verification->forceFill(['documents' => $files])->save();
+
+        // Old photos are removed only after the new ones are safely saved.
+        array_map(fn ($path) => $documents->delete($path), $replaced);
+
         return redirect()->route('artist.apply.agreement');
+    }
+
+    /** The artist's own NID photo, decrypted on the fly; never cached and never a public file. */
+    public function identityDocument(Request $request, string $side, IdentityDocuments $documents)
+    {
+        abort_unless(in_array($side, ArtistVerification::SIDES, true), 404);
+        $document = $this->profileOf($request)?->verification()->first()?->document($side);
+        abort_unless($document, 404);
+
+        return response($documents->read($document['path']), 200, [
+            'Content-Type' => 'image/jpeg',
+            'Content-Disposition' => 'inline; filename="nid-' . $side . '.jpg"',
+            'Cache-Control' => 'no-store, private',
+            'X-Robots-Tag' => 'noindex',
+        ]);
     }
 
     public function agreement(Request $request, ArtistAgreement $agreement)
@@ -312,6 +389,7 @@ class ApplicationController extends Controller
                     'profile' => (bool) $profile?->hasCompletedProfile(),
                     'samples' => (bool) $profile?->hasCompletedSamples(),
                     'payout' => (bool) $profile?->hasCompletedPayout(),
+                    'identity' => (bool) $profile?->hasCompletedIdentity(),
                     'agreement' => $profile?->submitted_at !== null && $profile?->agreement_accepted_at !== null,
                 },
             ])->all(),
@@ -330,6 +408,14 @@ class ApplicationController extends Controller
                 'photo' => $media('photo', 'square')[0] ?? null,
                 'cover' => $media('cover', 'wide')[0] ?? null,
                 'portfolio' => $media('portfolio', 'thumb'),
+                'identity' => ($check = $profile->verification()->first()) ? [
+                    'name_on_nid' => $check->name_on_nid,
+                    'masked_number' => $check->nid_last4 ? $check->maskedNumber() : null, // never the number
+                    'has_birth_date' => filled($check->date_of_birth),       // never the date itself
+                    'front' => $check->document('front') !== null,
+                    'back' => $check->document('back') !== null,
+                    'status' => $check->status,
+                ] : null,
                 'payout' => ($method = $profile->payoutMethods()->where('is_default', true)->first()) ? [
                     'type' => $method->type,
                     'account_name' => $method->account_name,

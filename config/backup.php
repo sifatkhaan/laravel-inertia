@@ -20,6 +20,7 @@ return [
                 'include' => [
                     storage_path('app'.DIRECTORY_SEPARATOR.'originals'),
                     storage_path('app'.DIRECTORY_SEPARATOR.'public'),
+                    storage_path('app'.DIRECTORY_SEPARATOR.'kyc'), // already encrypted
                 ],
 
                 /*

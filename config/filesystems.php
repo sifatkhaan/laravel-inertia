@@ -38,6 +38,15 @@ return [
 
         // Full-size uploads (artwork originals). Never served directly: the site shows
         // the resized, watermarkable copies on the public disk.
+        // Identity documents (NID photos). Private, and every file is encrypted with APP_KEY
+        // before it is written (App\Services\IdentityDocuments). Never give this disk a URL.
+        'kyc' => [
+            'driver' => 'local',
+            'root' => storage_path('app/kyc'),
+            'visibility' => 'private',
+            'throw' => true,
+        ],
+
         'originals' => [
             'driver' => 'local',
             'root' => storage_path('app/originals'),
