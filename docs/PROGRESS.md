@@ -2,10 +2,10 @@
 
 পুরো পরিকল্পনা: [PLAN.md](PLAN.md)। প্রতিটা ধাপ শেষ হলে এখানে টিক পড়বে, commit-এর লিংক থাকবে, আর GitHub-এ push হবে।
 
-**অগ্রগতি: 4 / 45 ধাপ (9%)**
+**অগ্রগতি: 5 / 45 ধাপ (11%)**
 
 ```
-[████░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░] 9%
+[█████░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░] 11%
 ```
 
 হিসাবের নিয়ম: প্রতিটা ধাপ সমান ধরা (মোট ৪৫টা)। কিছু ধাপ বড়, কিছু ছোট, তাই এটা মোটামুটি হিসাব।
@@ -13,7 +13,7 @@
 
 | Phase | শেষ / মোট |
 |---|---|
-| 0. ভিত্তি | 4 / 9 |
+| 0. ভিত্তি | 5 / 9 |
 | 1. Artist onboarding | 0 / 7 |
 | 2. Catalogue ও media | 0 / 8 |
 | 3. কেনাকাটা ও delivery | 0 / 9 |
@@ -31,7 +31,7 @@
 | 0.2 | Role ও permission (customer, artist, admin, moderator) | ✅ | `38fb7bb` |
 | 0.3 | নতুন database কাঠামো (সব মূল table ও model) | ✅ | `867eede` |
 | 0.4 | পুরনো data নতুন কাঠামোয় আনা + নতুন demo seeder | ✅ | `d5786ce` |
-| 0.5 | Auth: register, login, email যাচাই, password reset, profile | ⬜ | |
+| 0.5 | Auth: register, login, email যাচাই, password reset, profile | ✅ | `0a53114` |
 | 0.6 | Queue + media library (ছবি process-এর ভিত্তি) | ⬜ | |
 | 0.7 | Design system: রং, font, layout, admin theme | ⬜ | |
 | 0.8 | দুই ভাষা (বাংলা default + English) | ⬜ | |
@@ -115,3 +115,4 @@
 | 2026-12-08 | 0.3 | ৩৫টা নতুন table ও model (artist, artwork, order, shipment, payment, ledger, review…); default settings: commission ১৫%, fee ৳১০০০। Browser-এ কিছু বদলায়নি, নতুন পাতা আসবে Phase 1 থেকে |
 | 2026-12-08 | পরিকল্পনা | দামি শিল্পকর্মের নিরাপদ delivery আর platform bypass ঠেকানোর ৩টা নতুন ধাপ (1.7, 3.8, 3.9) যোগ হলো; মোট ৪৫ ধাপ। বিস্তারিত PLAN.md-এর ১৪ নম্বর অংশে |
 | 2026-12-08 | 0.4 | পুরনো ১২টা item এখন artwork (একই নম্বর, তাই পুরনো লিংক চলে), author থেকে artist, subcategory এখন category-র ভেতরে; পুরনো table মুছে ফেলা। Browser-এ: product পাতায় মাপ, উপকরণ, artist-এর পরিচয় নতুনভাবে; artist-এর phone/email আর দেখায় না; admin-এ নতুন add form |
+| 2026-12-08 | 0.5 | Register, email যাচাই, password ভুলে গেলে reset, profile ও password বদল; email বা mobile নম্বর দিয়ে login; block করা account ঢুকতে পারে না। Browser-এ: উপরে Login/Register, login থাকলে Profile/Logout; নতুন login ও register পাতা |
