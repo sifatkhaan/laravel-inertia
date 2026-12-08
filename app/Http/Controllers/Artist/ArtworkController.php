@@ -9,6 +9,7 @@ use App\Models\Artwork;
 use App\Models\Category;
 use App\Models\Material;
 use App\Services\ArtistAgreement;
+use App\Services\ArtworkImages;
 use App\Services\Commission;
 use Closure;
 use Illuminate\Database\Eloquent\Builder;
@@ -171,7 +172,7 @@ class ArtworkController extends Controller
     }
 
     /** Photos go up one per request, so big phone photos never hit the size limit together. */
-    public function uploadImage(Request $request, int $artwork)
+    public function uploadImage(Request $request, int $artwork, ArtworkImages $images)
     {
         $artist = $this->artist($request);
         $id = $this->find($artist, $artwork)->id;
@@ -182,25 +183,42 @@ class ArtworkController extends Controller
             'file.max' => __('The photo is too big. Use one smaller than :mb MB.', ['mb' => Artwork::MAX_IMAGE_KB / 1024]),
         ]);
 
-        $error = DB::transaction(function () use ($artist, $id, $request) {
-            // Locked, so two uploads at once can't pass the photo limit together.
-            $artwork = $this->lock($artist, $id);
-            if (!$artwork->isEditableByArtist()) {
-                return __('Photos can be changed only before review, or when our team asks for changes.');
-            }
-            if ($artwork->getMedia('images')->count() >= Artwork::MAX_IMAGES) {
-                return __('You can add up to :max photos.', ['max' => Artwork::MAX_IMAGES]);
-            }
+        // Turned upright and saved again without GPS or other metadata, before anything is stored (step 2.2).
+        try {
+            $photo = $images->prepare($request->file('file'));
+        } catch (\RuntimeException) {
+            return back()->withErrors(['file' => __('This file is not a photo we can read. Use a JPG, PNG or WebP picture.')]);
+        }
 
-            $file = $request->file('file');
-            // A random name: the artist's own file name (often their name or phone model) never shows in a URL.
-            $artwork->addMedia($file)
-                ->usingFileName(Str::lower(Str::random(24)) . '.' . strtolower($file->guessExtension() ?: 'jpg'))
-                ->usingName('photo')
-                ->toMediaCollection('images');
+        try {
+            $error = DB::transaction(function () use ($artist, $id, $photo, $images) {
+                // Locked, so two uploads at once can't pass the photo limit together.
+                $artwork = $this->lock($artist, $id);
+                if (!$artwork->isEditableByArtist()) {
+                    return __('Photos can be changed only before review, or when our team asks for changes.');
+                }
+                if ($artwork->getMedia('images')->count() >= Artwork::MAX_IMAGES) {
+                    return __('You can add up to :max photos.', ['max' => Artwork::MAX_IMAGES]);
+                }
+                if ($images->alreadyOnArtwork($artwork, $photo['hash'])) {
+                    return __('This photo is already added.');
+                }
 
-            return null;
-        });
+                // A random name: the artist's own file name (often their name or phone model) never shows in a URL.
+                $media = $artwork->addMedia($photo['path'])
+                    ->usingFileName(ArtworkImages::randomName($photo['extension']))
+                    ->usingName('photo')
+                    ->toMediaCollection('images');
+                $images->remember($media, $artwork, $photo['hash'], $photo['color'], $photo['family']);
+                $images->refreshArtwork($artwork);
+
+                return null;
+            });
+        } finally {
+            if (is_file($photo['path'])) {
+                @unlink($photo['path']);
+            }
+        }
 
         return $error ? back()->withErrors(['file' => $error]) : back();
     }
@@ -214,6 +232,7 @@ class ArtworkController extends Controller
             $artwork = $this->lock($artist, $id);
             abort_unless($artwork->isEditableByArtist(), 403, __('Photos can be changed only before review, or when our team asks for changes.'));
             $this->ownMedia($artwork, $media)->delete();
+            app(ArtworkImages::class)->refreshArtwork($artwork);
         });
 
         return back();
@@ -231,6 +250,7 @@ class ArtworkController extends Controller
             $chosen = $this->ownMedia($artwork, $media);
             $order = $artwork->getMedia('images')->pluck('id')->reject(fn ($mediaId) => $mediaId === $chosen->id)->prepend($chosen->id);
             Media::setNewOrder($order->values()->all());
+            app(ArtworkImages::class)->refreshArtwork($artwork);
         });
 
         return back();
@@ -252,6 +272,12 @@ class ArtworkController extends Controller
             }
             if ($artwork->getMedia('images')->isEmpty()) {
                 return __('Add at least one photo of the artwork.');
+            }
+            // The review team must see the finished pictures (plan section 8).
+            $unfinished = $artwork->getMedia('images')->contains(fn (Media $media) => collect(Artwork::IMAGE_SIZES)->keys()
+                ->contains(fn (string $size) => !$media->hasGeneratedConversion($size)));
+            if ($unfinished) {
+                return __('Your photos are still being prepared. Please try again in a minute.');
             }
             if (!$artwork->variants()->where('type', 'original')->where('price', '>', 0)->exists()) {
                 return __('Set a price first.');

@@ -69,9 +69,22 @@ class ArtistArtworkTest extends TestCase
         return Artwork::where('artist_profile_id', $artist->id)->latest('id')->firstOrFail();
     }
 
+    /** A different picture each time (identical photos on one artwork are refused since step 2.2). */
     private function photo(int $width = 1600, int $height = 2000): UploadedFile
     {
-        return UploadedFile::fake()->image('IMG_my-phone.jpg', $width, $height);
+        static $seed = 0;
+        mt_srand(++$seed);
+        $image = imagecreatetruecolor($width, $height);
+        for ($i = 0; $i < 30; $i++) {
+            $x = mt_rand(0, $width);
+            $y = mt_rand(0, $height);
+            imagefilledrectangle($image, $x, $y, $x + mt_rand(100, 600), $y + mt_rand(100, 600), imagecolorallocate($image, mt_rand(0, 255), mt_rand(0, 255), mt_rand(0, 255)));
+        }
+        $path = tempnam(sys_get_temp_dir(), 'test') . '.jpg';
+        imagejpeg($image, $path, 85);
+        imagedestroy($image);
+
+        return new UploadedFile($path, 'IMG_my-phone.jpg', 'image/jpeg', null, true);
     }
 
     public function test_an_artist_adds_a_draft_with_worked_out_size_and_only_their_own_fields()

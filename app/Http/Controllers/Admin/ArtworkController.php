@@ -9,6 +9,7 @@ use App\Models\ArtistProfile;
 use App\Models\Artwork;
 use App\Models\Category;
 use App\Models\Material;
+use App\Services\ArtworkImages;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -110,8 +111,18 @@ class ArtworkController extends Controller
             ]);
             $artwork->materials()->sync($validated['material_ids'] ?? []);
 
-            // Original goes to the private disk; resized WebP copies are made by the queue.
-            $artwork->addMediaFromRequest('image')->toMediaCollection('images');
+            // Same cleaning as artist uploads (upright, no metadata, fingerprint, colour); the original goes to
+            // the private disk and the resized WebP copies are made by the queue.
+            $images = app(ArtworkImages::class);
+            $photo = $images->prepare($request->file('image'));
+            try {
+                $media = $artwork->addMedia($photo['path'])->usingFileName(ArtworkImages::randomName($photo['extension']))
+                    ->usingName('photo')->toMediaCollection('images');
+            } finally {
+                @unlink($photo['path']);
+            }
+            $images->remember($media, $artwork, $photo['hash'], $photo['color'], $photo['family']);
+            $images->refreshArtwork($artwork);
             if (!empty($validated['video'])) {
                 // Moves the file uploaded earlier by uploadVideo() into the library.
                 $artwork->addMediaFromDisk($validated['video'], 'public')->toMediaCollection('video');

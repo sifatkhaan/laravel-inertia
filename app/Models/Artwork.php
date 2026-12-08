@@ -13,7 +13,10 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use App\Services\Watermark;
+use Spatie\Image\Enums\AlignPosition;
 use Spatie\Image\Enums\Fit;
+use Spatie\Image\Enums\Unit;
 use Spatie\MediaLibrary\HasMedia;
 use Spatie\MediaLibrary\InteractsWithMedia;
 use Spatie\MediaLibrary\MediaCollections\Models\Media;
@@ -28,8 +31,14 @@ class Artwork extends Model implements HasMedia
         return ['title', 'title_bn', 'status', 'category_id', 'artist_profile_id', 'published_at', 'deleted_at'];
     }
 
-    /** Image sizes made from each upload (longest side in pixels, WebP). Biggest first. */
-    public const IMAGE_SIZES = ['large' => 1800, 'medium' => 1000, 'thumb' => 400];
+    /**
+     * Image sizes made from each upload (longest side in pixels, WebP). Biggest first.
+     * Nothing bigger than 1600px is ever public, and the large one carries the watermark (plan section 7).
+     */
+    public const IMAGE_SIZES = ['large' => 1600, 'medium' => 800, 'thumb' => 400];
+
+    /** Sizes with the see-through site and artist name. */
+    public const WATERMARKED = ['large'];
 
     /** Artist upload rules (plan section 8). */
     public const MAX_IMAGES = 10;
@@ -112,15 +121,26 @@ class Artwork extends Model implements HasMedia
     public function registerMediaConversions(?Media $media = null): void
     {
         foreach (self::IMAGE_SIZES as $name => $size) {
-            $this->addMediaConversion($name)
+            $conversion = $this->addMediaConversion($name)
                 ->performOnCollections('images')
-                ->fit(Fit::Max, $size, $size)
-                ->format('webp')
-                ->quality(82)
-                ->queued();
+                ->fit(Fit::Max, $size, $size);
+
+            if (in_array($name, self::WATERMARKED, true) && self::bigEnoughForMark($media)) {
+                $conversion->watermark(app(Watermark::class)->pathFor($this->artist), AlignPosition::Center,
+                    width: 70, widthUnit: Unit::Percent, alpha: 40);
+            }
+
+            $conversion->format('webp')->quality(82)->queued();
         }
     }
 
+    /** A mark on a tiny picture would be unreadable (and can't be scaled); artist photos are 1500px+ anyway. */
+    private static function bigEnoughForMark(?Media $media): bool
+    {
+        $size = $media ? @getimagesize($media->getPath()) : false;
+
+        return !$size || min($size[0], $size[1]) >= 300;
+    }
     /**
      * URL of the main image at the given size, or of the nearest size already made.
      * Null while a new upload is still being processed.

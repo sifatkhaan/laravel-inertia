@@ -11,5 +11,10 @@ export default function ArtImage({ src, alt = '', className = '' }) {
         );
     }
 
-    return <img src={src} alt={alt} loading="lazy" decoding="async" className={className} />;
+    // No right-click "Save image" or dragging to the desktop. It only stops casual copying (a screenshot still works),
+    // which is why the large pictures also carry the watermark.
+    return (
+        <img src={src} alt={alt} loading="lazy" decoding="async" className={`select-none ${className}`}
+            draggable={false} onContextMenu={(e) => e.preventDefault()} style={{ WebkitTouchCallout: 'none' }} />
+    );
 }
