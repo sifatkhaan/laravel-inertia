@@ -153,6 +153,8 @@ class Fulfilment
                 $this->move($s, ShipmentStatus::Delivered, $by, null, ['delivered_at' => now()]
                     + (DeliveryTier::needsCode($s->delivery_tier) ? ['handover_verified_at' => now(), 'handover_code' => null] : []));
                 $this->settleCashOnDelivery($s->order, $by);
+                // The artist's sale and our commission go into their ledger, held until the return window ends (step 4.1).
+                (new Ledger)->delivered($s->fresh());
             });
         $this->mail->parcel($shipment, OrderUpdate::DELIVERED);
     }

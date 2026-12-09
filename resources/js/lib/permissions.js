@@ -7,6 +7,7 @@ export const PERMISSIONS = {
   MANAGE_ORDERS: 'manage orders',
   MANAGE_COUPONS: 'manage coupons',
   MODERATE_MESSAGES: 'moderate messages',
+  MANAGE_PAYOUTS: 'manage payouts',
   MANAGE_SETTINGS: 'manage settings',
   REVIEW_ARTWORKS: 'review artworks',
   VERIFY_PAYMENTS: 'verify payments',

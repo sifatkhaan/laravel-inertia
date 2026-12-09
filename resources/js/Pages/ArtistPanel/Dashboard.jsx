@@ -76,7 +76,7 @@ export default function Dashboard({ artist, stats, commission, balance, fee, pay
         <Stat label={t('Artworks on sale')} value={n(stats.published)} />
         <Stat label={t('Followers')} value={n(stats.followers)} />
         <Stat label={t('Available to withdraw')} value={taka(balance.available)}
-          hint={balance.total > balance.available ? t(':amount still on hold', { amount: taka(balance.total - balance.available) }) : null} />
+          hint={<>{balance.total > balance.available && <>{t(':amount still on hold', { amount: taka(balance.total - balance.available) })} · </>}<Link href='/artist/earnings' className='underline'>{t('See earnings')}</Link></>} />
         <Stat label={t('Rating')} value={stats.ratings > 0 ? n(stats.rating, { maximumFractionDigits: 1 }) : '—'}
           hint={stats.ratings > 0 ? t(':count reviews', { count: n(stats.ratings) }) : t('No reviews yet')} />
       </div>

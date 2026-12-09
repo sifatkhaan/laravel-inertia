@@ -7,6 +7,7 @@ use App\Models\ArtistProfile;
 use App\Models\Artwork;
 use App\Services\ArtistAgreement;
 use App\Services\Commission;
+use App\Services\Ledger;
 use App\Support\Bangladesh;
 use Illuminate\Http\Request;
 
@@ -16,7 +17,7 @@ use Illuminate\Http\Request;
  */
 class DashboardController extends Controller
 {
-    public function index(Request $request, Commission $commission, ArtistAgreement $agreement)
+    public function index(Request $request, Commission $commission, ArtistAgreement $agreement, Ledger $ledger)
     {
         /** @var ArtistProfile $artist */
         $artist = $request->attributes->get('artistProfile');
@@ -49,7 +50,8 @@ class DashboardController extends Controller
             ],
             'agreementCurrent' => $agreement->isAcceptedBy($artist),
             'lockMonths' => Commission::lockMonths(),
-            'balance' => ['available' => $artist->availableBalance(), 'total' => $artist->balance()],
+            // Same figures as the Earnings page (step 4.1).
+            'balance' => (fn ($s) => ['available' => $s['available'], 'total' => max(0, $s['balance'])])($ledger->summary($artist)),
             'fee' => $fee ? [
                 'status' => $fee->status->value,
                 'amount_due' => (float) $fee->amount_due,

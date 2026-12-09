@@ -9,6 +9,8 @@ use App\Http\Controllers\Admin\OrderController as AdminOrderController;
 use App\Http\Controllers\Artist\OrderController as ArtistOrderController;
 use App\Http\Controllers\CustomerOrderController;
 use App\Http\Controllers\Admin\MessageReviewController;
+use App\Http\Controllers\Admin\LedgerController;
+use App\Http\Controllers\Artist\EarningsController as ArtistEarningsController;
 use App\Http\Controllers\MessageController;
 use App\Http\Controllers\OfferController;
 use App\Http\Controllers\ViewingController;
@@ -173,6 +175,9 @@ Route::middleware(['auth', 'verified', 'artist'])->prefix('artist')->name('artis
             Route::post('/{shipment}/handover', 'handover')->whereNumber('shipment')->middleware('throttle:10,1,artist-handover')->name('handover');
         });
 
+    // The artist's own money (step 4.1), read only.
+    Route::get('/earnings', [ArtistEarningsController::class, 'index'])->name('earnings');
+
     // Talking and dealing on the platform (step 3.9). Every query is scoped to this artist.
     Route::get('/messages', [MessageController::class, 'artistIndex'])->name('messages.index');
     Route::get('/messages/{conversation}', [MessageController::class, 'artistShow'])->whereNumber('conversation')->name('messages.show');
@@ -263,6 +268,14 @@ Route::middleware(['auth', 'admin'])->group(function () {
         // Where customers send bKash/Nagad, and the cash-on-delivery limit (step 3.3).
         Route::get('/admin/settings/payments', [PaymentSettingsController::class, 'edit'])->name('admin.settings.payments');
         Route::put('/admin/settings/payments', [PaymentSettingsController::class, 'update'])->middleware('throttle:10,1,admin-payments')->name('admin.settings.payments.update');
+    });
+
+    // Artists' money (step 4.1). Corrections need the password again and are logged with a reason.
+    Route::middleware('permission:' . Permission::ManagePayouts->value)->group(function () {
+        Route::get('/admin/ledger', [LedgerController::class, 'index'])->name('admin.ledger.index');
+        Route::get('/admin/ledger/{artist}', [LedgerController::class, 'show'])->whereNumber('artist')->name('admin.ledger.show');
+        Route::post('/admin/ledger/{artist}/adjust', [LedgerController::class, 'adjust'])->whereNumber('artist')
+            ->middleware(['password.confirm', 'throttle:10,1,admin-ledger-adjust'])->name('admin.ledger.adjust');
     });
 
     // Messages where someone tried to share contact details or take payment outside (step 3.9).

@@ -36,13 +36,13 @@ export default function ArtistLayout({ children }) {
     { key: '/artist/messages', icon: <MessageOutlined />, label: <Link href='/artist/messages' className='flex items-center justify-between gap-2'>{t('Messages')}{unreadMessages > 0 && <span className='rounded-full bg-clay-600 px-1.5 text-[0.7rem] leading-5 text-white'>{n(unreadMessages)}</span>}</Link> },
     { key: '/artist/offers', icon: <TagOutlined />, label: <Link href='/artist/offers'>{t('Offers')}</Link> },
     { key: '/artist/viewings', icon: <CalendarOutlined />, label: <Link href='/artist/viewings'>{t('Viewings')}</Link> },
-    soon('earnings', <WalletOutlined />, 'Earnings and payouts'),
+    { key: '/artist/earnings', icon: <WalletOutlined />, label: <Link href='/artist/earnings'>{t('Earnings')}</Link> },
     soon('reviews', <StarOutlined />, 'Reviews'),
     slug && { key: 'public', icon: <UserOutlined />, label: <a href={`/artists/${slug}`} target='_blank' rel='noopener'>{t('My public page')}</a> },
   ].filter(Boolean)
 
   return (
-    <PanelLayout homeHref='/artist' label={t('Artist')} items={navItems} selectedKey={['/artist/artworks', '/artist/orders', '/artist/messages', '/artist/offers', '/artist/viewings'].find((k) => path.startsWith(k)) ?? (path === '/artist' ? '/artist' : '')}
+    <PanelLayout homeHref='/artist' label={t('Artist')} items={navItems} selectedKey={['/artist/artworks', '/artist/orders', '/artist/earnings', '/artist/messages', '/artist/offers', '/artist/viewings'].find((k) => path.startsWith(k)) ?? (path === '/artist' ? '/artist' : '')}
       userMenuItems={[{ key: 'shop', icon: <AppstoreOutlined />, label: <Link href='/profile'>{t('My account')}</Link> }]}>
       {flash?.success && <Alert tone='success' className='mb-5'>{flash.success}</Alert>}
       {children}

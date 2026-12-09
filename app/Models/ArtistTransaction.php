@@ -33,13 +33,21 @@ class ArtistTransaction extends Model
         static::deleting(fn () => throw new LogicException('Ledger rows cannot be deleted; add an adjustment.'));
     }
 
-    /** Add a row and compute its running balance, locking the artist's rows. */
+    /**
+     * Add a row and compute its running balance. The artist's profile row is locked first, so two lines for the
+     * same artist (even their very first two) are always written one after the other. With an entry_key the
+     * same line is never written twice: the existing row is returned instead.
+     */
     public static function record(ArtistProfile $artist, TransactionType $type, float $amount, array $attributes = []): self
     {
         return DB::transaction(function () use ($artist, $type, $amount, $attributes) {
-            $last = static::where('artist_profile_id', $artist->id)->lockForUpdate()->latest('id')->value('balance_after');
+            ArtistProfile::whereKey($artist->id)->lockForUpdate()->firstOrFail();
+            if (!empty($attributes['entry_key']) && ($existing = static::where('entry_key', $attributes['entry_key'])->first())) {
+                return $existing;
+            }
+            $last = static::where('artist_profile_id', $artist->id)->latest('id')->value('balance_after');
 
-            $row = new static(['artist_profile_id' => $artist->id, 'type' => $type, 'amount' => $amount] + $attributes);
+            $row = new static(['artist_profile_id' => $artist->id, 'type' => $type, 'amount' => round($amount, 2)] + $attributes);
             $row->balance_after = round((float) $last + $amount, 2);
             $row->save();
 
@@ -50,6 +58,11 @@ class ArtistTransaction extends Model
     public function artist(): BelongsTo
     {
         return $this->belongsTo(ArtistProfile::class, 'artist_profile_id');
+    }
+
+    public function creator(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'created_by');
     }
 
     public function reference(): MorphTo
