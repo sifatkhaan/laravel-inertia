@@ -41,6 +41,7 @@ class Shipment extends Model implements HasMedia
             'shipping_fee' => 'decimal:2',
             'is_fragile' => 'boolean',
             'confirm_by' => 'datetime',
+            'reminded_at' => 'datetime',
             'confirmed_at' => 'datetime',
             'packed_at' => 'datetime',
             'shipped_at' => 'datetime',

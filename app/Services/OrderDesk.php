@@ -8,6 +8,7 @@ use App\Enums\PaymentStatus;
 use App\Enums\ShipmentStatus;
 use App\Models\Order;
 use App\Models\User;
+use App\Notifications\OrderUpdate;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -23,6 +24,8 @@ use Illuminate\Validation\ValidationException;
  */
 class OrderDesk
 {
+    public function __construct(private OrderMail $mail = new OrderMail) {}
+
     public function verifyPayment(Order $order, User $staff, string $amountReceived): void
     {
         $this->act($order, $staff, function (Order $order) use ($staff, $amountReceived) {
@@ -35,6 +38,7 @@ class OrderDesk
                 'Payment checked: ' . $payment->transaction_id);
             Fulfilment::startClock($order);
         });
+        $this->mail->goingAhead($order, OrderUpdate::PAYMENT_RECEIVED);
     }
 
     public function rejectPayment(Order $order, User $staff, string $reason): void
@@ -44,6 +48,7 @@ class OrderDesk
             $payment->update(['status' => PaymentStatus::Failed, 'verified_by' => $staff->id, 'verified_at' => now()]);
             $this->release($order, $staff, 'Payment not found: ' . $reason);
         });
+        $this->mail->cancelled($order, [], OrderUpdate::PAYMENT_NOT_FOUND, $reason);
     }
 
     public function confirmCod(Order $order, User $staff, ?string $note): void
@@ -55,12 +60,14 @@ class OrderDesk
             $this->move($order, $staff, OrderStatus::Processing, null, trim('Cash on delivery confirmed. ' . ($note ?? '')));
             Fulfilment::startClock($order);
         });
+        $this->mail->goingAhead($order, OrderUpdate::CONFIRMED);
     }
 
     /** Cancels an order that hasn't been paid for and hasn't left any artist. Paid orders need a refund (later step). */
     public function cancel(Order $order, User $staff, string $reason): void
     {
-        $this->act($order, $staff, function (Order $order) use ($staff, $reason) {
+        $open = [];
+        $this->act($order, $staff, function (Order $order) use ($staff, $reason, &$open) {
             if (in_array($order->status, [OrderStatus::Cancelled, OrderStatus::Completed], true)) {
                 throw ValidationException::withMessages(['order' => __('This order is already closed.')]);
             }
@@ -70,10 +77,15 @@ class OrderDesk
             if ($order->shipments()->whereNotIn('status', [ShipmentStatus::Pending->value, ShipmentStatus::Confirmed->value, ShipmentStatus::Cancelled->value])->exists()) {
                 throw ValidationException::withMessages(['order' => __('A parcel has already been packed or sent, so the order can\'t be cancelled here.')]);
             }
+            // Artists only see parcels of orders that went ahead; theirs must not be sent now.
+            if ($order->status === OrderStatus::Processing) {
+                $open = $order->shipments()->where('status', '!=', ShipmentStatus::Cancelled->value)->pluck('id')->all();
+            }
             $order->payments()->where('status', PaymentStatus::Initiated->value)->get()
                 ->each(fn ($p) => $p->update(['status' => PaymentStatus::Cancelled]));
             $this->release($order, $staff, 'Cancelled: ' . $reason);
         });
+        $this->mail->cancelled($order, $open, OrderUpdate::CANCELLED, $reason);
     }
 
     /**

@@ -12,6 +12,7 @@ use App\Models\Order;
 use App\Models\Setting;
 use App\Models\Shipment;
 use App\Models\User;
+use App\Notifications\OrderUpdate;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -31,6 +32,11 @@ class Fulfilment
     public const COURIERS = ['pathao', 'steadfast', 'other'];
 
     public const MAX_PHOTOS = 4;
+
+    /** Artists get one reminder when this many hours are left to confirm. */
+    public const REMIND_HOURS = 12;
+
+    public function __construct(private OrderMail $mail = new OrderMail) {}
 
     /** The parcels an artist works on: only orders that are going ahead. */
     public static function visibleTo(int $artistId)
@@ -81,6 +87,7 @@ class Fulfilment
                 'courier' => $courier, 'tracking_number' => $tracking, 'consignment_id' => $consignment, 'shipped_at' => now(),
             ]);
         });
+        $this->mail->parcel($shipment, OrderUpdate::SHIPPED);
     }
 
     /** The artist can't send it: the parcel is cancelled and its pieces go back on sale. */
@@ -89,6 +96,7 @@ class Fulfilment
         $this->step($shipment, [ShipmentStatus::Pending, ShipmentStatus::Confirmed], function (Shipment $s) use ($by, $reason) {
             $this->cancel($s, $by, 'Artist could not send it: ' . $reason);
         });
+        $this->mail->parcelCancelled($shipment, false);
     }
 
     public function delivered(Shipment $shipment, User $by): void
@@ -98,6 +106,7 @@ class Fulfilment
                 $this->move($s, ShipmentStatus::Delivered, $by, null, ['delivered_at' => now()]);
                 $this->settleCashOnDelivery($s->order, $by);
             });
+        $this->mail->parcel($shipment, OrderUpdate::DELIVERED);
     }
 
     /** Cash on delivery: once every parcel still going has been delivered, the money has been collected. */
@@ -121,6 +130,23 @@ class Fulfilment
     {
         $this->step($shipment, [ShipmentStatus::PickedUp, ShipmentStatus::InTransit, ShipmentStatus::OutForDelivery],
             fn (Shipment $s) => $this->move($s, ShipmentStatus::DeliveryFailed, $by, $reason));
+        $this->mail->parcel($shipment, OrderUpdate::DELIVERY_FAILED);
+    }
+
+    /** One reminder to artists whose time to confirm runs out soon (run hourly). Returns how many. */
+    public function remindSoon(): int
+    {
+        $due = Shipment::where('status', ShipmentStatus::Pending->value)->whereNull('reminded_at')
+            ->whereBetween('confirm_by', [now(), now()->addHours(self::REMIND_HOURS)])
+            ->whereHas('order', fn ($q) => $q->where('status', OrderStatus::Processing->value))->get();
+        foreach ($due as $s) {
+            // Claim it first, so two runs at once never send two reminders.
+            if (Shipment::whereKey($s->id)->whereNull('reminded_at')->update(['reminded_at' => now()]) === 1) {
+                $this->mail->reminder($s);
+            }
+        }
+
+        return $due->count();
     }
 
     /** Parcels not confirmed in time are cancelled (run hourly). Returns how many. */
@@ -137,7 +163,11 @@ class Fulfilment
                         }
                         $this->cancel($s, null, 'Not confirmed in time');
                     });
-                    $count++;
+                    $shipment = Shipment::findOrFail($id);
+                    if ($shipment->status === ShipmentStatus::Cancelled) {
+                        $count++;
+                        $this->mail->parcelCancelled($shipment, true);
+                    }
                 } catch (ValidationException) {
                     // Confirmed or cancelled in the meantime.
                 }

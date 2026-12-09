@@ -6,6 +6,7 @@ use App\Models\Address;
 use App\Models\Order;
 use App\Services\CartService;
 use App\Services\Checkout;
+use App\Services\OrderMail;
 use App\Support\Bangladesh;
 use App\Support\Phone;
 use App\Support\Seo;
@@ -88,6 +89,7 @@ class CheckoutController extends Controller
             return redirect()->route('cart.index');
         }
         $order = $checkout->place($user, $cart, $address, $data);
+        app(OrderMail::class)->placed($order);
         $request->session()->forget(self::ADDRESS_KEY);
 
         return redirect()->route('orders.show', $order->number)->with('placed', true);
