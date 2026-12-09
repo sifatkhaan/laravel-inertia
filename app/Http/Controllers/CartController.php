@@ -7,6 +7,7 @@ use App\Models\Artwork;
 use App\Models\ArtworkVariant;
 use App\Models\CartItem;
 use App\Services\CartService;
+use App\Support\Bangladesh;
 use Illuminate\Http\Request;
 
 /** The cart page and its buttons (step 3.1). Guests may use a cart; checkout will ask them to sign in. */
@@ -20,7 +21,8 @@ class CartController extends Controller
 
     public function index(Request $request)
     {
-        $summary = $this->carts->summary($this->carts->current($request));
+        [$destination, $addresses] = $this->destination($request);
+        $summary = $this->carts->summary($this->carts->current($request), $destination['district'] ?? null);
 
         // Recently viewed, newest first, without what is already in the cart.
         $recentIds = array_reverse($request->session()->get(ArtworkController::RECENT_KEY, []));
@@ -32,7 +34,42 @@ class CartController extends Controller
         return inertia('Cart', [
             'cart' => $summary,
             'recent' => ArtworkResource::collection($recent)->resolve(),
+            'destination' => $destination,
+            'addresses' => $addresses,
+            'districts' => Bangladesh::options(),
         ])->withViewData('seo', \App\Support\Seo::make(['title' => __('Your cart'), 'noindex' => true]));
+    }
+
+    /**
+     * Where the delivery charge is worked out for: a saved address of the visitor's own (?address=id), a district
+     * picked on the page (?district=…), the last choice (kept in the session), or the default address.
+     */
+    private function destination(Request $request): array
+    {
+        $user = $request->user();
+        $addresses = $user ? $user->addresses()->orderByDesc('is_default')->latest('id')
+            ->get(['id', 'label', 'recipient_name', 'district', 'upazila', 'area', 'is_default'])
+            ->map(fn ($a) => $a->only('id', 'label', 'recipient_name', 'district', 'upazila', 'area', 'is_default')
+                + ['district_name' => Bangladesh::districtName($a->district)])->values() : collect();
+        $districts = Bangladesh::districts();
+
+        $choice = null;
+        if ($request->filled('address') && ($address = $addresses->firstWhere('id', (int) $request->query('address')))) {
+            $choice = ['address_id' => $address['id'], 'district' => $address['district']];
+        } elseif (in_array($request->query('district'), $districts, true)) {
+            $choice = ['address_id' => null, 'district' => $request->query('district')];
+        }
+        if ($choice) {
+            $request->session()->put('cart.destination', $choice);
+        } else {
+            $saved = $request->session()->get('cart.destination');
+            $savedOk = is_array($saved) && in_array($saved['district'] ?? null, $districts, true)
+                && (empty($saved['address_id']) || $addresses->contains('id', $saved['address_id']));
+            $default = $addresses->first();
+            $choice = $savedOk ? $saved : ($default ? ['address_id' => $default['id'], 'district' => $default['district']] : null);
+        }
+
+        return [$choice, $addresses->all()];
     }
 
     public function store(Request $request)

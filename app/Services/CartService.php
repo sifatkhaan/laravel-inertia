@@ -40,6 +40,7 @@ class CartService
 
         if ($user) {
             $cart = $user->cart ?? ($create || $token ? Cart::create(['user_id' => $user->id]) : null);
+            $user->setRelation('cart', $cart);
             if ($token) {
                 $this->mergeGuestCart($token, $cart, $user);
                 $request->session()->forget(self::SESSION_KEY);
@@ -109,7 +110,7 @@ class CartService
      * Everything the cart page needs, priced now. Lines that can no longer be bought are kept but marked
      * (and not counted); a quantity above what is left is lowered to the stock.
      */
-    public function summary(?Cart $cart): array
+    public function summary(?Cart $cart, ?string $district = null): array
     {
         $items = $cart ? $cart->items()->with(['variant.artwork' => fn ($q) => $q->with(['media', 'artist'])])->oldest('id')->get() : collect();
         $publishedIds = Artwork::published()->whereIn('id', $items->pluck('variant.artwork_id')->filter())->pluck('id')->all();
@@ -148,13 +149,28 @@ class CartService
         $subtotal = round($buyable->sum('line_total'), 2);
         $giftWrap = round($buyable->where('gift_wrap', true)->sum('quantity') * $giftFee, 2);
 
+        // One parcel per artist (each artist sends their own work): total weight, and fragile if any piece is.
+        $buyableIds = $buyable->pluck('id')->all();
+        $defaultWeight = Shipping::defaultWeight();
+        $parcels = $items->filter(fn (CartItem $item) => in_array($item->id, $buyableIds, true))
+            ->groupBy(fn (CartItem $item) => $item->variant->artwork->artist_profile_id)
+            ->map(fn ($group) => [
+                'artist' => $group->first()->variant->artwork->artist?->display_name,
+                'count' => (int) $group->sum('quantity'),
+                'weight' => round($group->sum(fn (CartItem $i) => ((float) $i->variant->artwork->weight_kg ?: $defaultWeight) * $i->quantity), 2),
+                'fragile' => $group->contains(fn (CartItem $i) => (bool) $i->variant->artwork->is_fragile),
+            ])->values()->all();
+        $delivery = $district && $parcels ? app(Shipping::class)->quote($parcels, $district) : null;
+
         return [
             'lines' => $lines,
             'count' => $buyable->sum('quantity'),
             'subtotal' => $subtotal,
             'gift_wrap_fee' => $giftFee,
             'gift_wrap_total' => $giftWrap,
-            'total' => round($subtotal + $giftWrap, 2),
+            'parcels' => count($parcels),
+            'delivery' => $delivery,
+            'total' => round($subtotal + $giftWrap + ($delivery['total'] ?? 0), 2),
         ];
     }
 

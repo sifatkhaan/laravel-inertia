@@ -5,6 +5,7 @@ use App\Http\Controllers\Admin\ActivityLogController;
 use App\Http\Controllers\Admin\ArtistController as AdminArtistProfileController;
 use App\Http\Controllers\Admin\CommissionSettingsController;
 use App\Http\Controllers\Admin\CouponController;
+use App\Http\Controllers\Admin\ShippingSettingsController;
 use App\Http\Controllers\Admin\ArtworkController as AdminArtworkController;
 use App\Http\Controllers\Admin\ArtworkReviewController as AdminArtworkReviewController;
 use App\Http\Controllers\Artist\ApplicationController as ArtistApplicationController;
@@ -25,6 +26,7 @@ use App\Http\Controllers\HomeController;
 use App\Http\Controllers\LocaleController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\SellController;
+use App\Http\Controllers\AddressController;
 use App\Http\Controllers\CartController;
 use App\Http\Controllers\SearchController;
 use App\Http\Controllers\ShopController;
@@ -191,6 +193,9 @@ Route::middleware(['auth', 'admin'])->group(function () {
     Route::middleware(['permission:' . Permission::ManageSettings->value, 'password.confirm'])->group(function () {
         Route::get('/admin/settings/commission', [CommissionSettingsController::class, 'edit'])->name('admin.settings.commission');
         Route::put('/admin/settings/commission', [CommissionSettingsController::class, 'update'])->middleware('throttle:10,1,admin-commission')->name('admin.settings.commission.update');
+        // Delivery charges (step 3.2).
+        Route::get('/admin/settings/shipping', [ShippingSettingsController::class, 'edit'])->name('admin.settings.shipping');
+        Route::put('/admin/settings/shipping', [ShippingSettingsController::class, 'update'])->middleware('throttle:10,1,admin-shipping')->name('admin.settings.shipping.update');
     });
 
     Route::middleware('permission:' . Permission::ManageCoupons->value)->group(function () {
@@ -231,6 +236,16 @@ Route::middleware('throttle:60,1')->group(function () {
     Route::post('/cart/items', [CartController::class, 'store'])->name('cart.store');
     Route::patch('/cart/items/{item}', [CartController::class, 'update'])->whereNumber('item')->name('cart.update');
     Route::delete('/cart/items/{item}', [CartController::class, 'destroy'])->whereNumber('item')->name('cart.destroy');
+});
+// Address book (step 3.2): signed-in visitors only, each person's own addresses.
+Route::middleware('auth')->group(function () {
+    Route::get('/addresses', [AddressController::class, 'index'])->name('addresses.index');
+    Route::middleware('throttle:30,1')->group(function () {
+        Route::post('/addresses', [AddressController::class, 'store'])->name('addresses.store');
+        Route::put('/addresses/{address}', [AddressController::class, 'update'])->whereNumber('address')->name('addresses.update');
+        Route::patch('/addresses/{address}/default', [AddressController::class, 'makeDefault'])->whereNumber('address')->name('addresses.default');
+        Route::delete('/addresses/{address}', [AddressController::class, 'destroy'])->whereNumber('address')->name('addresses.destroy');
+    });
 });
 // Saved artworks (step 3.1): signed-in visitors only.
 Route::middleware('auth')->group(function () {

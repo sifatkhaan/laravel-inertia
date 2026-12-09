@@ -1,6 +1,6 @@
-import { Head, Link, router } from '@inertiajs/react';
+import { Head, Link, router, usePage } from '@inertiajs/react';
 import { useState } from 'react';
-import { FiGift, FiMinus, FiPlus, FiShoppingBag, FiTrash2 } from 'react-icons/fi';
+import { FiGift, FiMapPin, FiMinus, FiPlus, FiShoppingBag, FiTrash2 } from 'react-icons/fi';
 import ArtImage from '../components/ArtImage';
 import ArtworkCard from '../components/ArtworkCard';
 import Alert from '../components/ui/Alert';
@@ -67,7 +67,89 @@ function Line({ line, giftFee }) {
     );
 }
 
-export default function Cart({ cart, recent = [] }) {
+const selectClass = 'mt-1 block w-full rounded border border-paper-400 bg-white px-3 py-2 text-sm text-ink '
+    + 'focus:border-sage-600 focus:outline-none focus:ring-2 focus:ring-sage-200';
+
+/** Where to deliver: a saved address, or (for guests and new customers) just the district. */
+function Destination({ destination, addresses, districts }) {
+    const { t } = useT();
+    const signedIn = Boolean(usePage().props.auth?.user);
+    const choose = (params) => router.get('/cart', params, { ...options, replace: true, only: ['cart', 'destination'] });
+
+    if (addresses.length > 0) {
+        return (
+            <div className='mb-4'>
+                <label htmlFor='cart-address' className='text-sm text-ink-muted'>{t('Deliver to')}</label>
+                <select id='cart-address' className={selectClass} value={destination?.address_id ?? ''}
+                    onChange={(e) => choose({ address: e.target.value })}>
+                    {!destination?.address_id && <option value='' disabled>{t('Choose an address')}</option>}
+                    {addresses.map((a) => (
+                        <option key={a.id} value={a.id}>
+                            {[a.label || a.recipient_name, [a.area, a.upazila, a.district_name].filter(Boolean).join(', ')].join(' — ')}
+                        </option>
+                    ))}
+                </select>
+                <Link href='/addresses' className='mt-1 inline-block text-xs text-sage-700 underline'>{t('Manage addresses')}</Link>
+            </div>
+        );
+    }
+
+    return (
+        <div className='mb-4'>
+            <label htmlFor='cart-district' className='text-sm text-ink-muted'>{t('Delivery district')}</label>
+            <select id='cart-district' className={selectClass} value={destination?.district ?? ''}
+                onChange={(e) => choose({ district: e.target.value })}>
+                <option value='' disabled>{t('Choose your district')}</option>
+                {districts.map((division) => (
+                    <optgroup key={division.value} label={division.label}>
+                        {division.districts.map((d) => <option key={d.value} value={d.value}>{d.label}</option>)}
+                    </optgroup>
+                ))}
+            </select>
+            {signedIn && <Link href='/addresses?return=cart' className='mt-1 inline-block text-xs text-sage-700 underline'>{t('Save a delivery address')}</Link>}
+        </div>
+    );
+}
+
+function DeliveryRows({ cart }) {
+    const { t, n } = useT();
+    const delivery = cart.delivery;
+    if (!delivery) {
+        return <div className='flex justify-between text-ink-muted'><dt>{t('Delivery')}</dt><dd>{t('Choose a district')}</dd></div>;
+    }
+    const fragile = delivery.parcels.some((p) => p.fragile);
+
+    return (
+        <>
+            <div className='flex justify-between'>
+                <dt>
+                    {t('Delivery')}
+                    <span className='block text-xs text-ink-muted'>
+                        <FiMapPin aria-hidden className='mr-1 inline' />
+                        {delivery.district_name} · {t(delivery.zone === 'inside_dhaka' ? 'Inside Dhaka' : 'Outside Dhaka')}
+                    </span>
+                </dt>
+                <dd><Price amount={delivery.total} /></dd>
+            </div>
+            {delivery.parcels.length > 1 && (
+                <div className='rounded bg-white/70 p-3 text-xs text-ink-muted'>
+                    <p className='mb-1'>{t('Each artist sends their own parcel (:count parcels):', { count: n(delivery.parcels.length) })}</p>
+                    <ul className='space-y-1'>
+                        {delivery.parcels.map((p, i) => (
+                            <li key={i} className='flex justify-between gap-2'>
+                                <span className='truncate'>{p.artist}{p.fragile ? ` · ${t('fragile')}` : ''}</span>
+                                <Price amount={p.total} />
+                            </li>
+                        ))}
+                    </ul>
+                </div>
+            )}
+            {fragile && <p className='text-xs text-ink-muted'>{t('Includes extra packing for fragile work (glass or sculpture).')}</p>}
+        </>
+    );
+}
+
+export default function Cart({ cart, recent = [], destination = null, addresses = [], districts = [] }) {
     const { t, n } = useT();
     const blocked = cart.lines.some((line) => !line.available);
 
@@ -90,6 +172,7 @@ export default function Cart({ cart, recent = [] }) {
 
                     <aside className='h-fit rounded-md bg-paper-100 p-6 lg:sticky lg:top-28' aria-label={t('Order summary')}>
                         <h2 className='mb-4 text-2xl font-semibold'>{t('Order summary')}</h2>
+                        <Destination destination={destination} addresses={addresses} districts={districts} />
                         <dl className='space-y-2 text-sm'>
                             <div className='flex justify-between'>
                                 <dt>{t(cart.count === 1 ? ':count artwork' : ':count artworks', { count: n(cart.count) })}</dt>
@@ -98,7 +181,7 @@ export default function Cart({ cart, recent = [] }) {
                             {cart.gift_wrap_total > 0 && (
                                 <div className='flex justify-between'><dt>{t('Gift wrap')}</dt><dd><Price amount={cart.gift_wrap_total} /></dd></div>
                             )}
-                            <div className='flex justify-between text-ink-muted'><dt>{t('Delivery')}</dt><dd>{t('Worked out at checkout')}</dd></div>
+                            <DeliveryRows cart={cart} />
                             <div className='flex justify-between border-t border-paper-300 pt-3 text-base font-semibold'>
                                 <dt>{t('Total')}</dt><dd><Price amount={cart.total} className='text-xl' /></dd>
                             </div>
