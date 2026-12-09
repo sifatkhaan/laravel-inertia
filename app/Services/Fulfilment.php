@@ -1,0 +1,199 @@
+<?php
+
+namespace App\Services;
+
+use App\Enums\OrderPaymentStatus;
+use App\Enums\OrderStatus;
+use App\Enums\PaymentStatus;
+use App\Enums\ShipmentStatus;
+use App\Models\Artwork;
+use App\Models\ArtworkVariant;
+use App\Models\Order;
+use App\Models\Setting;
+use App\Models\Shipment;
+use App\Models\User;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
+
+/**
+ * A parcel's road from the artist to the customer (step 3.5).
+ *
+ *   pending → confirmed (artist, within the time limit) → packed (artist, with photos of the packed parcel)
+ *   → picked_up (artist hands it to the courier and enters the tracking number) → delivered (shop team)
+ *   side roads: cancelled (artist declines, or doesn't confirm in time), delivery_failed (shop team)
+ *
+ * Artists only ever see parcels of orders that are going ahead (paid, or cash on delivery confirmed). Each
+ * step locks the parcel and checks its state again, writes the history (who and when) and the activity log.
+ */
+class Fulfilment
+{
+    public const COURIERS = ['pathao', 'steadfast', 'other'];
+
+    public const MAX_PHOTOS = 4;
+
+    /** The parcels an artist works on: only orders that are going ahead. */
+    public static function visibleTo(int $artistId)
+    {
+        return Shipment::where('artist_profile_id', $artistId)
+            ->whereHas('order', fn ($q) => $q->whereIn('status', [OrderStatus::Processing->value, OrderStatus::Completed->value]));
+    }
+
+    /** Fragile parcels go with Pathao, the rest with Steadfast (the plan's defaults); the artist can change it. */
+    public static function suggestedCourier(Shipment $shipment): string
+    {
+        return $shipment->is_fragile || ($shipment->order->shipping_address['zone'] ?? null) === 'inside_dhaka' ? 'pathao' : 'steadfast';
+    }
+
+    /** When an order goes ahead, each artist gets the full time to confirm from that moment. */
+    public static function startClock(Order $order): void
+    {
+        $hours = (int) Setting::get('order.confirm_hours', 48);
+        $order->shipments()->where('status', ShipmentStatus::Pending->value)->update(['confirm_by' => now()->addHours($hours)]);
+    }
+
+    public function confirm(Shipment $shipment, User $by): void
+    {
+        $this->step($shipment, ShipmentStatus::Pending, function (Shipment $s) use ($by) {
+            $this->move($s, ShipmentStatus::Confirmed, $by, null, ['confirmed_at' => now()]);
+        });
+    }
+
+    /** @param  UploadedFile[]  $photos */
+    public function pack(Shipment $shipment, User $by, array $photos, float $declaredValue): void
+    {
+        $this->step($shipment, ShipmentStatus::Confirmed, function (Shipment $s) use ($by, $photos, $declaredValue) {
+            if (count($photos) < 1 || count($photos) > self::MAX_PHOTOS) {
+                throw ValidationException::withMessages(['photos' => __('Add 1 to :max photos of the packed parcel.', ['max' => self::MAX_PHOTOS])]);
+            }
+            $s->clearMediaCollection('packing');
+            foreach ($photos as $photo) {
+                $s->addMedia($photo)->toMediaCollection('packing');
+            }
+            $this->move($s, ShipmentStatus::Packed, $by, null, ['packed_at' => now(), 'declared_value' => round($declaredValue, 2)]);
+        });
+    }
+
+    public function ship(Shipment $shipment, User $by, string $courier, string $tracking, ?string $consignment): void
+    {
+        $this->step($shipment, ShipmentStatus::Packed, function (Shipment $s) use ($by, $courier, $tracking, $consignment) {
+            $this->move($s, ShipmentStatus::PickedUp, $by, null, [
+                'courier' => $courier, 'tracking_number' => $tracking, 'consignment_id' => $consignment, 'shipped_at' => now(),
+            ]);
+        });
+    }
+
+    /** The artist can't send it: the parcel is cancelled and its pieces go back on sale. */
+    public function decline(Shipment $shipment, User $by, string $reason): void
+    {
+        $this->step($shipment, [ShipmentStatus::Pending, ShipmentStatus::Confirmed], function (Shipment $s) use ($by, $reason) {
+            $this->cancel($s, $by, 'Artist could not send it: ' . $reason);
+        });
+    }
+
+    public function delivered(Shipment $shipment, User $by): void
+    {
+        $this->step($shipment, [ShipmentStatus::PickedUp, ShipmentStatus::InTransit, ShipmentStatus::OutForDelivery, ShipmentStatus::DeliveryFailed],
+            function (Shipment $s) use ($by) {
+                $this->move($s, ShipmentStatus::Delivered, $by, null, ['delivered_at' => now()]);
+                $this->settleCashOnDelivery($s->order, $by);
+            });
+    }
+
+    /** Cash on delivery: once every parcel still going has been delivered, the money has been collected. */
+    private function settleCashOnDelivery(Order $order, ?User $by): void
+    {
+        if ($order->payment_status !== OrderPaymentStatus::CodPending) {
+            return;
+        }
+        $open = $order->shipments()->whereNotIn('status', [ShipmentStatus::Delivered->value, ShipmentStatus::Completed->value, ShipmentStatus::Cancelled->value])->exists();
+        if ($open) {
+            return;
+        }
+        $order->payments()->where('status', PaymentStatus::Initiated->value)->get()
+            ->each->update(['status' => PaymentStatus::Success->value, 'paid_at' => now(), 'verified_by' => $by?->id, 'verified_at' => now()]);
+        $order->update(['payment_status' => OrderPaymentStatus::Paid]);
+        $order->statusHistory()->create(['from_status' => $order->status->value, 'to_status' => $order->status->value,
+            'note' => 'Cash collected on delivery', 'changed_by' => $by?->id]);
+    }
+
+    public function failed(Shipment $shipment, User $by, string $reason): void
+    {
+        $this->step($shipment, [ShipmentStatus::PickedUp, ShipmentStatus::InTransit, ShipmentStatus::OutForDelivery],
+            fn (Shipment $s) => $this->move($s, ShipmentStatus::DeliveryFailed, $by, $reason));
+    }
+
+    /** Parcels not confirmed in time are cancelled (run hourly). Returns how many. */
+    public function expireUnconfirmed(): int
+    {
+        $count = 0;
+        Shipment::where('status', ShipmentStatus::Pending->value)->where('confirm_by', '<', now())
+            ->whereHas('order', fn ($q) => $q->where('status', OrderStatus::Processing->value))
+            ->pluck('id')->each(function ($id) use (&$count) {
+                try {
+                    $this->step(Shipment::findOrFail($id), ShipmentStatus::Pending, function (Shipment $s) {
+                        if ($s->confirm_by && $s->confirm_by->isFuture()) {
+                            return;
+                        }
+                        $this->cancel($s, null, 'Not confirmed in time');
+                    });
+                    $count++;
+                } catch (ValidationException) {
+                    // Confirmed or cancelled in the meantime.
+                }
+            });
+
+        return $count;
+    }
+
+    /** Puts the pieces of these order lines back on sale. */
+    public static function restock(iterable $items): void
+    {
+        foreach ($items as $item) {
+            if ($item->artwork_variant_id && ($variant = ArtworkVariant::whereKey($item->artwork_variant_id)->lockForUpdate()->first())) {
+                $variant->increment('stock', $item->quantity);
+                $variant->forceFill(['editions_sold' => max(0, $variant->editions_sold - $item->quantity)])->save();
+                Artwork::whereKey($variant->artwork_id)->where('sold_count', '>=', $item->quantity)->decrement('sold_count', $item->quantity);
+            }
+        }
+    }
+
+    /** @param  ShipmentStatus|ShipmentStatus[]  $from */
+    private function step(Shipment $shipment, ShipmentStatus|array $from, callable $change): void
+    {
+        DB::transaction(function () use ($shipment, $from, $change) {
+            $locked = Shipment::whereKey($shipment->id)->lockForUpdate()->firstOrFail();
+            $order = Order::whereKey($locked->order_id)->lockForUpdate()->firstOrFail();
+            $allowed = is_array($from) ? $from : [$from];
+            if ($order->status !== OrderStatus::Processing || !in_array($locked->status, $allowed, true)) {
+                throw ValidationException::withMessages(['shipment' => __('This parcel has already moved on. Reload the page.')]);
+            }
+            $locked->setRelation('order', $order);
+            $change($locked);
+        });
+        $shipment->refresh();
+    }
+
+    private function move(Shipment $s, ShipmentStatus $to, ?User $by, ?string $note, array $fields = []): void
+    {
+        $from = $s->status->value;
+        $s->update(['status' => $to] + $fields);
+        $s->statusHistory()->create(['from_status' => $from, 'to_status' => $to->value, 'note' => $note, 'changed_by' => $by?->id]);
+    }
+
+    private function cancel(Shipment $s, ?User $by, string $note): void
+    {
+        self::restock($s->items()->get());
+        $s->update(['cancel_reason' => $note]);
+        $this->move($s, ShipmentStatus::Cancelled, $by, $note);
+
+        // When every parcel is cancelled, so is the order. A paid order then needs a refund (refund step).
+        $order = $s->order;
+        if (!$order->shipments()->where('status', '!=', ShipmentStatus::Cancelled->value)->exists()) {
+            $paid = $order->payment_status === OrderPaymentStatus::Paid;
+            $order->update(['status' => OrderStatus::Cancelled]);
+            $order->statusHistory()->create(['from_status' => OrderStatus::Processing->value, 'to_status' => OrderStatus::Cancelled->value,
+                'note' => 'All parcels cancelled' . ($paid ? ' — refund needed' : ''), 'changed_by' => $by?->id]);
+        }
+    }
+}

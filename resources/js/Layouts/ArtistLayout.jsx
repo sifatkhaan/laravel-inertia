@@ -29,14 +29,14 @@ export default function ArtistLayout({ children }) {
   const navItems = [
     { key: '/artist', icon: <DashboardOutlined />, label: <Link href='/artist'>{t('Overview')}</Link> },
     { key: '/artist/artworks', icon: <PictureOutlined />, label: <Link href='/artist/artworks'>{t('My artworks')}</Link> },
-    soon('orders', <ShoppingOutlined />, 'Orders'),
+    { key: '/artist/orders', icon: <ShoppingOutlined />, label: <Link href='/artist/orders'>{t('Orders')}</Link> },
     soon('earnings', <WalletOutlined />, 'Earnings and payouts'),
     soon('reviews', <StarOutlined />, 'Reviews'),
     slug && { key: 'public', icon: <UserOutlined />, label: <a href={`/artists/${slug}`} target='_blank' rel='noopener'>{t('My public page')}</a> },
   ].filter(Boolean)
 
   return (
-    <PanelLayout homeHref='/artist' label={t('Artist')} items={navItems} selectedKey={path.startsWith('/artist/artworks') ? '/artist/artworks' : path === '/artist' ? '/artist' : ''}
+    <PanelLayout homeHref='/artist' label={t('Artist')} items={navItems} selectedKey={path.startsWith('/artist/artworks') ? '/artist/artworks' : path.startsWith('/artist/orders') ? '/artist/orders' : path === '/artist' ? '/artist' : ''}
       userMenuItems={[{ key: 'shop', icon: <AppstoreOutlined />, label: <Link href='/profile'>{t('My account')}</Link> }]}>
       {flash?.success && <Alert tone='success' className='mb-5'>{flash.success}</Alert>}
       {children}

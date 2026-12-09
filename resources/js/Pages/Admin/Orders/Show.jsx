@@ -1,4 +1,4 @@
-import { Head, Link, useForm, usePage } from '@inertiajs/react'
+import { Head, Link, router, useForm, usePage } from '@inertiajs/react'
 import { useState } from 'react'
 import { Alert, Button, Card, Col, Descriptions, Input, InputNumber, Modal, Popconfirm, Row, Tag, Timeline } from 'antd'
 import { ArrowLeftOutlined, CheckOutlined, CloseOutlined } from '@ant-design/icons'
@@ -11,6 +11,7 @@ const SHIPMENT_STATUS = {
   delivered: ['Delivered', 'green'], completed: ['Completed', 'green'], cancelled: ['Cancelled', 'red'],
   delivery_failed: ['Delivery failed', 'volcano'],
 }
+const COURIERS = { pathao: 'Pathao', steadfast: 'Steadfast', other: 'Other courier' }
 const PAY_ROW = { initiated: ['Waiting to be checked', 'gold'], success: ['Received', 'green'], failed: ['Not found', 'red'], cancelled: ['Cancelled', 'default'], refunded: ['Refunded', 'purple'] }
 
 function ReasonModal({ open, title, okText, url, hint, onClose }) {
@@ -37,7 +38,7 @@ export default function OrderShow({ order, demoNumbers, ownOrder, canVerify }) {
   const pending = order.status === 'pending'
   const waitingPayment = manual && pending && payment?.status === 'initiated'
   const canCancel = ['pending', 'processing'].includes(order.status) && order.payment_status !== 'paid'
-    && order.shipments.every((s) => ['pending', 'confirmed'].includes(s.status))
+    && order.shipments.every((s) => ['pending', 'confirmed', 'cancelled'].includes(s.status))
   const verify = useForm({ amount: null })
   const confirm = useForm({ note: '' })
   const a = order.address
@@ -54,7 +55,7 @@ export default function OrderShow({ order, demoNumbers, ownOrder, canVerify }) {
       </div>
 
       {flash?.success && <Alert type='success' showIcon className='mb-4' message={flash.success} />}
-      {(errors.order || errors.amount) && <Alert type='error' showIcon className='mb-4' message={errors.order || errors.amount} />}
+      {(errors.order || errors.amount || errors.shipment || errors.reason) && <Alert type='error' showIcon className='mb-4' message={errors.order || errors.amount || errors.shipment || errors.reason} />}
       {ownOrder && <Alert type='info' showIcon className='mb-4' message={t('This is your own order, so another team member has to handle it.')} />}
 
       {!ownOrder && waitingPayment && canVerify && (
@@ -118,6 +119,30 @@ export default function OrderShow({ order, demoNumbers, ownOrder, canVerify }) {
                   </li>
                 ))}
               </ul>
+              {s.tracking_number && (
+                <p className='mt-2 text-sm'>
+                  {t(COURIERS[s.courier] ?? s.courier)} · <span className='font-mono'>{s.tracking_number}</span>
+                  {s.consignment_id && <span className='text-ink-muted'> · {s.consignment_id}</span>}
+                  <span className='text-ink-muted'> · {t('Booked value :amount', { amount: taka(s.declared_value) })}</span>
+                </p>
+              )}
+              {s.photos.length > 0 && (
+                <div className='mt-2 flex flex-wrap gap-2' aria-label={t('Packing photos')}>
+                  {s.photos.map((src) => <a key={src} href={src} target='_blank' rel='noreferrer'><img src={src} alt={t('Packing photos')} className='h-16 w-16 rounded object-cover' /></a>)}
+                </div>
+              )}
+              {s.cancel_reason && <p className='mt-2 text-sm text-danger-text'>{s.cancel_reason}</p>}
+              {!ownOrder && order.status === 'processing' && ['picked_up', 'in_transit', 'out_for_delivery', 'delivery_failed'].includes(s.status) && (
+                <div className='mt-3 flex flex-wrap gap-2'>
+                  <Popconfirm title={t('Has the courier delivered this parcel?')} okText={t('Yes')} cancelText={t('No')}
+                    onConfirm={() => router.post(`${base}/shipments/${s.id}/delivered`, {}, { preserveScroll: true })}>
+                    <Button size='small' type='primary' icon={<CheckOutlined />}>{t('Delivered')}</Button>
+                  </Popconfirm>
+                  {s.status !== 'delivery_failed' && (
+                    <Button size='small' danger icon={<CloseOutlined />} onClick={() => setModal({ kind: 'failed', id: s.id })}>{t('Not delivered')}</Button>
+                  )}
+                </div>
+              )}
               <p className='mt-2 text-xs text-ink-muted'>
                 {t('Delivery :fee', { fee: taka(s.shipping_fee) })}
                 {s.is_fragile && ` · ${t('fragile')} +${taka(s.packaging_fee)}`}
@@ -183,6 +208,8 @@ export default function OrderShow({ order, demoNumbers, ownOrder, canVerify }) {
         onClose={() => setModal(null)} />
       <ReasonModal open={modal === 'cancel'} title={t('Cancel order')} okText={t('Cancel the order')} url={`${base}/cancel`}
         hint={t('The artworks go back on sale.')} onClose={() => setModal(null)} />
+      <ReasonModal open={modal?.kind === 'failed'} title={t('Parcel not delivered')} okText={t('Save')} url={`${base}/shipments/${modal?.id}/failed`}
+        hint={t('Write what the courier said (customer not found, refused, wrong address…). You can mark it delivered later.')} onClose={() => setModal(null)} />
     </div>
   )
 }

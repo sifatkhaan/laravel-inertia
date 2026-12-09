@@ -1,12 +1,21 @@
 import { Head } from '@inertiajs/react';
 import { FiAlertTriangle, FiCheckCircle, FiClock, FiMapPin } from 'react-icons/fi';
 import ArtImage from '../components/ArtImage';
+import Badge from '../components/ui/Badge';
 import Button from '../components/ui/Button';
 import Container from '../components/ui/Container';
 import Price from '../components/ui/Price';
 import { useT } from '../lib/i18n';
 
 const WALLETS = { manual_bkash: 'bKash', manual_nagad: 'Nagad' };
+const COURIER = { pathao: 'Pathao', steadfast: 'Steadfast' };
+// Where each parcel is, in the customer's words.
+const PARCEL = {
+    pending: ['Waiting for the artist', 'warning'], confirmed: ['Being packed', 'clay'], packed: ['Packed', 'clay'],
+    picked_up: ['On the way', 'sage'], in_transit: ['On the way', 'sage'], out_for_delivery: ['Out for delivery', 'sage'],
+    delivered: ['Delivered', 'success'], completed: ['Delivered', 'success'], cancelled: ['Cancelled', 'neutral'],
+    delivery_failed: ['Delivery failed', 'danger'],
+};
 
 export default function OrderPlaced({ order, placed, number }) {
     const { t, n, date, taka } = useT();
@@ -55,6 +64,14 @@ export default function OrderPlaced({ order, placed, number }) {
                             <span>{t('Parcel :number from :artist', { number: n(i + 1), artist: parcel.artist })}</span>
                             <span className='shrink-0 whitespace-nowrap text-ink-muted'>{t('Delivery')} <Price amount={parcel.charge} /></span>
                         </p>
+                        {order.status !== 'pending' && (
+                            <p className='-mt-1 mb-3 flex flex-wrap items-center gap-2 text-xs'>
+                                <Badge tone={PARCEL[parcel.status]?.[1] ?? 'neutral'}>{t(PARCEL[parcel.status]?.[0] ?? parcel.status)}</Badge>
+                                {parcel.tracking_number && (
+                                    <span className='text-ink-muted'>{COURIER[parcel.courier] ?? t('Courier')} · {t('Tracking number')} <span className='font-mono text-ink'>{parcel.tracking_number}</span></span>
+                                )}
+                            </p>
+                        )}
                         <ul className='space-y-3'>
                             {parcel.items.map((item, j) => (
                                 <li key={j} className='flex items-center gap-3'>

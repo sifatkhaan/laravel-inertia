@@ -116,6 +116,9 @@ class CheckoutController extends Controller
                 'note' => $order->note,
                 'parcels' => $order->shipments->map(fn ($s) => [
                     'artist' => $s->artist?->display_name,
+                    'status' => $s->status->value,
+                    'courier' => $s->tracking_number ? $s->courier : null,
+                    'tracking_number' => $s->tracking_number,
                     'charge' => (float) $s->shipping_fee + (float) $s->packaging_fee,
                     'items' => $order->items->where('shipment_id', $s->id)->map(fn ($i) => [
                         // The name in the page language while the artwork exists; the frozen copy otherwise.

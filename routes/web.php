@@ -6,6 +6,7 @@ use App\Http\Controllers\Admin\ArtistController as AdminArtistProfileController;
 use App\Http\Controllers\Admin\CommissionSettingsController;
 use App\Http\Controllers\Admin\CouponController;
 use App\Http\Controllers\Admin\OrderController as AdminOrderController;
+use App\Http\Controllers\Artist\OrderController as ArtistOrderController;
 use App\Http\Controllers\Admin\PaymentSettingsController;
 use App\Http\Controllers\Admin\ShippingSettingsController;
 use App\Http\Controllers\Admin\ArtworkController as AdminArtworkController;
@@ -149,6 +150,20 @@ Route::middleware(['auth', 'verified', 'artist'])->prefix('artist')->name('artis
         Route::delete('/spin/{media}', 'removeSpin')->whereNumber('media')->middleware('throttle:120,1,artist-spin')->name('spin.destroy');
         Route::delete('/spin', 'clearSpin')->middleware('throttle:20,1,artist-spin')->name('spin.clear');
     });
+
+    // The artist's orders (step 3.5): only their own parcels of orders that are going ahead.
+    Route::middleware('permission:' . Permission::FulfilOwnOrders->value)->controller(ArtistOrderController::class)
+        ->prefix('orders')->name('orders.')->group(function () {
+            Route::get('/', 'index')->name('index');
+            Route::get('/{shipment}', 'show')->whereNumber('shipment')->name('show');
+            Route::get('/{shipment}/photos/{media}', 'photo')->whereNumber(['shipment', 'media'])->middleware('throttle:120,1,artist-parcel-photo')->name('photo');
+            Route::middleware('throttle:30,1,artist-parcel')->group(function () {
+                Route::post('/{shipment}/confirm', 'confirm')->whereNumber('shipment')->name('confirm');
+                Route::post('/{shipment}/decline', 'decline')->whereNumber('shipment')->name('decline');
+                Route::post('/{shipment}/pack', 'pack')->whereNumber('shipment')->name('pack');
+                Route::post('/{shipment}/ship', 'ship')->whereNumber('shipment')->name('ship');
+            });
+        });
 });
 
 Route::middleware(['auth', 'admin'])->group(function () {
@@ -198,9 +213,13 @@ Route::middleware(['auth', 'admin'])->group(function () {
         ->controller(AdminOrderController::class)->group(function () {
             Route::get('/', 'index')->name('index');
             Route::get('/{order}', 'show')->whereNumber('order')->name('show');
+            Route::get('/{order}/shipments/{shipment}/photos/{media}', 'photo')->whereNumber(['order', 'shipment', 'media'])->name('photo');
             Route::middleware('throttle:30,1,admin-order')->group(function () {
                 Route::post('/{order}/confirm', 'confirm')->whereNumber('order')->name('confirm');
                 Route::post('/{order}/cancel', 'cancel')->whereNumber('order')->name('cancel');
+                // Parcels (step 3.5): the shop team marks them delivered after checking the courier's tracking.
+                Route::post('/{order}/shipments/{shipment}/delivered', 'delivered')->whereNumber(['order', 'shipment'])->name('delivered');
+                Route::post('/{order}/shipments/{shipment}/failed', 'failed')->whereNumber(['order', 'shipment'])->name('failed');
                 Route::middleware('permission:' . Permission::VerifyPayments->value)->group(function () {
                     Route::post('/{order}/payment/verify', 'verify')->whereNumber('order')->name('verify');
                     Route::post('/{order}/payment/reject', 'reject')->whereNumber('order')->name('reject');

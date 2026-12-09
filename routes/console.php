@@ -59,3 +59,6 @@ Artisan::command('mail:test {to : Address to send the test mail to}', function (
 
     return 0;
 })->purpose('Send a test mail to check the mail settings');
+
+// Parcels an artist didn't confirm in time are cancelled and go back on sale (step 3.5).
+Schedule::command('shipments:expire')->hourly();

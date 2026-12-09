@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Order;
 use App\Models\OrderStatusHistory;
 use App\Services\Checkout;
+use App\Services\Fulfilment;
 use App\Services\OrderDesk;
 use App\Support\Bangladesh;
 use Illuminate\Database\Eloquent\Builder;
@@ -97,6 +98,13 @@ class OrderController extends Controller
                     'verified_at' => $p->verified_at?->toIso8601String(),
                 ]),
                 'shipments' => $order->shipments->map(fn ($s) => [
+                    'id' => $s->id,
+                    'courier' => $s->courier,
+                    'tracking_number' => $s->tracking_number,
+                    'consignment_id' => $s->consignment_id,
+                    'declared_value' => (float) $s->declared_value,
+                    'cancel_reason' => $s->cancel_reason,
+                    'photos' => $s->getMedia('packing')->map(fn ($m) => route('admin.orders.photo', [$order->id, $s->id, $m->id])),
                     'artist' => $s->artist?->display_name,
                     'artist_id' => $s->artist_profile_id,
                     'status' => $s->status->value,
@@ -156,6 +164,29 @@ class OrderController extends Controller
         $desk->cancel($order, $request->user(), $data['reason']);
 
         return back()->with('success', __('Order cancelled. The artworks are on sale again.'));
+    }
+
+    public function delivered(Request $request, Order $order, int $shipment, Fulfilment $fulfilment)
+    {
+        $fulfilment->delivered($order->shipments()->findOrFail($shipment), $request->user());
+
+        return back()->with('success', __('Parcel marked as delivered.'));
+    }
+
+    public function failed(Request $request, Order $order, int $shipment, Fulfilment $fulfilment)
+    {
+        $data = $request->validate(['reason' => ['required', 'string', 'min:5', 'max:500']]);
+        $fulfilment->failed($order->shipments()->findOrFail($shipment), $request->user(), $data['reason']);
+
+        return back()->with('success', __('Parcel marked as not delivered.'));
+    }
+
+    public function photo(Order $order, int $shipment, int $media)
+    {
+        $file = $order->shipments()->findOrFail($shipment)->getMedia('packing')->firstWhere('id', $media);
+        abort_unless($file, 404);
+
+        return response()->file($file->getPath(), ['Cache-Control' => 'private, max-age=300', 'X-Content-Type-Options' => 'nosniff']);
     }
 
     private function tab(Builder $query, string $tab): Builder

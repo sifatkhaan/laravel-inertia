@@ -3,14 +3,34 @@
 namespace App\Models;
 
 use App\Enums\ShipmentStatus;
+use App\Models\Concerns\RecordsActivity;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
+use Spatie\MediaLibrary\HasMedia;
+use Spatie\MediaLibrary\InteractsWithMedia;
 
-class Shipment extends Model
+class Shipment extends Model implements HasMedia
 {
+    use InteractsWithMedia, RecordsActivity;
+
     protected $guarded = ['id'];
+
+    /** Each step of a parcel is in the activity log. */
+    protected function activityAttributes(): array
+    {
+        return ['status', 'courier', 'tracking_number', 'declared_value', 'cancel_reason'];
+    }
+
+    /**
+     * Photos of the packed parcel: proof if it arrives broken. They can show the customer's address label,
+     * so they stay on the private disk and are only shown through a checked route.
+     */
+    public function registerMediaCollections(): void
+    {
+        $this->addMediaCollection('packing')->useDisk('originals')->acceptsMimeTypes(['image/jpeg', 'image/png', 'image/webp']);
+    }
 
     protected function casts(): array
     {

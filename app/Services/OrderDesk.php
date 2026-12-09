@@ -6,8 +6,6 @@ use App\Enums\OrderPaymentStatus;
 use App\Enums\OrderStatus;
 use App\Enums\PaymentStatus;
 use App\Enums\ShipmentStatus;
-use App\Models\Artwork;
-use App\Models\ArtworkVariant;
 use App\Models\Order;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
@@ -35,6 +33,7 @@ class OrderDesk
             $payment->update(['status' => PaymentStatus::Success, 'verified_by' => $staff->id, 'verified_at' => now(), 'paid_at' => now()]);
             $this->move($order, $staff, OrderStatus::Processing, OrderPaymentStatus::Paid,
                 'Payment checked: ' . $payment->transaction_id);
+            Fulfilment::startClock($order);
         });
     }
 
@@ -54,6 +53,7 @@ class OrderDesk
                 throw ValidationException::withMessages(['order' => __('Only a new cash-on-delivery order can be confirmed.')]);
             }
             $this->move($order, $staff, OrderStatus::Processing, null, trim('Cash on delivery confirmed. ' . ($note ?? '')));
+            Fulfilment::startClock($order);
         });
     }
 
@@ -67,7 +67,7 @@ class OrderDesk
             if ($order->payment_status === OrderPaymentStatus::Paid) {
                 throw ValidationException::withMessages(['order' => __('This order is paid. It can only be cancelled with a refund.')]);
             }
-            if ($order->shipments()->whereNotIn('status', [ShipmentStatus::Pending->value, ShipmentStatus::Confirmed->value])->exists()) {
+            if ($order->shipments()->whereNotIn('status', [ShipmentStatus::Pending->value, ShipmentStatus::Confirmed->value, ShipmentStatus::Cancelled->value])->exists()) {
                 throw ValidationException::withMessages(['order' => __('A parcel has already been packed or sent, so the order can\'t be cancelled here.')]);
             }
             $order->payments()->where('status', PaymentStatus::Initiated->value)->get()
@@ -108,14 +108,9 @@ class OrderDesk
     /** Cancels the order and its parcels, and puts every piece back on sale. */
     private function release(Order $order, User $staff, string $note): void
     {
-        foreach ($order->items()->get() as $item) {
-            if ($item->artwork_variant_id && ($variant = ArtworkVariant::whereKey($item->artwork_variant_id)->lockForUpdate()->first())) {
-                $variant->increment('stock', $item->quantity);
-                $variant->forceFill(['editions_sold' => max(0, $variant->editions_sold - $item->quantity)])->save();
-                Artwork::whereKey($variant->artwork_id)->where('sold_count', '>=', $item->quantity)->decrement('sold_count', $item->quantity);
-            }
-        }
-        foreach ($order->shipments()->get() as $shipment) {
+        // Parcels already cancelled have given their pieces back.
+        Fulfilment::restock($order->items()->whereHas('shipment', fn ($q) => $q->where('status', '!=', ShipmentStatus::Cancelled->value))->get());
+        foreach ($order->shipments()->where('status', '!=', ShipmentStatus::Cancelled->value)->get() as $shipment) {
             $from = $shipment->status->value;
             $shipment->update(['status' => ShipmentStatus::Cancelled, 'cancel_reason' => $note]);
             $shipment->statusHistory()->create(['from_status' => $from, 'to_status' => ShipmentStatus::Cancelled->value, 'note' => $note, 'changed_by' => $staff->id]);
