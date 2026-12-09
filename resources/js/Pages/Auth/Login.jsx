@@ -4,9 +4,9 @@ import FormField from '../../components/FormField';
 import SubmitButton from '../../components/SubmitButton';
 import { useT } from '../../lib/i18n';
 
-export default function Login({ status }) {
+export default function Login({ status, login: knownLogin }) {
     const { t } = useT();
-    const { data, setData, post, processing, errors } = useForm({ login: '', password: '', remember: false });
+    const { data, setData, post, processing, errors } = useForm({ login: knownLogin ?? '', password: '', remember: false });
 
     const submit = (e) => {
         e.preventDefault();

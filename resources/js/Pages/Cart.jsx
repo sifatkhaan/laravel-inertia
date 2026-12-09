@@ -152,7 +152,7 @@ function DeliveryRows({ cart }) {
 export default function Cart({ cart, recent = [], destination = null, addresses = [], districts = [] }) {
     const { t, n } = useT();
     const blocked = cart.lines.some((line) => !line.available);
-    const { errors } = usePage().props;
+    const { errors, auth } = usePage().props;
 
     return (
         <Container className='py-10 md:py-14'>
@@ -191,7 +191,7 @@ export default function Cart({ cart, recent = [], destination = null, addresses 
                         {blocked ? (
                             <Button size='lg' block className='mt-6' disabled>{t('Checkout')}</Button>
                         ) : (
-                            <Button size='lg' block className='mt-6' href='/checkout'>{t('Checkout')}</Button>
+                            <Button size='lg' block className='mt-6' href={auth?.user ? '/checkout' : '/checkout/guest'}>{t('Checkout')}</Button>
                         )}
                         {blocked && <p className='mt-3 text-center text-xs text-ink-muted'>{t('Remove the unavailable artworks first.')}</p>}
                         <Link href='/shop' className='mt-4 block text-center text-sm text-sage-700 underline'>{t('Continue shopping')}</Link>

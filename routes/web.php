@@ -7,6 +7,7 @@ use App\Http\Controllers\Admin\CommissionSettingsController;
 use App\Http\Controllers\Admin\CouponController;
 use App\Http\Controllers\Admin\OrderController as AdminOrderController;
 use App\Http\Controllers\Artist\OrderController as ArtistOrderController;
+use App\Http\Controllers\GuestCheckoutController;
 use App\Http\Controllers\Admin\PaymentSettingsController;
 use App\Http\Controllers\Admin\ShippingSettingsController;
 use App\Http\Controllers\Admin\ArtworkController as AdminArtworkController;
@@ -288,6 +289,14 @@ Route::middleware('auth')->group(function () {
         Route::delete('/addresses/{address}', [AddressController::class, 'destroy'])->whereNumber('address')->name('addresses.destroy');
     });
 });
+// Ordering without an account: prove the email with a 6-digit code, then a customer account is made.
+Route::middleware('guest')->prefix('checkout/guest')->name('checkout.guest')->controller(GuestCheckoutController::class)->group(function () {
+    Route::get('/', 'show');
+    Route::post('/code', 'send')->middleware('throttle:6,1,guest-code')->name('.code');
+    Route::post('/verify', 'verify')->middleware('throttle:10,1,guest-verify')->name('.verify');
+    Route::post('/restart', 'restart')->middleware('throttle:20,1,guest-restart')->name('.restart');
+});
+
 // Checkout and the order page (step 3.3): signed-in, verified customers; each sees only their own orders.
 Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('/checkout', [CheckoutController::class, 'show'])->name('checkout');

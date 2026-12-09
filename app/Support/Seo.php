@@ -16,7 +16,7 @@ class Seo
     /** Pages search engines should leave out: panels, account and sign-in pages, checkout. */
     public const PRIVATE_PATHS = [
         'admin', 'admin/*', 'artist', 'artist/*', 'profile', 'profile/*', 'login', 'register', 'forgot-password',
-        'reset-password/*', 'verify-email', 'verify-email/*', 'confirm-password', 'sell-item/*', 'blogs/create', 'cart', 'wishlist', 'addresses', 'checkout', 'orders/*',
+        'reset-password/*', 'verify-email', 'verify-email/*', 'confirm-password', 'sell-item/*', 'blogs/create', 'cart', 'wishlist', 'addresses', 'checkout', 'checkout/*', 'orders/*',
     ];
 
     public static function siteName(): string

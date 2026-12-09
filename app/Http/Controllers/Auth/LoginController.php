@@ -16,7 +16,7 @@ class LoginController extends Controller
             session()->put('url.intended', route('artist.apply.resume'));
         }
 
-        return inertia('Auth/Login', ['status' => session('status')]);
+        return inertia('Auth/Login', ['status' => session('status'), 'login' => session('login_email')]);
     }
 
     public function store(LoginRequest $request)
