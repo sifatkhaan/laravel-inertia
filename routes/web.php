@@ -6,6 +6,7 @@ use App\Http\Controllers\Admin\ArtistController as AdminArtistProfileController;
 use App\Http\Controllers\Admin\CommissionSettingsController;
 use App\Http\Controllers\Admin\CouponController;
 use App\Http\Controllers\Admin\ArtworkController as AdminArtworkController;
+use App\Http\Controllers\Admin\ArtworkReviewController as AdminArtworkReviewController;
 use App\Http\Controllers\Artist\ApplicationController as ArtistApplicationController;
 use App\Http\Controllers\Artist\AgreementController as ArtistAgreementController;
 use App\Http\Controllers\Artist\ArtworkController as ArtistArtworkController;
@@ -155,6 +156,16 @@ Route::middleware(['auth', 'admin'])->group(function () {
         Route::post('/admin/item/store', [AdminArtworkController::class, 'store'])->name('admin.item.store');
         Route::post('/admin/item/upload-video', [AdminArtworkController::class, 'uploadVideo'])->name('admin.item.uploadVideo');
     });
+
+    // Artwork review queue (step 2.5): approve, ask for changes, or reject what artists send.
+    Route::middleware('permission:' . Permission::ReviewArtworks->value)->prefix('/admin/reviews')->name('admin.reviews.')
+        ->controller(AdminArtworkReviewController::class)->group(function () {
+            Route::get('/', 'index')->name('index');
+            Route::get('/{artwork}', 'show')->whereNumber('artwork')->name('show');
+            Route::post('/{artwork}/approve', 'approve')->whereNumber('artwork')->middleware('throttle:60,1,admin-review')->name('approve');
+            Route::post('/{artwork}/changes', 'requestChanges')->whereNumber('artwork')->middleware('throttle:60,1,admin-review')->name('changes');
+            Route::post('/{artwork}/reject', 'reject')->whereNumber('artwork')->middleware('throttle:60,1,admin-review')->name('reject');
+        });
 
     // Artist applications and accounts. The review page shows payout and NID details: password asked again first.
     Route::middleware('permission:' . Permission::ManageArtists->value)->prefix('/admin/artists')->name('admin.artists.')

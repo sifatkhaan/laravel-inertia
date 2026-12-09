@@ -52,6 +52,7 @@
 - CSRF সুরক্ষা (Laravel default), session cookie `HttpOnly` ও `SameSite=Lax`, session data encrypted।
 - Markdown থেকে HTML বানানোর সময় raw HTML বাদ দেওয়া হয় (XSS ঠেকাতে)।
 - সব response-এ security header (PHP-র version জানানো `X-Powered-By` বাদ): `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy`, `Permissions-Policy`; login থাকলে `Cache-Control: no-store`; HTTPS-এ `Strict-Transport-Security`।
+- শিল্পকর্ম যাচাই (ধাপ ২.৫): শুধু `review artworks` অনুমতি থাকলে (admin, moderator)। সিদ্ধান্ত হয় row lock দিয়ে, শুধু "যাচাইয়ের অপেক্ষায়" অবস্থা থেকে, তাই দুজন একসাথে বা পুরনো পাতা থেকে সিদ্ধান্ত বদলানো যায় না। কেউ নিজের শিল্পকর্ম নিজে যাচাই করতে পারে না। ছবি তৈরি শেষ না হলে বা দাম না থাকলে অনুমোদন হয় না। প্রতিটা সিদ্ধান্ত কে, কখন, কী কারণে দিল তা `review` log-এ থাকে; শিল্পীকে email যায় সিদ্ধান্ত save হওয়ার পরে। কপি যাচাই পাতা খোলার সময় আবার চলে, তাই পরে আসা কপিও ধরা পড়ে
 
 ### নজরদারি
 - Activity log: শিল্পকর্ম, দাম, শিল্পী, user, setting, টাকা পাওয়ার তথ্য ও NID (শুধু শেষ ৪ সংখ্যা), coupon আর registration fee কে কখন বদলেছে; login, ব্যর্থ login, role বদল।

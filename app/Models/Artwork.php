@@ -246,6 +246,12 @@ class Artwork extends Model implements HasMedia
         return $this->belongsTo(ArtistProfile::class, 'artist_profile_id');
     }
 
+    /** The team member who made the last review decision. */
+    public function reviewer(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'reviewed_by');
+    }
+
     public function category(): BelongsTo
     {
         return $this->belongsTo(Category::class);

@@ -1,6 +1,7 @@
 import React from 'react'
 import {
   DashboardOutlined,
+  AuditOutlined,
   BgColorsOutlined,
   HistoryOutlined,
   PercentageOutlined,
@@ -22,6 +23,8 @@ function AdminLayout({ children }) {
   const navItems = [
     { key: '/admin/dashboard', icon: <DashboardOutlined />, label: <Link href='/admin/dashboard'>{t('Dashboard')}</Link> },
     { key: '/admin/items', icon: <VideoCameraOutlined />, label: <Link href='/admin/items'>{t('Artworks')}</Link> },
+    can(auth?.user, PERMISSIONS.REVIEW_ARTWORKS) &&
+      { key: '/admin/reviews', icon: <AuditOutlined />, label: <Link href='/admin/reviews'>{t('Artwork reviews')}</Link> },
     can(auth?.user, PERMISSIONS.MANAGE_ARTISTS) &&
       { key: '/admin/artists', icon: <TeamOutlined />, label: <Link href='/admin/artists'>{t('Artists')}</Link> },
     can(auth?.user, PERMISSIONS.MANAGE_CONTENT) &&
