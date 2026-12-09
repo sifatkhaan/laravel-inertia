@@ -4,15 +4,130 @@ namespace App\Http\Controllers;
 
 use App\Http\Resources\ArtworkResource;
 use App\Models\Artwork;
+use App\Models\Review;
+use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
+/**
+ * The product page (step 2.7): the artwork with every photo, video, 360° view and 3D model, the artist's card
+ * with a follow button, published reviews, more by the same artist and similar work by others.
+ * Only published work by an approved artist opens; anything else is "not found".
+ */
 class ArtworkController extends Controller
 {
-    public function show(int $artwork)
+    private const MORE_BY_ARTIST = 4;
+
+    private const SIMILAR = 4;
+
+    private const REVIEWS = 10;
+
+    /** Rough delivery time inside Bangladesh after the artwork is sent (days). */
+    public const DELIVERY_DAYS = [2, 5];
+
+    private const LIST_WITH = ['mainVariant', 'media', 'artist.media', 'artist.user.media'];
+
+    public function show(Request $request, int $artwork)
     {
         $artwork = Artwork::published()
-            ->with(['category', 'materials', 'artist.media', 'artist.user.media', 'mainVariant', 'media'])
+            ->with(['category.parent', 'materials', 'tags', 'artist.media', 'artist.user.media', 'mainVariant', 'media'])
             ->findOrFail($artwork);
+        $artist = $artwork->artist;
+        $user = $request->user();
 
-        return inertia('ItemShow', ['item' => ArtworkResource::make($artwork)->withImageSize('large')->resolve()]);
+        $this->countView($request, $artwork);
+
+        $more = Artwork::published()->with(self::LIST_WITH)
+            ->where('artist_profile_id', $artwork->artist_profile_id)->whereKeyNot($artwork->id)
+            ->latest('published_at')->limit(self::MORE_BY_ARTIST)->get();
+
+        return inertia('ItemShow', [
+            'item' => ArtworkResource::make($artwork)->withImageSize('large')->resolve(),
+            'artistCard' => [
+                'name' => $artist->display_name,
+                'slug' => $artist->slug,
+                'url' => route('artists.show', $artist->slug, false),
+                'photo' => $artist->publicPhotoUrl() ?? $artist->user?->avatarUrl(),
+                'district' => \App\Support\Bangladesh::districtName($artist->district),
+                'rating' => (float) $artist->rating_avg,
+                'followers' => (int) $artist->followers_count,
+                'artworks' => Artwork::published()->where('artist_profile_id', $artist->id)->count(),
+                'following' => $user ? DB::table('artist_follows')->where('artist_profile_id', $artist->id)->where('user_id', $user->id)->exists() : false,
+                'is_self' => $user?->id === $artist->user_id,
+            ],
+            'delivery' => self::DELIVERY_DAYS,
+            'reviews' => $this->reviews($artwork),
+            'moreByArtist' => ArtworkResource::collection($more)->resolve(),
+            'similar' => ArtworkResource::collection($this->similar($artwork))->resolve(),
+        ]);
+    }
+
+    /** Published reviews; the buyer's name is shortened ("Nila R.") so nobody's full name is shown. */
+    private function reviews(Artwork $artwork): array
+    {
+        return $artwork->reviews()->where('status', 'approved')->with('user:id,name')->latest()->limit(self::REVIEWS)->get()
+            ->map(fn (Review $review) => [
+                'id' => $review->id,
+                'name' => self::shortName($review->user?->name),
+                'rating' => (int) $review->rating,
+                'title' => $review->title,
+                'body' => $review->body,
+                'verified' => $review->isVerifiedPurchase(),
+                'reply' => $review->artist_reply,
+                'at' => $review->created_at?->toIso8601String(),
+            ])->all();
+    }
+
+    public static function shortName(?string $name): string
+    {
+        $parts = preg_split('/\s+/u', trim((string) $name), -1, PREG_SPLIT_NO_EMPTY);
+        if (!$parts) {
+            return __('A buyer');
+        }
+
+        return count($parts) > 1 ? $parts[0] . ' ' . Str::upper(mb_substr(end($parts), 0, 1)) . '.' : $parts[0];
+    }
+
+    /**
+     * Work by other artists that is most like this one: same collection, kind, style, subject, medium or colour.
+     * Picked from the newest 60 candidates, so the page stays quick however big the shop grows.
+     */
+    private function similar(Artwork $artwork): Collection
+    {
+        $family = $artwork->category ? ($artwork->category->parent ?? $artwork->category)->familyIds() : [];
+        $tagIds = $artwork->tags->pluck('id')->all();
+        $materialIds = $artwork->materials->pluck('id')->all();
+
+        $candidates = Artwork::published()->with([...self::LIST_WITH, 'tags:id', 'materials:id'])
+            ->where('artist_profile_id', '!=', $artwork->artist_profile_id)
+            ->where(fn ($q) => $q->whereIn('category_id', $family ?: [0])->orWhere('kind', $artwork->kind)
+                ->when($tagIds, fn ($q) => $q->orWhereHas('tags', fn ($t) => $t->whereIn('tags.id', $tagIds))))
+            ->latest('published_at')->limit(60)->get();
+
+        return $candidates->map(fn (Artwork $other) => [$other, ($other->category_id === $artwork->category_id ? 3 : 0)
+                + (in_array($other->category_id, $family, true) ? 2 : 0)
+                + ($other->kind === $artwork->kind ? 1 : 0)
+                + 2 * count(array_intersect($tagIds, $other->tags->pluck('id')->all()))
+                + count(array_intersect($materialIds, $other->materials->pluck('id')->all()))
+                + ($artwork->color_family && $other->color_family === $artwork->color_family ? 1 : 0)])
+            ->sortByDesc(fn ($pair) => $pair[1])->take(self::SIMILAR)->map(fn ($pair) => $pair[0])->values();
+    }
+
+    /**
+     * One view per visitor session and artwork (for "most popular"); the artist looking at their own work
+     * doesn't count. The counter is raised in the database without touching the artwork's other fields.
+     */
+    private function countView(Request $request, Artwork $artwork): void
+    {
+        if ($request->user()?->id === $artwork->artist?->user_id || !$request->hasSession()) {
+            return;
+        }
+        $seen = $request->session()->get('viewed_artworks', []);
+        if (in_array($artwork->id, $seen, true)) {
+            return;
+        }
+        $request->session()->put('viewed_artworks', array_slice([...$seen, $artwork->id], -200));
+        DB::table('artworks')->where('id', $artwork->id)->increment('views_count');
     }
 }

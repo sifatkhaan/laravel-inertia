@@ -47,6 +47,16 @@ class ArtworkResource extends JsonResource
             'video_poster' => $video['poster'] ?? null,
             'video_preview' => $video['preview'] ?? null,
             'gallery' => $this->when($this->imageSize === 'large', fn () => $this->imageGallery()),
+            // Product page only (step 2.7).
+            'story' => $this->when($this->imageSize === 'large', fn () => $this->story),
+            'year_created' => $this->when($this->imageSize === 'large', fn () => $this->year_created),
+            'weight_kg' => $this->when($this->imageSize === 'large', fn () => $this->weight_kg !== null ? (float) $this->weight_kg : null),
+            'is_framed' => $this->when($this->imageSize === 'large', fn () => (bool) $this->is_framed),
+            'ready_to_ship_days' => $this->when($this->imageSize === 'large', fn () => $this->ready_to_ship_days),
+            'rating_count' => $this->when($this->imageSize === 'large', fn () => (int) $this->rating_count),
+            'edition' => $variant?->type,
+            'styles' => $this->whenLoaded('tags', fn () => $this->tags->where('type', 'style')->map(fn ($tag) => ['slug' => $tag->slug, 'name' => $tag->translated('name')])->values()),
+            'subjects' => $this->whenLoaded('tags', fn () => $this->tags->where('type', 'subject')->map(fn ($tag) => ['slug' => $tag->slug, 'name' => $tag->translated('name')])->values()),
             'rating_avg' => (float) $this->rating_avg,
             'status' => $this->status?->value,
             'price' => $variant?->price,
@@ -54,7 +64,8 @@ class ArtworkResource extends JsonResource
             'compare_at_price' => $variant && $variant->compare_at_price > $variant->price ? $variant->compare_at_price : null,
             'stock' => $variant?->stock,
             'variant_id' => $variant?->id,
-            'category' => $this->whenLoaded('category', fn () => $this->category ? ['id' => $this->category->id, 'name' => $this->category->translated('name'), 'slug' => $this->category->slug, 'parent_id' => $this->category->parent_id] : null),
+            'category' => $this->whenLoaded('category', fn () => $this->category ? ['id' => $this->category->id, 'name' => $this->category->translated('name'), 'slug' => $this->category->slug, 'parent_id' => $this->category->parent_id,
+                'parent' => $this->category->relationLoaded('parent') && $this->category->parent ? ['id' => $this->category->parent->id, 'name' => $this->category->parent->translated('name')] : null] : null),
             'materials' => $this->whenLoaded('materials', fn () => $this->materials->map->translated('name')),
             // Public artist card: no phone or email (customers contact through the platform).
             'artist' => $this->whenLoaded('artist', fn () => [
