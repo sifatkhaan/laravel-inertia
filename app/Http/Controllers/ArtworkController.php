@@ -71,10 +71,30 @@ class ArtworkController extends Controller
                 'is_self' => $user?->id === $artist->user_id,
             ],
             'delivery' => self::DELIVERY_DAYS,
+            // Talking and dealing on the platform (step 3.9).
+            'deal' => $this->deal($artwork, $user),
             'reviews' => $this->reviews($artwork),
             'moreByArtist' => ArtworkResource::collection($more)->resolve(),
             'similar' => ArtworkResource::collection($this->similar($artwork))->resolve(),
         ])->withViewData('seo', Seo::artwork($artwork));
+    }
+
+    /** What this visitor can do besides buying: message the artist, make an offer, ask to see it. */
+    private function deal(Artwork $artwork, ?\App\Models\User $user): array
+    {
+        $variant = $artwork->mainVariant;
+        $canOffer = $variant && $variant->is_active && $variant->stock > 0 && $artwork->artist?->isApproved();
+        $offer = $user && $variant ? \App\Models\Offer::where('user_id', $user->id)->where('artwork_variant_id', $variant->id)
+            ->whereIn('status', [\App\Models\Offer::PENDING, \App\Models\Offer::ACCEPTED])->where('expires_at', '>', now())->latest('id')->first() : null;
+
+        return [
+            'can_message' => (bool) $artwork->artist?->isApproved(),
+            'min_offer' => $canOffer ? \App\Services\OfferDesk::minFor((float) $variant->price) : null,
+            'offer' => $offer ? ['id' => $offer->id, 'status' => $offer->status, 'amount' => (float) $offer->amount, 'expires_at' => $offer->expires_at->toIso8601String()] : null,
+            'conversation_id' => $user ? \App\Models\Conversation::where('user_id', $user->id)->where('artist_profile_id', $artwork->artist_profile_id)->value('id') : null,
+            'viewing' => $user ? \App\Models\ViewingAppointment::where('user_id', $user->id)->where('artwork_id', $artwork->id)
+                ->whereIn('status', ['requested', 'confirmed'])->latest('id')->value('status') : null,
+        ];
     }
 
     /** Published reviews; the buyer's name is shortened ("Nila R.") so nobody's full name is shown. */

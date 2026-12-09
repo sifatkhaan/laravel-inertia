@@ -53,6 +53,8 @@ class HandleInertiaRequests extends Middleware
             // Header badge and the hearts on artwork cards (step 3.1).
             'cartCount' => fn () => app(CartService::class)->count($request),
             'saved' => fn () => $request->user()?->wishlist()->pluck('artworks.id') ?? [],
+            // Conversations with a message not read yet (step 3.9), for the menus.
+            'unreadMessages' => fn () => $request->user() ? \App\Services\Messenger::unreadCount($request->user()) : 0,
             'flash' => [
                 'message' => fn () => $request->session()->get('message'),
                 'success' => fn () => $request->session()->get('success'),

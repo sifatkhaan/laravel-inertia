@@ -20,6 +20,7 @@ enum Permission: string
     case ManageSettings = 'manage settings';
     case ViewReports = 'view reports';
     case ViewActivityLog = 'view activity log';
+    case ModerateMessages = 'moderate messages';
 
     // Artist panel
     case ManageOwnArtworks = 'manage own artworks';
@@ -41,6 +42,7 @@ enum Permission: string
                 self::ModerateReviews,
                 self::HandleCopyrightReports,
                 self::ManageContent,
+                self::ModerateMessages,
             ],
             Role::Artist->value => [
                 self::ManageOwnArtworks,

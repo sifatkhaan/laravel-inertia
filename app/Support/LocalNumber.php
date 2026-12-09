@@ -27,6 +27,6 @@ class LocalNumber
 
     public static function date(?\DateTimeInterface $date, string $format = 'j F Y'): string
     {
-        return $date ? self::digits(\Illuminate\Support\Carbon::instance($date)->locale(app()->getLocale())->translatedFormat($format)) : '';
+        return $date ? self::digits(\Illuminate\Support\Carbon::instance($date)->setTimezone(config('app.local_timezone'))->locale(app()->getLocale())->translatedFormat($format)) : '';
     }
 }

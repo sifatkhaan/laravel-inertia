@@ -8,6 +8,10 @@ use App\Http\Controllers\Admin\CouponController;
 use App\Http\Controllers\Admin\OrderController as AdminOrderController;
 use App\Http\Controllers\Artist\OrderController as ArtistOrderController;
 use App\Http\Controllers\CustomerOrderController;
+use App\Http\Controllers\Admin\MessageReviewController;
+use App\Http\Controllers\MessageController;
+use App\Http\Controllers\OfferController;
+use App\Http\Controllers\ViewingController;
 use App\Http\Controllers\GuestCheckoutController;
 use App\Http\Controllers\Admin\PaymentSettingsController;
 use App\Http\Controllers\Admin\ShippingSettingsController;
@@ -168,6 +172,21 @@ Route::middleware(['auth', 'verified', 'artist'])->prefix('artist')->name('artis
             // White-glove (step 3.8): the artist hands it over and enters the customer's code. Tight limit; the code also counts tries.
             Route::post('/{shipment}/handover', 'handover')->whereNumber('shipment')->middleware('throttle:10,1,artist-handover')->name('handover');
         });
+
+    // Talking and dealing on the platform (step 3.9). Every query is scoped to this artist.
+    Route::get('/messages', [MessageController::class, 'artistIndex'])->name('messages.index');
+    Route::get('/messages/{conversation}', [MessageController::class, 'artistShow'])->whereNumber('conversation')->name('messages.show');
+    Route::post('/messages/{conversation}', [MessageController::class, 'artistReply'])->whereNumber('conversation')->middleware('throttle:20,1,artist-message')->name('messages.reply');
+    Route::get('/offers', [OfferController::class, 'artistIndex'])->name('offers.index');
+    Route::middleware('throttle:30,1,artist-offer')->group(function () {
+        Route::post('/offers/{offer}/accept', [OfferController::class, 'accept'])->whereNumber('offer')->name('offers.accept');
+        Route::post('/offers/{offer}/reject', [OfferController::class, 'reject'])->whereNumber('offer')->name('offers.reject');
+    });
+    Route::get('/viewings', [ViewingController::class, 'artistIndex'])->name('viewings.index');
+    Route::middleware('throttle:30,1,artist-viewing')->group(function () {
+        Route::post('/viewings/{viewing}/confirm', [ViewingController::class, 'confirm'])->whereNumber('viewing')->name('viewings.confirm');
+        Route::post('/viewings/{viewing}/decline', [ViewingController::class, 'decline'])->whereNumber('viewing')->name('viewings.decline');
+    });
 });
 
 Route::middleware(['auth', 'admin'])->group(function () {
@@ -246,6 +265,13 @@ Route::middleware(['auth', 'admin'])->group(function () {
         Route::put('/admin/settings/payments', [PaymentSettingsController::class, 'update'])->middleware('throttle:10,1,admin-payments')->name('admin.settings.payments.update');
     });
 
+    // Messages where someone tried to share contact details or take payment outside (step 3.9).
+    Route::middleware('permission:' . Permission::ModerateMessages->value)->group(function () {
+        Route::get('/admin/messages', [MessageReviewController::class, 'index'])->name('admin.messages.index');
+        Route::post('/admin/messages/{message}/reviewed', [MessageReviewController::class, 'review'])->whereNumber('message')
+            ->middleware('throttle:60,1,admin-message-review')->name('admin.messages.review');
+    });
+
     Route::middleware('permission:' . Permission::ManageCoupons->value)->group(function () {
         Route::get('/admin/coupons', [CouponController::class, 'index'])->name('admin.coupons.index');
         Route::post('/admin/coupons', [CouponController::class, 'store'])->middleware('throttle:20,1,admin-coupon')->name('admin.coupons.store');
@@ -316,6 +342,21 @@ Route::middleware(['auth', 'verified'])->group(function () {
         ->middleware('throttle:10,1,order-cancel')->name('orders.cancel');
     Route::post('/orders/{number}/parcels/{shipment}/received', [CustomerOrderController::class, 'received'])
         ->where('number', 'ART-\d{4}-\d{5,}')->whereNumber('shipment')->middleware('throttle:10,1,order-received')->name('orders.received');
+
+    // Talking and dealing with artists on the platform (step 3.9). Each customer only reaches their own.
+    Route::get('/messages', [MessageController::class, 'index'])->name('messages.index');
+    Route::get('/messages/{conversation}', [MessageController::class, 'show'])->whereNumber('conversation')->name('messages.show');
+    Route::post('/messages', [MessageController::class, 'store'])->middleware('throttle:10,60,message-start')->name('messages.store');
+    Route::post('/messages/{conversation}', [MessageController::class, 'reply'])->whereNumber('conversation')->middleware('throttle:20,1,message-reply')->name('messages.reply');
+    Route::get('/offers', [OfferController::class, 'index'])->name('offers.index');
+    Route::post('/offers', [OfferController::class, 'store'])->middleware('throttle:10,60,offer-make')->name('offers.store');
+    Route::middleware('throttle:30,1,offer-change')->group(function () {
+        Route::post('/offers/{offer}/withdraw', [OfferController::class, 'withdraw'])->whereNumber('offer')->name('offers.withdraw');
+        Route::post('/offers/{offer}/cart', [OfferController::class, 'cart'])->whereNumber('offer')->name('offers.cart');
+    });
+    Route::get('/viewings', [ViewingController::class, 'index'])->name('viewings.index');
+    Route::post('/viewings', [ViewingController::class, 'store'])->middleware('throttle:10,60,viewing-request')->name('viewings.store');
+    Route::post('/viewings/{viewing}/cancel', [ViewingController::class, 'cancel'])->whereNumber('viewing')->middleware('throttle:30,1,viewing-cancel')->name('viewings.cancel');
 });
 // Saved artworks (step 3.1): signed-in visitors only.
 Route::middleware('auth')->group(function () {

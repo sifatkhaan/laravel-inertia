@@ -13,7 +13,7 @@ import { useT } from '../lib/i18n';
 const options = { preserveScroll: true, preserveState: true };
 
 function Line({ line, giftFee }) {
-    const { t, n, taka } = useT();
+    const { t, n, taka, date } = useT();
     const [busy, setBusy] = useState(false);
     const send = (method, data = {}) => router[method](`/cart/items/${line.id}`, data, {
         ...options, onStart: () => setBusy(true), onFinish: () => setBusy(false),
@@ -40,6 +40,8 @@ function Line({ line, giftFee }) {
 
                 {line.note === 'unavailable' && <Alert tone='danger' className='mt-3'>{t('This artwork has been sold or taken down. Remove it to continue.')}</Alert>}
                 {line.note === 'lowered' && <Alert tone='warning' className='mt-3'>{t('Fewer copies are left now, so we lowered the quantity.')}</Alert>}
+                {line.note === 'offer_ended' && <Alert tone='warning' className='mt-3'>{t('Your offer for this artwork has ended, so it is back at its normal price.')}</Alert>}
+                {line.offer && <p className='mt-2 text-xs text-sage-800'>{t('Your accepted offer (normal price :price). Buy by :time.', { price: taka(line.offer.list_price), time: date(line.offer.expires_at) })}</p>}
 
                 <div className='mt-3 flex flex-wrap items-center justify-between gap-3'>
                     {line.available && line.max > 1 ? (

@@ -23,4 +23,10 @@ class CartItem extends Model
     {
         return $this->belongsTo(ArtworkVariant::class, 'artwork_variant_id');
     }
+
+    /** An accepted price offer this line is bought at (step 3.9). */
+    public function offer(): BelongsTo
+    {
+        return $this->belongsTo(Offer::class);
+    }
 }

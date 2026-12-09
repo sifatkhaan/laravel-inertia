@@ -10,6 +10,7 @@ use App\Models\Address;
 use App\Models\Artwork;
 use App\Models\ArtworkVariant;
 use App\Models\Cart;
+use App\Models\Offer;
 use App\Models\Order;
 use App\Models\Setting;
 use App\Models\User;
@@ -96,7 +97,17 @@ class Checkout
                 if ($artwork->artist->user_id === $user->id) {
                     throw ValidationException::withMessages(['cart' => __('You can\'t buy your own artwork.')]);
                 }
-                $lines[] = compact('item', 'variant', 'artwork');
+                // An accepted price offer (step 3.9): bought at the offered price, once, by the person it was made for.
+                $price = (float) $variant->price;
+                $offer = null;
+                if ($item->offer_id) {
+                    $offer = Offer::whereKey($item->offer_id)->lockForUpdate()->first();
+                    if (!$offer || !$offer->usableBy($user) || (int) $offer->artwork_variant_id !== (int) $variant->id || (int) $item->quantity !== 1) {
+                        throw ValidationException::withMessages(['cart' => __('A price offer in your cart has ended. Please check your cart.')]);
+                    }
+                    $price = (float) $offer->amount;
+                }
+                $lines[] = compact('item', 'variant', 'artwork', 'price', 'offer');
             }
 
             // One shipment per artist, priced like the cart shows it.
@@ -105,14 +116,14 @@ class Checkout
                 $weight = $group->sum(fn ($l) => ((float) $l['artwork']->weight_kg ?: $defaultWeight) * $l['item']->quantity);
                 $fragile = $group->contains(fn ($l) => (bool) $l['artwork']->is_fragile);
 
-                $value = round($group->sum(fn ($l) => $l['variant']->price * $l['item']->quantity), 2);
+                $value = round($group->sum(fn ($l) => $l['price'] * $l['item']->quantity), 2);
                 $tier = DeliveryTier::for($value);
 
                 return ['fragile' => $fragile, 'tier' => $tier, 'insurance' => DeliveryTier::insurance($value, $tier)]
                     + $this->shipping->parcel($zone, round($weight, 2), $fragile);
             });
 
-            $subtotal = round(collect($lines)->sum(fn ($l) => $l['variant']->price * $l['item']->quantity), 2);
+            $subtotal = round(collect($lines)->sum(fn ($l) => $l['price'] * $l['item']->quantity), 2);
             $giftWrap = round(collect($lines)->filter(fn ($l) => $l['item']->gift_wrap)->sum(fn ($l) => $l['item']->quantity) * $giftFee, 2);
             $shippingTotal = round($parcels->sum('total'), 2);
             $insuranceTotal = round($parcels->sum('insurance'), 2);
@@ -154,7 +165,7 @@ class Checkout
                 $shipment = $order->shipments()->create([
                     'artist_profile_id' => $artistId,
                     'status' => ShipmentStatus::Pending,
-                    'declared_value' => round($group->sum(fn ($l) => $l['variant']->price * $l['item']->quantity), 2),
+                    'declared_value' => round($group->sum(fn ($l) => $l['price'] * $l['item']->quantity), 2),
                     'is_fragile' => $parcel['fragile'],
                     'packaging_fee' => $parcel['fragile_surcharge'],
                     'shipping_fee' => $parcel['fee'],
@@ -164,15 +175,16 @@ class Checkout
                 ]);
                 foreach ($group as $l) {
                     $qty = $l['item']->quantity;
-                    $cut = $this->commission->forSale($l['artwork']->artist, $l['variant']->price);
-                    $lineTotal = round($l['variant']->price * $qty, 2);
+                    $cut = $this->commission->forSale($l['artwork']->artist, $l['price']);
+                    $lineTotal = round($l['price'] * $qty, 2);
                     $commission = round((float) $cut['commission'] * $qty, 2);
                     $order->items()->create([
                         'shipment_id' => $shipment->id,
                         'artwork_variant_id' => $l['variant']->id,
+                        'offer_id' => $l['offer']?->id,
                         'artist_profile_id' => $artistId,
                         'title' => trim($l['artwork']->title . ($l['variant']->label ? ' — ' . $l['variant']->label : '')),
-                        'unit_price' => $l['variant']->price,
+                        'unit_price' => $l['price'],
                         'quantity' => $qty,
                         'line_total' => $lineTotal,
                         'gift_wrap_fee' => $l['item']->gift_wrap ? round($giftFee * $qty, 2) : 0,
@@ -180,6 +192,7 @@ class Checkout
                         'commission_amount' => $commission,
                         'artist_earning' => round($lineTotal - $commission, 2),
                     ]);
+                    $l['offer']?->update(['status' => Offer::USED, 'order_id' => $order->id]);
                     // Taken now, so nobody else can buy the same piece.
                     $l['variant']->decrement('stock', $qty);
                     $l['variant']->increment('editions_sold', $qty);

@@ -1,6 +1,9 @@
 import React from 'react'
 import {
   AppstoreOutlined,
+  CalendarOutlined,
+  MessageOutlined,
+  TagOutlined,
   DashboardOutlined,
   PictureOutlined,
   ShoppingOutlined,
@@ -15,9 +18,9 @@ import PanelLayout from './PanelLayout';
 
 /** Artist panel. Sections that later steps build are listed but greyed out, so artists see what is coming. */
 export default function ArtistLayout({ children }) {
-  const { auth, flash } = usePage().props
+  const { auth, flash, unreadMessages } = usePage().props
   const { url } = usePage()
-  const { t } = useT()
+  const { t, n } = useT()
   const slug = auth?.user?.artist?.slug
   const path = url.split('?')[0]
 
@@ -30,13 +33,16 @@ export default function ArtistLayout({ children }) {
     { key: '/artist', icon: <DashboardOutlined />, label: <Link href='/artist'>{t('Overview')}</Link> },
     { key: '/artist/artworks', icon: <PictureOutlined />, label: <Link href='/artist/artworks'>{t('My artworks')}</Link> },
     { key: '/artist/orders', icon: <ShoppingOutlined />, label: <Link href='/artist/orders'>{t('Orders')}</Link> },
+    { key: '/artist/messages', icon: <MessageOutlined />, label: <Link href='/artist/messages' className='flex items-center justify-between gap-2'>{t('Messages')}{unreadMessages > 0 && <span className='rounded-full bg-clay-600 px-1.5 text-[0.7rem] leading-5 text-white'>{n(unreadMessages)}</span>}</Link> },
+    { key: '/artist/offers', icon: <TagOutlined />, label: <Link href='/artist/offers'>{t('Offers')}</Link> },
+    { key: '/artist/viewings', icon: <CalendarOutlined />, label: <Link href='/artist/viewings'>{t('Viewings')}</Link> },
     soon('earnings', <WalletOutlined />, 'Earnings and payouts'),
     soon('reviews', <StarOutlined />, 'Reviews'),
     slug && { key: 'public', icon: <UserOutlined />, label: <a href={`/artists/${slug}`} target='_blank' rel='noopener'>{t('My public page')}</a> },
   ].filter(Boolean)
 
   return (
-    <PanelLayout homeHref='/artist' label={t('Artist')} items={navItems} selectedKey={path.startsWith('/artist/artworks') ? '/artist/artworks' : path.startsWith('/artist/orders') ? '/artist/orders' : path === '/artist' ? '/artist' : ''}
+    <PanelLayout homeHref='/artist' label={t('Artist')} items={navItems} selectedKey={['/artist/artworks', '/artist/orders', '/artist/messages', '/artist/offers', '/artist/viewings'].find((k) => path.startsWith(k)) ?? (path === '/artist' ? '/artist' : '')}
       userMenuItems={[{ key: 'shop', icon: <AppstoreOutlined />, label: <Link href='/profile'>{t('My account')}</Link> }]}>
       {flash?.success && <Alert tone='success' className='mb-5'>{flash.success}</Alert>}
       {children}

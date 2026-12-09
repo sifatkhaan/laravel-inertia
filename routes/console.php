@@ -62,3 +62,9 @@ Artisan::command('mail:test {to : Address to send the test mail to}', function (
 
 // Parcels an artist didn't confirm in time are cancelled and go back on sale (step 3.5).
 Schedule::command('shipments:expire')->hourly();
+
+// Price offers nobody answered, or that weren't bought in time, end (step 3.9).
+Artisan::command('offers:expire', function () {
+    $this->info(\App\Services\OfferDesk::expire() . ' offer(s) expired.');
+})->purpose('Mark price offers past their time as expired');
+Schedule::command('offers:expire')->hourly();

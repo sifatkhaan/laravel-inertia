@@ -6,6 +6,7 @@ use App\Models\Artwork;
 use App\Models\ArtworkVariant;
 use App\Models\Cart;
 use App\Models\CartItem;
+use App\Models\Offer;
 use App\Models\Setting;
 use App\Models\User;
 use Illuminate\Http\Request;
@@ -79,6 +80,9 @@ class CartService
             if (!$item->exists && $cart->items()->count() >= self::MAX_LINES) {
                 throw ValidationException::withMessages(['cart' => __('Your cart is full. Remove something first.')]);
             }
+            if ($item->offer_id) {
+                throw ValidationException::withMessages(['quantity' => __('This artwork is already in your cart at your offer price.')]);
+            }
             $wanted = ($item->exists ? $item->quantity : 0) + $quantity;
             if ($wanted > $variant->stock) {
                 throw ValidationException::withMessages(['quantity' => $variant->stock <= ($item->quantity ?? 0)
@@ -97,6 +101,9 @@ class CartService
     {
         if (isset($changes['quantity'])) {
             $variant = $item->variant;
+            if ($item->offer_id && (int) $changes['quantity'] !== 1) {
+                throw ValidationException::withMessages(['quantity' => __('An offer price is for one piece.')]);
+            }
             $this->assertBuyable($variant, $user);
             if ($changes['quantity'] > $variant->stock) {
                 throw ValidationException::withMessages(['quantity' => __('Only :count left.', ['count' => $variant->stock])]);
@@ -112,15 +119,27 @@ class CartService
      */
     public function summary(?Cart $cart, ?string $district = null): array
     {
-        $items = $cart ? $cart->items()->with(['variant.artwork' => fn ($q) => $q->with(['media', 'artist'])])->oldest('id')->get() : collect();
+        $items = $cart ? $cart->items()->with(['offer', 'variant.artwork' => fn ($q) => $q->with(['media', 'artist'])])->oldest('id')->get() : collect();
         $publishedIds = Artwork::published()->whereIn('id', $items->pluck('variant.artwork_id')->filter())->pluck('id')->all();
         $giftFee = (float) Setting::get('order.gift_wrap_fee', 0);
 
-        $lines = $items->map(function (CartItem $item) use ($publishedIds) {
+        $lines = $items->map(function (CartItem $item) use ($publishedIds, $cart) {
             $variant = $item->variant;
             $artwork = $variant?->artwork;
             $available = $artwork && in_array($artwork->id, $publishedIds, true) && $variant->is_active && $variant->stock > 0;
             $note = null;
+            // An accepted price offer (step 3.9): one piece at the offered price, while the offer lasts.
+            $offer = $item->offer;
+            if ($item->offer_id && !($offer && (int) $offer->user_id === (int) $cart->user_id
+                && (int) $offer->artwork_variant_id === (int) $item->artwork_variant_id && $offer->currentStatus() === Offer::ACCEPTED)) {
+                $item->update(['offer_id' => null]);
+                $offer = null;
+                $note = 'offer_ended';
+            }
+            if ($offer && $item->quantity !== 1) {
+                $item->update(['quantity' => 1]);
+            }
+            $price = $offer ? (float) $offer->amount : $variant?->price;
             if ($available && $item->quantity > $variant->stock) {
                 $item->update(['quantity' => $variant->stock]);
                 $note = 'lowered';
@@ -131,10 +150,11 @@ class CartService
                 'available' => $available,
                 'note' => $available ? $note : 'unavailable',
                 'quantity' => $item->quantity,
-                'max' => $available ? min($variant->stock, self::MAX_QUANTITY) : 0,
+                'max' => $available ? ($offer ? 1 : min($variant->stock, self::MAX_QUANTITY)) : 0,
+                'offer' => $offer ? ['amount' => (float) $offer->amount, 'list_price' => (float) $offer->list_price, 'expires_at' => $offer->expires_at->toIso8601String()] : null,
                 'gift_wrap' => $item->gift_wrap,
-                'price' => $variant?->price,
-                'line_total' => $available ? round($variant->price * $item->quantity, 2) : 0,
+                'price' => $price,
+                'line_total' => $available ? round($price * $item->quantity, 2) : 0,
                 'variant' => $variant?->label,
                 'artwork' => $artwork ? [
                     'title' => $artwork->translated('title'),
@@ -159,7 +179,7 @@ class CartService
                 'count' => (int) $group->sum('quantity'),
                 'weight' => round($group->sum(fn (CartItem $i) => ((float) $i->variant->artwork->weight_kg ?: $defaultWeight) * $i->quantity), 2),
                 'fragile' => $group->contains(fn (CartItem $i) => (bool) $i->variant->artwork->is_fragile),
-                'value' => round($group->sum(fn (CartItem $i) => (float) $i->variant->price * $i->quantity), 2),
+                'value' => round($group->sum(fn (CartItem $i) => (float) ($i->offer_id ? $i->offer->amount : $i->variant->price) * $i->quantity), 2),
             ])->values()->all();
         $delivery = $district && $parcels ? app(Shipping::class)->quote($parcels, $district) : null;
 

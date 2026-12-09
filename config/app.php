@@ -74,6 +74,10 @@ return [
 
     'timezone' => 'UTC',
 
+    // Where customers, artists and the team are: times typed in forms (a viewing at 4 PM) mean this clock, and
+    // emails print times in it. Storage stays in UTC.
+    'local_timezone' => env('APP_LOCAL_TIMEZONE', 'Asia/Dhaka'),
+
     /*
     |--------------------------------------------------------------------------
     | Application Locale Configuration

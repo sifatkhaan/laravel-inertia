@@ -4,6 +4,7 @@ import {
   AuditOutlined,
   BgColorsOutlined, CarOutlined,
   HistoryOutlined,
+  MessageOutlined,
   PercentageOutlined,
   ShoppingOutlined,
   TagOutlined,
@@ -33,6 +34,8 @@ function AdminLayout({ children }) {
       { key: '/admin/artists', icon: <TeamOutlined />, label: <Link href='/admin/artists'>{t('Artists')}</Link> },
     can(auth?.user, PERMISSIONS.MANAGE_CONTENT) &&
       { key: '/blogs/create', icon: <FileAddOutlined />, label: <Link href='/blogs/create'>{t('New journal post')}</Link> },
+    can(auth?.user, PERMISSIONS.MODERATE_MESSAGES) &&
+      { key: '/admin/messages', icon: <MessageOutlined />, label: <Link href='/admin/messages'>{t('Flagged messages')}</Link> },
     can(auth?.user, PERMISSIONS.MANAGE_COUPONS) &&
       { key: '/admin/coupons', icon: <TagOutlined />, label: <Link href='/admin/coupons'>{t('Coupons')}</Link> },
     can(auth?.user, PERMISSIONS.MANAGE_SETTINGS) &&

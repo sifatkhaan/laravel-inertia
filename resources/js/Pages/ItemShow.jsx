@@ -11,6 +11,7 @@ import Button from '../components/ui/Button';
 import Container from '../components/ui/Container';
 import Price from '../components/ui/Price';
 import SaveButton from '../components/SaveButton';
+import DealBox from '../components/DealBox';
 import { useT } from '../lib/i18n';
 
 // Database values -> English labels (translated with t()).
@@ -209,7 +210,7 @@ function Row({ title, href, linkText, items }) {
     );
 }
 
-export default function ItemShow({ item, artistCard, delivery, reviews = [], moreByArtist = [], similar = [] }) {
+export default function ItemShow({ item, artistCard, delivery, deal, reviews = [], moreByArtist = [], similar = [] }) {
     const { t, n, date } = useT();
     const [tab, setTab] = useState('description');
     const [adding, setAdding] = useState(false);
@@ -326,6 +327,8 @@ export default function ItemShow({ item, artistCard, delivery, reviews = [], mor
                             {!ownWork && <SaveButton artworkId={item.id} />}
                         </div>
                     )}
+
+                    {!ownWork && <DealBox item={item} deal={deal} artist={artist} />}
 
                     {canBuy && (
                         <div className='mt-4 flex gap-3 rounded-md bg-paper-100 p-4 text-sm'>
