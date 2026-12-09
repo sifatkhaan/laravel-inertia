@@ -26,6 +26,7 @@ use App\Http\Controllers\LocaleController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\SellController;
 use App\Http\Controllers\CartController;
+use App\Http\Controllers\SearchController;
 use App\Http\Controllers\ShopController;
 use App\Http\Controllers\WishlistController;
 use App\Http\Controllers\SitemapController;
@@ -219,6 +220,8 @@ Route::get('/items/{artwork}', [ArtworkController::class, 'legacy'])->whereNumbe
 // For search engines (step 2.8).
 Route::get('/sitemap.xml', [SitemapController::class, 'sitemap'])->name('sitemap');
 Route::get('/robots.txt', [SitemapController::class, 'robots'])->name('robots');
+// Suggestions while typing in the search box (JSON; public data only).
+Route::get('/search/suggest', [SearchController::class, 'suggest'])->middleware('throttle:120,1')->name('search.suggest');
 // The shop (step 2.6): filters live in the address bar, so a filtered page can be shared.
 Route::get('/shop', [ShopController::class, 'index'])->name('shop');
 Route::get('/category/{category}', [ShopController::class, 'category'])->whereNumber('category')->name('categories.index');

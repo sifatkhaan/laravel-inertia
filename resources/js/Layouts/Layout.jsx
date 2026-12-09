@@ -1,12 +1,13 @@
 import { Link, router, usePage } from '@inertiajs/react'
 import { Drawer, Dropdown } from 'antd';
 import { useState } from 'react'
-import { FiChevronDown, FiGlobe, FiHeart, FiMenu, FiSearch, FiShoppingBag, FiUser, FiX } from 'react-icons/fi';
+import { FiChevronDown, FiGlobe, FiHeart, FiMenu, FiShoppingBag, FiUser, FiX } from 'react-icons/fi';
 import { can, PERMISSIONS } from '../lib/permissions'
 import { switchLocale, useT } from '../lib/i18n';
 import Button from '../components/ui/Button';
 import Container from '../components/ui/Container';
 import Logo from '../components/ui/Logo';
+import SearchBox from '../components/SearchBox';
 
 function Banner({ tone, children }) {
   const tones = {
@@ -30,36 +31,8 @@ export function LanguageSwitch({ className = '' }) {
   )
 }
 
-/** The shop search, opened from the magnifier in the header. */
-function SearchBar({ onClose }) {
-  const { t } = useT()
-  const [q, setQ] = useState(() => new URLSearchParams(window.location.search).get('q') ?? '')
-  const submit = (e) => {
-    e.preventDefault()
-    if (!q.trim()) return
-    router.get('/shop', { q: q.trim() })
-    onClose()
-  }
-  return (
-    <div className='border-t border-paper-300 bg-paper-50'>
-      <Container className='py-3'>
-        <form role='search' onSubmit={submit} className='flex items-center gap-2'>
-          <label htmlFor='site-search' className='sr-only'>{t('Search artworks')}</label>
-          <input id='site-search' type='search' autoFocus value={q} onChange={(e) => setQ(e.target.value)} maxLength={80} enterKeyHint='search'
-            placeholder={t('Search by title, artist, medium or subject')}
-            onKeyDown={(e) => e.key === 'Escape' && onClose()}
-            className='min-w-0 flex-1 rounded border border-paper-400 bg-white px-3 py-2 text-base text-ink focus:border-sage-500 focus:ring-sage-500' />
-          <Button type='submit' size='sm'><FiSearch aria-hidden /> <span className='hidden sm:inline'>{t('Search')}</span></Button>
-          <button type='button' onClick={onClose} className='rounded p-2 text-xl text-ink-muted hover:text-ink' aria-label={t('Close search')}><FiX /></button>
-        </form>
-      </Container>
-    </div>
-  )
-}
-
 export default function Layout({ children }) {
   const [menuOpen, setMenuOpen] = useState(false);
-  const [searchOpen, setSearchOpen] = useState(false);
   const { props: { categories = [], auth, errors, flash, cartCount = 0 }, url } = usePage()
   const { t, n } = useT()
   const user = auth?.user
@@ -92,17 +65,6 @@ export default function Layout({ children }) {
     })),
   }
 
-  const moreMenu = {
-    items: [...nav.slice(4), ...(canCreateBlog ? [writeLink] : [])].map((item) => ({ key: item.label, label: <Link href={item.href}>{item.label}</Link> })),
-  }
-
-  const searchButton = (
-    <button type='button' onClick={() => setSearchOpen(!searchOpen)} aria-expanded={searchOpen} aria-label={t('Search artworks')}
-      className='rounded p-2 text-xl text-ink-muted hover:bg-paper-200 hover:text-ink'>
-      <FiSearch aria-hidden />
-    </button>
-  )
-
   const cartButton = (
     <Link href='/cart' aria-label={cartCount ? t('Cart, :count items', { count: n(cartCount) }) : t('Cart')}
       className='relative rounded p-2 text-xl text-ink-muted hover:bg-paper-200 hover:text-ink'>
@@ -114,6 +76,7 @@ export default function Layout({ children }) {
       )}
     </Link>
   )
+
   // Desktop: everything about the account sits in one menu under the name, so the header row never grows.
   const userMenu = user && {
     items: [
@@ -144,6 +107,7 @@ export default function Layout({ children }) {
     </>
   )
   const cartError = errors?.cart || errors?.quantity || errors?.wishlist
+
 
   const navLink = (item, extra = '') => (
     <Link key={item.label} href={item.href}
@@ -180,42 +144,38 @@ export default function Layout({ children }) {
       )}
 
       <header className='sticky top-0 z-30 border-b border-paper-300 bg-paper-50/95 backdrop-blur'>
-        <Container className='flex h-16 items-center justify-between gap-2 md:h-20 md:gap-6'>
+        {/* Row 1: logo, the search box (always on screen; on phones it gets its own row below), icons. */}
+        <Container className='flex h-16 items-center gap-3 md:h-[4.5rem] lg:gap-8'>
           <Logo />
-
-          {/* The full menu only where it fits on one line (1280px+); smaller screens use the ☰ menu. */}
-          <nav className='hidden min-w-0 items-center gap-6 xl:flex' aria-label={t('Main')}>
-            {nav.slice(0, 2).map((item) => navLink(item))}
-            <Dropdown menu={categoryMenu} placement="bottom">
-              <button type="button" className={`flex items-center gap-1 whitespace-nowrap text-[0.95rem] ${url.startsWith('/category') ? 'text-ink font-semibold' : 'text-ink-muted hover:text-ink'}`}>
-                {t('Collections')} <FiChevronDown aria-hidden />
-              </button>
-            </Dropdown>
-            {nav.slice(2, 4).map((item) => navLink(item))}
-            <Dropdown menu={moreMenu} placement="bottom">
-              <button type="button" className='flex items-center gap-1 whitespace-nowrap text-[0.95rem] text-ink-muted hover:text-ink'>
-                {t('More')} <FiChevronDown aria-hidden />
-              </button>
-            </Dropdown>
-          </nav>
-
-          <div className='hidden shrink-0 items-center gap-1 xl:flex'>
-            {searchButton}
-            {cartButton}
-            <LanguageSwitch />
-            {desktopAccount}
-          </div>
-
-          <div className='flex items-center xl:hidden'>
-            {searchButton}
-            {cartButton}
+          <SearchBox className='hidden min-w-0 flex-1 md:block lg:mx-auto lg:max-w-2xl' />
+          <div className='ml-auto flex shrink-0 items-center md:ml-0'>
             <LanguageSwitch className='!px-2' />
-            <button type="button" onClick={() => setMenuOpen(true)} className='rounded p-2 text-2xl text-ink' aria-label={t('Open menu')}>
+            {cartButton}
+            <div className='hidden items-center lg:flex'>{desktopAccount}</div>
+            <button type="button" onClick={() => setMenuOpen(true)} className='rounded p-2 text-2xl text-ink lg:hidden' aria-label={t('Open menu')}>
               <FiMenu />
             </button>
           </div>
         </Container>
-        {searchOpen && <SearchBar onClose={() => setSearchOpen(false)} />}
+        <Container className='pb-3 md:hidden'>
+          <SearchBox />
+        </Container>
+
+        {/* Row 2 (laptops and up): the main menu. Smaller screens use the ☰ menu. */}
+        <div className='hidden border-t border-paper-200 lg:block'>
+          <Container>
+            <nav className='flex h-11 items-center gap-7' aria-label={t('Main')}>
+              {nav.slice(0, 2).map((item) => navLink(item))}
+              <Dropdown menu={categoryMenu} placement="bottom">
+                <button type="button" className={`flex items-center gap-1 whitespace-nowrap text-[0.95rem] ${url.startsWith('/category') ? 'text-ink font-semibold' : 'text-ink-muted hover:text-ink'}`}>
+                  {t('Collections')} <FiChevronDown aria-hidden />
+                </button>
+              </Dropdown>
+              {nav.slice(2).map((item) => navLink(item))}
+              {canCreateBlog && navLink(writeLink)}
+            </nav>
+          </Container>
+        </div>
       </header>
 
       <Drawer

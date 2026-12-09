@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Enums\ArtistStatus;
 use App\Models\ArtistProfile;
 use App\Models\Artwork;
+use App\Models\Category;
 use App\Models\Material;
 use App\Models\Tag;
 use App\Support\Bangladesh;
@@ -22,7 +23,11 @@ class Catalog
 {
     public const PER_PAGE = 24;
 
-    public const SORTS = ['newest', 'price_asc', 'price_desc', 'popular', 'rating'];
+    /** 'relevance' (best match) is the default while searching, 'newest' otherwise. */
+    public const SORTS = ['relevance', 'newest', 'price_asc', 'price_desc', 'popular', 'rating'];
+
+    /** How many of each kind the search box suggests while typing. */
+    public const SUGGEST = ['artworks' => 6, 'artists' => 3, 'categories' => 3];
 
     public const SIZES = ['small', 'medium', 'large'];
 
@@ -57,8 +62,12 @@ class Catalog
         $ship = (int) $request->input('ship');
         $rating = (int) $request->input('rating');
 
+        $q = $this->searchText($request->input('q'));
+        $sort = $request->input('sort');
+        $defaultSort = $q ? 'relevance' : 'newest';
+
         return array_filter([
-            'q' => $this->searchText($request->input('q')),
+            'q' => $q,
             'kind' => $this->choices($request->input('kind'), Artwork::KINDS),
             'material' => $this->slugs($request->input('material')),
             'style' => $this->slugs($request->input('style')),
@@ -76,7 +85,7 @@ class Catalog
             'ship' => in_array($ship, self::SHIP_DAYS, true) ? $ship : null,
             'price_min' => $priceMin,
             'price_max' => $priceMax,
-            'sort' => in_array($request->input('sort'), self::SORTS, true) && $request->input('sort') !== 'newest' ? $request->input('sort') : null,
+            'sort' => in_array($sort, self::SORTS, true) && $sort !== $defaultSort && ($sort !== 'relevance' || $q) ? $sort : null,
         ], fn ($value) => $value !== null && $value !== []);
     }
 
@@ -118,7 +127,8 @@ class Catalog
         $price = DB::table('artwork_variants')->selectRaw('min(price)')->whereColumn('artwork_variants.artwork_id', 'artworks.id')
             ->where('is_active', true)->when($edition, fn ($q) => $q->where('type', $edition));
 
-        match ($f['sort'] ?? 'newest') {
+        match ($f['sort'] ?? (isset($f['q']) ? 'relevance' : 'newest')) {
+            'relevance' => isset($f['q']) ? $this->byRelevance($query, $f['q'])->orderByDesc('published_at') : $query->orderByDesc('published_at'),
             'price_asc' => $query->orderBy($price, 'asc'),
             'price_desc' => $query->orderBy($price, 'desc'),
             'popular' => $query->orderByDesc('sold_count')->orderByDesc('views_count')->orderByDesc('rating_count'),
@@ -197,8 +207,83 @@ class Catalog
         }
     }
 
+    /**
+     * Best match first: work that can still be bought, then a title that starts with the words, then a title that
+     * contains them, then the artist's name, then everything else that matched (description, medium, subject…).
+     */
+    private function byRelevance(Builder $query, string $text): Builder
+    {
+        $phrase = addcslashes(mb_strtolower($text), '%_\\');
+        $artist = DB::table('artist_profiles')->select(DB::raw(1))->whereColumn('artist_profiles.id', 'artworks.artist_profile_id')
+            ->whereRaw('lower(display_name) like ?', ['%' . $phrase . '%']);
+        $inStock = DB::table('artwork_variants')->select(DB::raw(1))->whereColumn('artwork_variants.artwork_id', 'artworks.id')
+            ->where('is_active', true)->where('stock', '>', 0);
+
+        return $query
+            ->orderByRaw('case when exists (' . $inStock->toSql() . ') then 0 else 1 end', $inStock->getBindings())
+            ->orderByRaw('case when lower(artworks.title) like ? or lower(artworks.title_bn) like ? then 0
+                when lower(artworks.title) like ? or lower(artworks.title_bn) like ? then 1
+                when exists (' . $artist->toSql() . ') then 2 else 3 end',
+                [$phrase . '%', $phrase . '%', '%' . $phrase . '%', '%' . $phrase . '%', ...$artist->getBindings()]);
+    }
+
+    /**
+     * What the search box shows while someone types: the best-matching artworks, artists and collections.
+     * Only public things; the browser prints every value as plain text.
+     */
+    public function suggest(string $text): array
+    {
+        $artworks = Artwork::published()->with(['mainVariant', 'media', 'artist'])
+            ->tap(fn ($q) => $this->search($q, $text))
+            ->tap(fn ($q) => $this->byRelevance($q, $text))
+            ->orderByDesc('published_at')->limit(self::SUGGEST['artworks'])->get();
+
+        $words = array_slice(preg_split('/\s+/u', $text, -1, PREG_SPLIT_NO_EMPTY), 0, self::MAX_WORDS);
+        $likeAll = function ($query, array $columns) use ($words) {
+            foreach ($words as $word) {
+                $like = '%' . addcslashes($word, '%_\\') . '%';
+                $query->where(function ($w) use ($columns, $like) {
+                    foreach ($columns as $column) {
+                        $w->orWhere($column, 'like', $like);
+                    }
+                });
+            }
+        };
+
+        $artists = ArtistProfile::where('status', ArtistStatus::Approved)->whereNotNull('slug')
+            ->whereHas('artworks', fn ($q) => $q->published())
+            ->tap(fn ($q) => $likeAll($q, ['display_name']))
+            ->withCount(['artworks' => fn ($q) => $q->published()])
+            ->orderByDesc('artworks_count')->limit(self::SUGGEST['artists'])->get();
+
+        $categories = Category::where('is_active', true)->tap(fn ($q) => $likeAll($q, ['name', 'name_bn']))
+            ->with('parent:id,name,name_bn')->orderByRaw('parent_id is not null')->orderBy('id')
+            ->limit(self::SUGGEST['categories'])->get();
+
+        return [
+            'artworks' => $artworks->map(fn (Artwork $a) => [
+                'title' => $a->translated('title'),
+                'artist' => $a->artist?->display_name,
+                'url' => $a->publicUrl(false),
+                'image' => $a->imageUrl('thumb'),
+                'price' => $a->mainVariant?->price,
+                'sold_out' => !$a->mainVariant || $a->mainVariant->stock < 1,
+            ])->values()->all(),
+            'artists' => $artists->map(fn (ArtistProfile $a) => [
+                'name' => $a->display_name,
+                'url' => route('artists.show', $a->slug, false),
+                'count' => $a->artworks_count,
+            ])->values()->all(),
+            'categories' => $categories->map(fn (Category $c) => [
+                'name' => $c->translated('name'),
+                'parent' => $c->parent?->translated('name'),
+                'url' => $c->parent_id ? '/category/' . $c->parent_id . '?subcategory_id=' . $c->id : '/category/' . $c->id,
+            ])->values()->all(),
+        ];
+    }
+
     /** What the visitor typed, tidied: one line, at most 80 characters, no control characters. */
-    private function searchText(mixed $value): ?string
+    public function searchText(mixed $value): ?string
     {
         if (!is_string($value) || !mb_check_encoding($value, 'UTF-8')) {
             return null;

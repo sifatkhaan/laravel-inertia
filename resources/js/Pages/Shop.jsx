@@ -233,6 +233,8 @@ export default function Shop({ items, filters, options, category }) {
   const title = filters.q
     ? t('Results for “:q”', { q: filters.q })
     : category ? (category.subcategory?.name ?? category.name) : t('All artworks')
+  // While searching, the best matches come first unless another order is chosen.
+  const defaultSort = filters.q ? 'relevance' : 'newest'
   const panel = <Filters filters={filters} options={options} category={category} apply={apply} toggle={toggle} />
 
   return (
@@ -252,8 +254,9 @@ export default function Shop({ items, filters, options, category }) {
         </Button>
         <label className='ml-auto flex items-center gap-2 text-sm text-ink-muted'>
           <span className='hidden sm:inline'>{t('Sort by')}</span>
-          <select value={filters.sort ?? 'newest'} onChange={(e) => apply({ sort: e.target.value === 'newest' ? null : e.target.value })}
+          <select value={filters.sort ?? defaultSort} onChange={(e) => apply({ sort: e.target.value === defaultSort ? null : e.target.value })}
             aria-label={t('Sort by')} className='rounded border border-paper-400 bg-white py-1.5 pl-3 pr-8 text-sm text-ink focus:border-sage-500 focus:ring-sage-500'>
+            {filters.q && <option value='relevance'>{t('Best match')}</option>}
             {Object.entries(SORTS).map(([value, label]) => <option key={value} value={value}>{t(label)}</option>)}
           </select>
         </label>

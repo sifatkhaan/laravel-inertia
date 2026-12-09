@@ -37,6 +37,17 @@ class SearchAndSeoTest extends TestCase
         return $titles;
     }
 
+    /** Titles in the order the page shows them. */
+    private function inOrder(string $url): array
+    {
+        $titles = [];
+        $this->get($url)->assertOk()->assertInertia(function ($page) use (&$titles) {
+            $titles = array_column($page->toArray()['props']['items']['data'], 'title');
+        });
+
+        return $titles;
+    }
+
     public function test_search_finds_words_in_titles_artists_and_tags_in_both_languages(): void
     {
         $nila = ArtistProfile::factory()->approved()->create(['display_name' => 'Nila Rahman']);
@@ -59,6 +70,53 @@ class SearchAndSeoTest extends TestCase
             ->assertInertia(fn ($page) => $page->where('filters.q', str_repeat('a', 80)));
         // Search results are not for search engines.
         $this->get('/shop?q=river')->assertSee('<meta name="robots" content="noindex, nofollow">', false);
+    }
+
+    public function test_search_results_put_the_best_match_first(): void
+    {
+        $this->artwork('Morning light', ['description' => 'A river at dawn.', 'published_at' => now()]);
+        $this->artwork('Riverbank', ['published_at' => now()->subDays(3)]);
+        $this->artwork('The old river', ['published_at' => now()->subDays(2)]);
+        $sold = $this->artwork('River song', ['published_at' => now()->subDay()]);
+        $sold->variants()->update(['stock' => 0]);
+
+        // Title starts with the word, then contains it, then other matches; sold work last.
+        $this->assertSame(['Riverbank', 'The old river', 'Morning light', 'River song'], $this->inOrder('/shop?q=river'));
+
+        // Another order can still be chosen; "relevance" without a search falls back to newest.
+        $this->assertSame(['Morning light', 'River song', 'The old river', 'Riverbank'], $this->inOrder('/shop?q=river&sort=newest'));
+        $this->get('/shop?sort=relevance')->assertOk()->assertInertia(fn ($page) => $page->missing('filters.sort'));
+    }
+
+    public function test_the_search_box_suggests_artworks_artists_and_collections(): void
+    {
+        $nila = ArtistProfile::factory()->approved()->create(['display_name' => 'Nila Rahman', 'slug' => 'nila-rahman']);
+        $this->artwork('River at dusk', ['slug' => 'river-at-dusk'], $nila);
+        $this->artwork('Secret river', ['status' => ArtworkStatus::Draft, 'published_at' => null], $nila);
+        Category::create(['name' => 'River scenes', 'slug' => 'river-scenes']);
+        Category::create(['name' => 'River hidden', 'slug' => 'river-hidden', 'is_active' => false]);
+        ArtistProfile::factory()->create(['display_name' => 'Nilam Waiting', 'slug' => 'nilam-waiting']); // not approved
+
+        $this->getJson('/search/suggest?q=river')->assertOk()
+            ->assertJsonCount(1, 'artworks')
+            ->assertJsonPath('artworks.0.url', '/art/river-at-dusk')
+            ->assertJsonPath('artworks.0.artist', 'Nila Rahman')
+            ->assertJsonPath('artworks.0.sold_out', false)
+            ->assertJsonCount(1, 'categories')
+            ->assertJsonPath('categories.0.url', fn ($url) => str_starts_with($url, '/category/'));
+
+        $this->getJson('/search/suggest?q=nil')->assertJsonCount(1, 'artists')
+            ->assertJsonPath('artists.0', ['name' => 'Nila Rahman', 'url' => '/artists/nila-rahman', 'count' => 1]);
+
+        // Too short, odd or wildcard input gives nothing (and no error).
+        foreach (['r', '', '%', '__', str_repeat('%', 200)] as $q) {
+            $this->getJson('/search/suggest?q=' . urlencode($q))->assertOk()
+                ->assertExactJson(['artworks' => [], 'artists' => [], 'categories' => []]);
+        }
+        $this->getJson('/search/suggest?q[]=river')->assertOk()->assertJsonCount(0, 'artworks');
+        // Nothing private leaks out: only the fields the box needs.
+        $this->assertSame(['title', 'artist', 'url', 'image', 'price', 'sold_out'],
+            array_keys($this->getJson('/search/suggest?q=dusk')->json('artworks.0')));
     }
 
     public function test_artworks_live_at_their_slug_and_old_links_move_there(): void
