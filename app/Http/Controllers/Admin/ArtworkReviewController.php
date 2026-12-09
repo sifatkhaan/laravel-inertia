@@ -112,7 +112,7 @@ class ArtworkReviewController extends Controller
                 'reviewed_at' => $artwork->reviewed_at?->toIso8601String(),
                 'reviewer' => $artwork->reviewer?->name,
                 'reason' => $artwork->rejection_reason,
-                'public_url' => $artwork->status === ArtworkStatus::Approved ? route('items.show', $artwork->id, false) : null,
+                'public_url' => $artwork->status === ArtworkStatus::Approved ? $artwork->publicUrl(false) : null,
                 'own' => ArtworkReview::isOwnArtwork($artwork, $request->user()),
                 'photos' => $artwork->getMedia('images')->values()->map(fn (Media $media) => [
                     'id' => $media->id,

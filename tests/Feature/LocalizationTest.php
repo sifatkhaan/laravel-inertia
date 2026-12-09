@@ -105,14 +105,14 @@ class LocalizationTest extends TestCase
             'description' => 'English text', 'description_bn' => null,
         ]);
 
-        $this->get("/items/{$artwork->id}")->assertInertia(fn (Assert $page) => $page
+        $this->get("/art/{$artwork->slug}")->assertInertia(fn (Assert $page) => $page
             ->where('item.title', 'গাছের শিকড়')
             ->where('item.description', 'English text') // no Bangla description: English shown
             ->where('item.category.name', 'জলরং')
             ->where('categories.0.name', 'জলরং'));
 
         $this->post('/locale', ['locale' => 'en']);
-        $this->get("/items/{$artwork->id}")->assertInertia(fn (Assert $page) => $page
+        $this->get("/art/{$artwork->slug}")->assertInertia(fn (Assert $page) => $page
             ->where('item.title', 'Tree Root')
             ->where('categories.0.name', 'Water Color'));
     }

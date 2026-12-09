@@ -196,6 +196,7 @@ function ActiveFilters({ filters, options, apply, toggle, clear }) {
     rating: { 4: t('Rated 4★ and up'), 3: t('Rated 3★ and up') },
   }
   Object.entries(singles).forEach(([key, names]) => filters[key] && chips.push([key, names[filters[key]], () => apply({ [key]: null })]))
+  if (filters.q) chips.unshift(['q', `“${filters.q}”`, () => apply({ q: null })])
   if (filters.ship) chips.push(['ship', t('Ready within :count days', { count: n(filters.ship) }), () => apply({ ship: null })])
   if (!chips.length) return null
 
@@ -229,18 +230,20 @@ export default function Shop({ items, filters, options, category }) {
   const clear = () => router.get(path, { ...keep, ...(filters.sort ? { sort: filters.sort } : {}) }, { preserveScroll: true })
   const used = Object.keys(filters).filter((k) => !['sort', 'price_min', 'price_max'].includes(k)).length
     + (filters.price_min || filters.price_max ? 1 : 0)
-  const title = category ? (category.subcategory?.name ?? category.name) : t('All artworks')
+  const title = filters.q
+    ? t('Results for “:q”', { q: filters.q })
+    : category ? (category.subcategory?.name ?? category.name) : t('All artworks')
   const panel = <Filters filters={filters} options={options} category={category} apply={apply} toggle={toggle} />
 
   return (
     <Container className='py-10 md:py-14'>
       <Head title={title} />
       <div className='mb-6 flex items-end justify-between gap-4 border-b border-paper-300 pb-6'>
-        <div>
+        <div className='min-w-0'>
           <p className='eyebrow mb-2'>{category ? (category.subcategory ? category.name : t('Collection')) : t('Shop')}</p>
-          <h1 className='text-4xl font-semibold md:text-5xl'>{title}</h1>
+          <h1 className='break-words text-4xl font-semibold md:text-5xl'>{title}</h1>
         </div>
-        <p className='text-sm text-ink-muted' aria-live='polite'>{t(total === 1 ? ':count artwork' : ':count artworks', { count: n(total) })}</p>
+        <p className='shrink-0 text-sm text-ink-muted' aria-live='polite'>{t(total === 1 ? ':count artwork' : ':count artworks', { count: n(total) })}</p>
       </div>
 
       <div className='mb-6 flex items-center justify-between gap-3'>

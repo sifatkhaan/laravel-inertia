@@ -26,6 +26,7 @@ use App\Http\Controllers\LocaleController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\SellController;
 use App\Http\Controllers\ShopController;
+use App\Http\Controllers\SitemapController;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 
@@ -210,7 +211,12 @@ Route::middleware(['auth', 'throttle:30,1,follow'])->group(function () {
     Route::post('/artists/{slug}/follow', [ArtistPageController::class, 'follow'])->where('slug', '[a-z0-9-]+')->name('artists.follow');
     Route::delete('/artists/{slug}/follow', [ArtistPageController::class, 'unfollow'])->where('slug', '[a-z0-9-]+')->name('artists.unfollow');
 });
-Route::get('/items/{artwork}', [ArtworkController::class, 'show'])->whereNumber('artwork')->name('items.show');
+// Artwork pages live at /art/{slug} (step 2.8); old /items/{id} links move there for good (301).
+Route::get('/art/{slug}', [ArtworkController::class, 'show'])->where('slug', '[a-z0-9]+(?:-[a-z0-9]+)*')->name('artworks.show');
+Route::get('/items/{artwork}', [ArtworkController::class, 'legacy'])->whereNumber('artwork')->name('items.show');
+// For search engines (step 2.8).
+Route::get('/sitemap.xml', [SitemapController::class, 'sitemap'])->name('sitemap');
+Route::get('/robots.txt', [SitemapController::class, 'robots'])->name('robots');
 // The shop (step 2.6): filters live in the address bar, so a filtered page can be shared.
 Route::get('/shop', [ShopController::class, 'index'])->name('shop');
 Route::get('/category/{category}', [ShopController::class, 'category'])->whereNumber('category')->name('categories.index');

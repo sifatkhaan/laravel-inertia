@@ -35,6 +35,12 @@ class BlogController extends Controller
 
     public function show(Blog $blog)
     {
-        return inertia('Show', ['blog' => $blog]);
+        return inertia('Show', ['blog' => $blog])->withViewData('seo', \App\Support\Seo::make([
+            'title' => $blog->title,
+            'description' => \App\Support\Seo::text($blog->body ?? null),
+            'image' => $blog->image ? '/storage/' . ltrim($blog->image, '/') : null,
+            'url' => route('blogs.show', $blog),
+            'type' => 'article',
+        ]));
     }
 }

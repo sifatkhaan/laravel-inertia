@@ -11,7 +11,7 @@ export default function ArtworkCard({ artwork }) {
     const artist = artwork.artist?.display_name;
 
     return (
-        <Link href={`/items/${artwork.id}`} className="group block">
+        <Link href={artwork.url ?? `/items/${artwork.id}`} className="group block">
             <div className="relative overflow-hidden rounded-md bg-paper-200">
                 <ArtImage
                     src={artwork.image_url}

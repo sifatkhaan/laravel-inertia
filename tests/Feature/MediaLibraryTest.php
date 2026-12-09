@@ -76,7 +76,7 @@ class MediaLibraryTest extends TestCase
 
         Queue::assertPushed(PerformConversionsJob::class);
         $this->assertNull($artwork->fresh()->imageUrl());
-        $this->get("/items/{$artwork->id}")->assertOk()->assertSee('&quot;image_url&quot;:null', false);
+        $this->get("/art/{$artwork->slug}")->assertOk()->assertSee('&quot;image_url&quot;:null', false);
     }
 
     public function test_image_url_falls_back_to_the_nearest_ready_size()
@@ -105,7 +105,7 @@ class MediaLibraryTest extends TestCase
         $artwork->addMedia($this->photo('one.jpg'))->toMediaCollection('images');
         $artwork->addMedia($this->photo('two.jpg'))->toMediaCollection('images');
 
-        $page = $this->get("/items/{$artwork->id}")->assertOk();
+        $page = $this->get("/art/{$artwork->slug}")->assertOk();
         $props = $page->viewData('page')['props']['item'];
 
         $this->assertCount(2, $props['gallery']);

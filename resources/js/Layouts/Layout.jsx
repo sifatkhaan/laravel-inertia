@@ -1,7 +1,7 @@
-import { Link, usePage } from '@inertiajs/react'
+import { Link, router, usePage } from '@inertiajs/react'
 import { Drawer, Dropdown } from 'antd';
 import { useState } from 'react'
-import { FiChevronDown, FiGlobe, FiMenu, FiUser, FiX } from 'react-icons/fi';
+import { FiChevronDown, FiGlobe, FiMenu, FiSearch, FiUser, FiX } from 'react-icons/fi';
 import { can, PERMISSIONS } from '../lib/permissions'
 import { switchLocale, useT } from '../lib/i18n';
 import Button from '../components/ui/Button';
@@ -30,8 +30,36 @@ export function LanguageSwitch({ className = '' }) {
   )
 }
 
+/** The shop search, opened from the magnifier in the header. */
+function SearchBar({ onClose }) {
+  const { t } = useT()
+  const [q, setQ] = useState(() => new URLSearchParams(window.location.search).get('q') ?? '')
+  const submit = (e) => {
+    e.preventDefault()
+    if (!q.trim()) return
+    router.get('/shop', { q: q.trim() })
+    onClose()
+  }
+  return (
+    <div className='border-t border-paper-300 bg-paper-50'>
+      <Container className='py-3'>
+        <form role='search' onSubmit={submit} className='flex items-center gap-2'>
+          <label htmlFor='site-search' className='sr-only'>{t('Search artworks')}</label>
+          <input id='site-search' type='search' autoFocus value={q} onChange={(e) => setQ(e.target.value)} maxLength={80} enterKeyHint='search'
+            placeholder={t('Search by title, artist, medium or subject')}
+            onKeyDown={(e) => e.key === 'Escape' && onClose()}
+            className='min-w-0 flex-1 rounded border border-paper-400 bg-white px-3 py-2 text-base text-ink focus:border-sage-500 focus:ring-sage-500' />
+          <Button type='submit' size='sm'><FiSearch aria-hidden /> <span className='hidden sm:inline'>{t('Search')}</span></Button>
+          <button type='button' onClick={onClose} className='rounded p-2 text-xl text-ink-muted hover:text-ink' aria-label={t('Close search')}><FiX /></button>
+        </form>
+      </Container>
+    </div>
+  )
+}
+
 export default function Layout({ children }) {
   const [menuOpen, setMenuOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
   const { props: { categories = [], auth, errors, flash }, url } = usePage()
   const { t, n } = useT()
   const user = auth?.user
@@ -63,6 +91,13 @@ export default function Layout({ children }) {
       ] : undefined,
     })),
   }
+
+  const searchButton = (
+    <button type='button' onClick={() => setSearchOpen(!searchOpen)} aria-expanded={searchOpen} aria-label={t('Search artworks')}
+      className='rounded p-2 text-xl text-ink-muted hover:bg-paper-200 hover:text-ink'>
+      <FiSearch aria-hidden />
+    </button>
+  )
 
   const navLink = (item, extra = '') => (
     <Link key={item.label} href={item.href}
@@ -111,17 +146,20 @@ export default function Layout({ children }) {
           </nav>
 
           <div className='hidden items-center gap-1 lg:flex'>
+            {searchButton}
             <LanguageSwitch />
             {accountActions}
           </div>
 
           <div className='flex items-center gap-1 lg:hidden'>
+            {searchButton}
             <LanguageSwitch />
             <button type="button" onClick={() => setMenuOpen(true)} className='rounded p-2 text-2xl text-ink' aria-label={t('Open menu')}>
               <FiMenu />
             </button>
           </div>
         </Container>
+        {searchOpen && <SearchBar onClose={() => setSearchOpen(false)} />}
       </header>
 
       <Drawer

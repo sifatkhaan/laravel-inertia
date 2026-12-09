@@ -40,6 +40,8 @@ class Catalog
 
     private const MAX_CHOICES = 20;
 
+    private const MAX_WORDS = 5;
+
     /**
      * The filters in the request, cleaned. Unknown values are dropped rather than refused, so an old link still opens.
      *
@@ -56,6 +58,7 @@ class Catalog
         $rating = (int) $request->input('rating');
 
         return array_filter([
+            'q' => $this->searchText($request->input('q')),
             'kind' => $this->choices($request->input('kind'), Artwork::KINDS),
             'material' => $this->slugs($request->input('material')),
             'style' => $this->slugs($request->input('style')),
@@ -90,6 +93,7 @@ class Catalog
 
         $query = Artwork::published()
             ->when($categoryIds !== null, fn ($q) => $q->whereIn('category_id', $categoryIds))
+            ->when($f['q'] ?? null, fn ($q, $text) => $this->search($q, $text))
             ->when($f['kind'] ?? null, fn ($q, $v) => $q->whereIn('kind', $v))
             ->when($f['size'] ?? null, fn ($q, $v) => $q->whereIn('size_class', $v))
             ->when($f['orientation'] ?? null, fn ($q, $v) => $q->whereIn('orientation', $v))
@@ -172,6 +176,36 @@ class Catalog
                 ],
             ];
         });
+    }
+
+    /**
+     * Every word must appear somewhere: the title or description (Bangla or English), the artist's name, the
+     * collection, a medium, style or subject. Words are matched as plain text (% and _ have no special meaning).
+     */
+    private function search(Builder $query, string $text): void
+    {
+        $words = array_slice(array_unique(preg_split('/\s+/u', $text, -1, PREG_SPLIT_NO_EMPTY)), 0, self::MAX_WORDS);
+        foreach ($words as $word) {
+            $like = '%' . addcslashes($word, '%_\\') . '%';
+            $named = fn ($q) => $q->where('name', 'like', $like)->orWhere('name_bn', 'like', $like);
+            $query->where(fn ($q) => $q->where('title', 'like', $like)->orWhere('title_bn', 'like', $like)
+                ->orWhere('description', 'like', $like)->orWhere('description_bn', 'like', $like)
+                ->orWhereHas('artist', fn ($a) => $a->where('display_name', 'like', $like))
+                ->orWhereHas('category', $named)
+                ->orWhereHas('materials', $named)
+                ->orWhereHas('tags', $named));
+        }
+    }
+
+    /** What the visitor typed, tidied: one line, at most 80 characters, no control characters. */
+    private function searchText(mixed $value): ?string
+    {
+        if (!is_string($value) || !mb_check_encoding($value, 'UTF-8')) {
+            return null;
+        }
+        $text = trim(preg_replace('/[\p{Cc}\s]+/u', ' ', $value) ?? '');
+
+        return $text === '' ? null : mb_substr($text, 0, 80);
     }
 
     // ---------------------------------------------------------------------------------------------

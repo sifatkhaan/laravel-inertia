@@ -31,17 +31,12 @@ export default function ArtistShow({ artist, artworks, following, isOwn, auth })
     </Button>
   )
 
-  const description = (artist.bio ?? '').slice(0, 160)
   const hasAbout = Boolean(artist.bio || artist.story)
 
   return (
     <div>
-      <Head title={artist.name}>
-        <meta name='description' content={description} />
-        <meta property='og:title' content={artist.name} />
-        <meta property='og:description' content={description} />
-        {artist.photo && <meta property='og:image' content={artist.photo} />}
-      </Head>
+      {/* Description and link-preview tags come from the server (App\Support\Seo). */}
+      <Head title={artist.name} />
 
       <div className='h-40 w-full overflow-hidden bg-gradient-to-br from-sage-100 via-paper-200 to-clay-100 sm:h-56 md:h-72'>
         {artist.cover && <img src={artist.cover} alt='' className='h-full w-full object-cover' />}

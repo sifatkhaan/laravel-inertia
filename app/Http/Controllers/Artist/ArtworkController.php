@@ -120,7 +120,7 @@ class ArtworkController extends Controller
                 'reason' => in_array($artwork->status, [ArtworkStatus::ChangesRequested, ArtworkStatus::Rejected], true)
                     ? $artwork->rejection_reason : null,
                 'submitted_at' => $artwork->submitted_at?->toIso8601String(),
-                'public_url' => $artwork->status === ArtworkStatus::Approved ? route('items.show', $artwork->id, false) : null,
+                'public_url' => $artwork->status === ArtworkStatus::Approved ? $artwork->publicUrl(false) : null,
                 // Only a Bangla title given: the English box stays empty (the column needs a value).
                 'title_en' => filled($artwork->title_bn) && $artwork->title === $artwork->title_bn ? '' : $artwork->title,
                 'title_bn' => $artwork->title_bn ?? '',

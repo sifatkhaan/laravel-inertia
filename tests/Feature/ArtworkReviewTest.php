@@ -107,7 +107,7 @@ class ArtworkReviewTest extends TestCase
         $second = $this->sent($artist, 'Second', 2);
         $reviewer = $this->staff();
 
-        $this->get('/items/' . $first->id)->assertNotFound(); // not public while waiting
+        $this->get('/art/' . $first->slug)->assertNotFound(); // not public while waiting
 
         $this->post("/admin/reviews/{$first->id}/approve", ['note' => 'Lovely light.'])
             ->assertRedirect(route('admin.reviews.show', $second->id)); // straight on to the next one waiting
@@ -117,7 +117,7 @@ class ArtworkReviewTest extends TestCase
         $this->assertNotNull($first->published_at);
         $this->assertSame($reviewer->id, $first->reviewed_by);
         $this->assertNull($first->rejection_reason);
-        $this->get('/items/' . $first->id)->assertOk();
+        $this->get('/art/' . $first->slug)->assertOk();
         Notification::assertSentTo($artist->user, ArtworkReviewed::class, fn ($n) => $n->event === 'approved' && $n->message === 'Lovely light.');
         $this->assertTrue(Activity::where('log_name', 'review')->where('subject_id', $first->id)->where('causer_id', $reviewer->id)->exists());
 

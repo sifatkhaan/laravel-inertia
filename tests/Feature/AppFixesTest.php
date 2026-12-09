@@ -144,7 +144,7 @@ class AppFixesTest extends TestCase
         $artwork = Artwork::factory()->create();
         ArtworkVariant::factory()->create(['artwork_id' => $artwork->id]);
 
-        $this->get("/items/{$artwork->id}")->assertNotFound();
+        $this->get("/art/{$artwork->slug}")->assertNotFound();
         $this->actingAs($this->buyer())->get("/sell-item/{$artwork->id}")->assertNotFound();
         $this->actingAs($this->buyer())->postJson('/sell-item', ['artwork_id' => $artwork->id, 'quantity' => 1])->assertNotFound();
     }
@@ -154,7 +154,7 @@ class AppFixesTest extends TestCase
         $artwork = $this->makeArtwork([], null);
         $email = $artwork->artist->user->email;
 
-        $this->get("/items/{$artwork->id}")
+        $this->get("/art/{$artwork->slug}")
             ->assertOk()
             ->assertSee(e($artwork->title), false)
             ->assertDontSee($email);
@@ -251,7 +251,7 @@ class AppFixesTest extends TestCase
         $image = $artwork->getFirstMedia('images');
         \Illuminate\Support\Facades\Storage::disk('originals')->assertExists($image->getPathRelativeToRoot());
         $this->assertStringContainsString('.webp', $artwork->imageUrl('large'));
-        $this->get("/items/{$artwork->id}")->assertOk();
+        $this->get("/art/{$artwork->slug}")->assertOk();
     }
 
     public function test_artwork_store_rejects_arbitrary_video_paths_and_unapproved_artists()

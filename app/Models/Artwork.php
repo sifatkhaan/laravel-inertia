@@ -148,6 +148,12 @@ class Artwork extends Model implements HasMedia
             $conversion->format('webp')->quality(82)->queued();
         }
 
+        // Link previews (Facebook, WhatsApp): JPEG, because not every app shows WebP. Marked like the large size (step 2.8).
+        $this->addMediaConversion('share')->performOnCollections('images')->fit(Fit::Max, 1200, 1200)
+            ->when(self::bigEnoughForMark($media), fn ($conversion) => $conversion->watermark(app(Watermark::class)->pathFor($this->artist),
+                AlignPosition::Center, width: 70, widthUnit: Unit::Percent, alpha: 40))
+            ->format('jpg')->quality(80)->queued();
+
         // 360° frames: one marked size for the viewer, one small for the artist's list.
         $this->addMediaConversion('spin')->performOnCollections('spin_360')->fit(Fit::Max, self::SPIN_SIZE, self::SPIN_SIZE)
             ->when(self::bigEnoughForMark($media), fn ($conversion) => $conversion->watermark(app(Watermark::class)->pathFor($this->artist),
@@ -168,6 +174,14 @@ class Artwork extends Model implements HasMedia
      * URL of the main image at the given size, or of the nearest size already made.
      * Null while a new upload is still being processed.
      */
+    /** The JPEG picture for link previews, or null until it is made. */
+    public function shareImageUrl(): ?string
+    {
+        $media = $this->getFirstMedia('images');
+
+        return $media?->hasGeneratedConversion('share') ? $media->getUrl('share') : null;
+    }
+
     public function imageUrl(string $size = 'medium'): ?string
     {
         $media = $this->getFirstMedia('images');
@@ -244,6 +258,12 @@ class Artwork extends Model implements HasMedia
     public function artist(): BelongsTo
     {
         return $this->belongsTo(ArtistProfile::class, 'artist_profile_id');
+    }
+
+    /** The shop address of this artwork (relative, so it works on any host). */
+    public function publicUrl(bool $absolute = true): string
+    {
+        return route('artworks.show', $this->slug, $absolute);
     }
 
     /** The team member who made the last review decision. */

@@ -27,6 +27,7 @@ class ArtworkResource extends JsonResource
             // Bangla text on Bangla pages when the artist wrote it, else English.
             'title' => $this->translated('title'),
             'slug' => $this->slug,
+            'url' => $this->slug ? route('artworks.show', $this->slug, false) : null,
             'description' => $this->translated('description'),
             'kind' => $this->kind,
             'surface' => $this->surface,

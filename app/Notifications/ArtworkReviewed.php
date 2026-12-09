@@ -34,7 +34,7 @@ class ArtworkReviewed extends Notification implements ShouldQueue
             ArtworkReview::APPROVED => $mail->subject(__('":title" is now on sale', ['title' => $title]))
                 ->line(__('Good news: your artwork ":title" has been approved and is now in the shop.', ['title' => $title]))
                 ->when(filled($this->message), fn ($m) => $m->line(__('A note from our team:'))->line($this->message))
-                ->action(__('See it in the shop'), route('items.show', $this->artwork->id)),
+                ->action(__('See it in the shop'), $this->artwork->publicUrl()),
             ArtworkReview::CHANGES => $mail->subject(__('Please change a few things in ":title"', ['title' => $title]))
                 ->line(__('Our team looked at ":title" and asks for some changes before it can go on sale:', ['title' => $title]))
                 ->line($this->message ?? '')

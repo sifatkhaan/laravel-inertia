@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Http\Resources\ArtworkResource;
 use App\Models\Artwork;
 use App\Models\Review;
+use App\Support\Seo;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -28,11 +29,20 @@ class ArtworkController extends Controller
 
     private const LIST_WITH = ['mainVariant', 'media', 'artist.media', 'artist.user.media'];
 
-    public function show(Request $request, int $artwork)
+    /** Old /items/{id} links: a permanent move to the slug address. Unpublished work stays "not found". */
+    public function legacy(int $artwork)
+    {
+        $slug = Artwork::published()->whereKey($artwork)->value('slug');
+        abort_unless($slug, 404);
+
+        return redirect()->route('artworks.show', $slug, 301);
+    }
+
+    public function show(Request $request, string $slug)
     {
         $artwork = Artwork::published()
             ->with(['category.parent', 'materials', 'tags', 'artist.media', 'artist.user.media', 'mainVariant', 'media'])
-            ->findOrFail($artwork);
+            ->where('slug', $slug)->firstOrFail();
         $artist = $artwork->artist;
         $user = $request->user();
 
@@ -60,7 +70,7 @@ class ArtworkController extends Controller
             'reviews' => $this->reviews($artwork),
             'moreByArtist' => ArtworkResource::collection($more)->resolve(),
             'similar' => ArtworkResource::collection($this->similar($artwork))->resolve(),
-        ]);
+        ])->withViewData('seo', Seo::artwork($artwork));
     }
 
     /** Published reviews; the buyer's name is shortened ("Nila R.") so nobody's full name is shown. */

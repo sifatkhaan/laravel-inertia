@@ -198,7 +198,7 @@ class ArtworkObjectMediaTest extends TestCase
 
         // The shop gets the frames once approved.
         $artwork->fresh()->forceFill(['status' => ArtworkStatus::Approved, 'published_at' => now()])->save();
-        $this->get("/items/{$artwork->id}")->assertOk()
+        $this->get("/art/{$artwork->slug}")->assertOk()
             ->assertInertia(fn ($page) => $page->has('item.spin', 12)->where('item.model_url', null));
     }
 

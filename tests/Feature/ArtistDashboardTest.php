@@ -135,11 +135,11 @@ class ArtistDashboardTest extends TestCase
         $profile = $this->artist();
         $artwork = Artwork::factory()->published()->create(['artist_profile_id' => $profile->id]);
 
-        $this->get('/items/' . $artwork->id)->assertOk()
+        $this->get('/art/' . $artwork->slug)->assertOk()
             ->assertInertia(fn (Assert $page) => $page->where('item.artist.url', '/artists/' . $profile->slug));
 
         $profile->forceFill(['status' => ArtistStatus::Suspended])->save();
-        $this->get('/items/' . $artwork->id)->assertNotFound();
+        $this->get('/art/' . $artwork->slug)->assertNotFound();
         $this->get('/')->assertInertia(fn (Assert $page) => $page->where('hero', null)->has('artworks', 0));
     }
 

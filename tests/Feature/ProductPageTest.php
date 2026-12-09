@@ -36,12 +36,12 @@ class ProductPageTest extends TestCase
         $waiting = $this->artwork($artist, 'Waiting', ['status' => ArtworkStatus::PendingReview, 'published_at' => null]);
         $live = $this->artwork($artist, 'Live');
 
-        $this->get("/items/{$draft->id}")->assertNotFound();
-        $this->get("/items/{$waiting->id}")->assertNotFound();
-        $this->get("/items/{$live->id}")->assertOk();
+        $this->get("/art/{$draft->slug}")->assertNotFound();
+        $this->get("/art/{$waiting->slug}")->assertNotFound();
+        $this->get("/art/{$live->slug}")->assertOk();
 
         $artist->forceFill(['status' => ArtistStatus::Suspended])->save();
-        $this->get("/items/{$live->id}")->assertNotFound();
+        $this->get("/art/{$live->slug}")->assertNotFound();
     }
 
     public function test_the_page_has_details_the_artist_card_more_by_the_artist_and_similar_work(): void
@@ -60,7 +60,7 @@ class ProductPageTest extends TestCase
         $alike->tags()->attach($folk);
         $this->artwork($rafi, 'Sculpture by Rafi', ['kind' => 'sculpture', 'category_id' => Category::create(['name' => 'Other', 'slug' => 'other'])->id]);
 
-        $this->get("/items/{$main->id}")->assertOk()->assertInertia(fn ($page) => $page->component('ItemShow')
+        $this->get("/art/{$main->slug}")->assertOk()->assertInertia(fn ($page) => $page->component('ItemShow')
             ->where('item.title', 'Boat song')
             ->where('item.story', 'Painted on the Surma at dawn.')
             ->where('item.year_created', 2024)
@@ -82,8 +82,8 @@ class ProductPageTest extends TestCase
         $fan = User::factory()->customer()->create();
 
         $this->actingAs($fan)->post('/artists/nila-rahman/follow')->assertRedirect();
-        $this->get("/items/{$artwork->id}")->assertInertia(fn ($page) => $page->where('artistCard.following', true)->where('artistCard.followers', 1)->where('artistCard.is_self', false));
-        $this->actingAs($artist->user)->get("/items/{$artwork->id}")->assertInertia(fn ($page) => $page->where('artistCard.is_self', true));
+        $this->get("/art/{$artwork->slug}")->assertInertia(fn ($page) => $page->where('artistCard.following', true)->where('artistCard.followers', 1)->where('artistCard.is_self', false));
+        $this->actingAs($artist->user)->get("/art/{$artwork->slug}")->assertInertia(fn ($page) => $page->where('artistCard.is_self', true));
     }
 
     public function test_only_published_reviews_show_with_a_short_name(): void
@@ -95,7 +95,7 @@ class ProductPageTest extends TestCase
             ['artwork_id' => $artwork->id, 'user_id' => $buyer->id, 'rating' => 1, 'title' => 'Spam', 'body' => 'Buy cheap pills', 'status' => 'pending', 'created_at' => now(), 'updated_at' => now()],
         ]);
 
-        $this->get("/items/{$artwork->id}")->assertInertia(fn ($page) => $page->has('reviews', 1)
+        $this->get("/art/{$artwork->slug}")->assertInertia(fn ($page) => $page->has('reviews', 1)
             ->where('reviews.0.name', 'Farhana C.')->where('reviews.0.title', 'Beautiful')->missing('reviews.0.user_id'))
             ->assertDontSee('Farhana Akter Chowdhury')->assertDontSee($buyer->email);
         $this->assertSame('Rafi', ArtworkController::shortName('Rafi'));
@@ -110,11 +110,11 @@ class ProductPageTest extends TestCase
         $artwork = $this->artwork($artist, 'Boat song');
         $updated = $artwork->fresh()->updated_at;
 
-        $this->get("/items/{$artwork->id}");
-        $this->get("/items/{$artwork->id}");
+        $this->get("/art/{$artwork->slug}");
+        $this->get("/art/{$artwork->slug}");
         $this->assertSame(1, $artwork->fresh()->views_count);
 
-        $this->actingAs($artist->user)->withSession([])->get("/items/{$artwork->id}");
+        $this->actingAs($artist->user)->withSession([])->get("/art/{$artwork->slug}");
         $this->assertSame(1, $artwork->fresh()->views_count);
         $this->assertEquals($updated, $artwork->fresh()->updated_at); // only the counter changes
     }

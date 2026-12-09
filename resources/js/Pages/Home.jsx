@@ -38,7 +38,7 @@ export default function Home({ hero, artworks = [] }) {
             </div>
           </div>
           {hero && (
-            <Link href={`/items/${hero.id}`} className='group'>
+            <Link href={hero.url ?? `/items/${hero.id}`} className='group'>
               <div className='overflow-hidden rounded-md bg-paper-200 shadow-lift'>
                 <ArtImage src={hero.image_url} alt={hero.title} className='max-h-[55vh] md:max-h-[70vh] w-full object-cover transition duration-400 group-hover:scale-[1.02]' />
               </div>

@@ -37,7 +37,7 @@ class DemoDataSeederTest extends TestCase
         \Illuminate\Support\Facades\Queue::assertPushed(\App\Jobs\ProcessArtworkVideo::class);
         $this->assertStringContainsString('.webp', $artwork->imageUrl());
         $this->assertSame(12, \Spatie\MediaLibrary\MediaCollections\Models\Media::where('collection_name', 'images')->count());
-        $this->get("/items/{$artwork->id}")->assertOk()->assertSee('Tree Root');
+        $this->get("/art/{$artwork->slug}")->assertOk()->assertSee('Tree Root');
         $this->get("/category/{$artwork->category->parent_id}")->assertOk()->assertSee('Tree Root');
     }
 }

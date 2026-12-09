@@ -90,7 +90,7 @@ class ActivityLogController extends Controller
             'id' => $activity->subject_id,
             'name' => $name,
             // Link to the public page where there is one.
-            'url' => $model instanceof Artwork ? "/items/{$model->id}" : null,
+            'url' => $model instanceof Artwork ? $model->publicUrl(false) : null,
         ];
     }
 

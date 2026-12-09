@@ -7,6 +7,7 @@ use App\Http\Resources\ArtworkResource;
 use App\Models\ArtistProfile;
 use App\Models\Artwork;
 use App\Support\Bangladesh;
+use App\Support\Seo;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -48,7 +49,13 @@ class ArtistPageController extends Controller
             'artworks' => ArtworkResource::collection($artworks)->response()->getData(true),
             'following' => $user ? $artist->followers()->whereKey($user->id)->exists() : false,
             'isOwn' => $user?->id === $artist->user_id,
-        ]);
+        ])->withViewData('seo', Seo::make([
+            'title' => $artist->display_name,
+            'description' => Seo::text($artist->bio) ?: __(':name: original art by artists from Bangladesh, delivered to your door.', ['name' => $artist->display_name]),
+            'image' => $artist->publicPhotoUrl() ?? $artworks->first()?->imageUrl('large'),
+            'url' => route('artists.show', $artist->slug),
+            'type' => 'profile',
+        ]));
     }
 
     public function follow(Request $request, string $slug)

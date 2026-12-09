@@ -258,9 +258,8 @@ export default function ItemShow({ item, artistCard, delivery, reviews = [], mor
 
     return (
         <Container className='py-8 md:py-12'>
-            <Head title={item.title}>
-                <meta name='description' content={(item.description ?? '').slice(0, 160)} />
-            </Head>
+            {/* Description, link preview and product data come from the server (App\Support\Seo). */}
+            <Head title={item.title} />
             <nav aria-label={t('Breadcrumb')} className='mb-6 text-sm text-ink-muted'>
                 <ol className='flex flex-wrap items-center gap-1'>
                     {crumbs.map(([href, label], i) => (
