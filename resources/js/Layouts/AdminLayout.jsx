@@ -9,6 +9,7 @@ import {
   TeamOutlined,
   FileAddOutlined,
   VideoCameraOutlined,
+  WalletOutlined,
 } from '@ant-design/icons';
 import { Link, usePage } from "@inertiajs/react";
 import { can, PERMISSIONS } from '../lib/permissions';
@@ -35,6 +36,8 @@ function AdminLayout({ children }) {
       { key: '/admin/settings/commission', icon: <PercentageOutlined />, label: <Link href='/admin/settings/commission'>{t('Commission rules')}</Link> },
     can(auth?.user, PERMISSIONS.MANAGE_SETTINGS) &&
       { key: '/admin/settings/shipping', icon: <CarOutlined />, label: <Link href='/admin/settings/shipping'>{t('Delivery charges')}</Link> },
+    can(auth?.user, PERMISSIONS.MANAGE_SETTINGS) &&
+      { key: '/admin/settings/payments', icon: <WalletOutlined />, label: <Link href='/admin/settings/payments'>{t('Payment settings')}</Link> },
     can(auth?.user, PERMISSIONS.VIEW_ACTIVITY_LOG) &&
       { key: '/admin/activity', icon: <HistoryOutlined />, label: <Link href='/admin/activity'>{t('Activity log')}</Link> },
     { key: '/admin/design', icon: <BgColorsOutlined />, label: <Link href='/admin/design'>{t('Design system')}</Link> },

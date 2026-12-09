@@ -19,7 +19,7 @@ const EMPTY = {
 function AddressForm({ address, divisions, onDone }) {
     const { t } = useT();
     const { auth } = usePage().props;
-    const returnTo = new URLSearchParams(window.location.search).get('return') === 'cart' ? 'cart' : null;
+    const returnTo = ['cart', 'checkout'].find((v) => v === new URLSearchParams(window.location.search).get('return')) ?? null;
     const form = useForm(address
         ? Object.fromEntries(Object.keys(EMPTY).map((key) => [key, address[key] ?? EMPTY[key]]))
         : { ...EMPTY, recipient_name: auth?.user?.name ?? '', phone: auth?.user?.phone ?? '' });

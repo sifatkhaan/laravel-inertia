@@ -5,6 +5,7 @@ use App\Http\Controllers\Admin\ActivityLogController;
 use App\Http\Controllers\Admin\ArtistController as AdminArtistProfileController;
 use App\Http\Controllers\Admin\CommissionSettingsController;
 use App\Http\Controllers\Admin\CouponController;
+use App\Http\Controllers\Admin\PaymentSettingsController;
 use App\Http\Controllers\Admin\ShippingSettingsController;
 use App\Http\Controllers\Admin\ArtworkController as AdminArtworkController;
 use App\Http\Controllers\Admin\ArtworkReviewController as AdminArtworkReviewController;
@@ -28,6 +29,7 @@ use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\SellController;
 use App\Http\Controllers\AddressController;
 use App\Http\Controllers\CartController;
+use App\Http\Controllers\CheckoutController;
 use App\Http\Controllers\SearchController;
 use App\Http\Controllers\ShopController;
 use App\Http\Controllers\WishlistController;
@@ -196,6 +198,9 @@ Route::middleware(['auth', 'admin'])->group(function () {
         // Delivery charges (step 3.2).
         Route::get('/admin/settings/shipping', [ShippingSettingsController::class, 'edit'])->name('admin.settings.shipping');
         Route::put('/admin/settings/shipping', [ShippingSettingsController::class, 'update'])->middleware('throttle:10,1,admin-shipping')->name('admin.settings.shipping.update');
+        // Where customers send bKash/Nagad, and the cash-on-delivery limit (step 3.3).
+        Route::get('/admin/settings/payments', [PaymentSettingsController::class, 'edit'])->name('admin.settings.payments');
+        Route::put('/admin/settings/payments', [PaymentSettingsController::class, 'update'])->middleware('throttle:10,1,admin-payments')->name('admin.settings.payments.update');
     });
 
     Route::middleware('permission:' . Permission::ManageCoupons->value)->group(function () {
@@ -246,6 +251,12 @@ Route::middleware('auth')->group(function () {
         Route::patch('/addresses/{address}/default', [AddressController::class, 'makeDefault'])->whereNumber('address')->name('addresses.default');
         Route::delete('/addresses/{address}', [AddressController::class, 'destroy'])->whereNumber('address')->name('addresses.destroy');
     });
+});
+// Checkout and the order page (step 3.3): signed-in, verified customers; each sees only their own orders.
+Route::middleware(['auth', 'verified'])->group(function () {
+    Route::get('/checkout', [CheckoutController::class, 'show'])->name('checkout');
+    Route::post('/checkout', [CheckoutController::class, 'store'])->middleware('throttle:10,1')->name('checkout.store');
+    Route::get('/orders/{number}', [CheckoutController::class, 'order'])->where('number', 'ART-\d{4}-\d{5,}')->name('orders.show');
 });
 // Saved artworks (step 3.1): signed-in visitors only.
 Route::middleware('auth')->group(function () {

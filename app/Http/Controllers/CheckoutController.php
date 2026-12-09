@@ -1,0 +1,135 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\Address;
+use App\Models\Order;
+use App\Services\CartService;
+use App\Services\Checkout;
+use App\Support\Bangladesh;
+use App\Support\Phone;
+use App\Support\Seo;
+use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
+
+/**
+ * Checkout and the order page (step 3.3). Signed-in, verified customers only, so every order has an
+ * account and an email behind it (fewer fake cash-on-delivery orders). The order page shows only the
+ * customer's own orders.
+ */
+class CheckoutController extends Controller
+{
+    private const ADDRESS_KEY = 'checkout.address';
+
+    public function __construct(private CartService $carts)
+    {
+    }
+
+    public function show(Request $request)
+    {
+        $user = $request->user();
+        $cart = $this->carts->current($request);
+        $addresses = $user->addresses()->orderByDesc('is_default')->latest('id')->get();
+
+        if ($request->filled('address') && $addresses->contains('id', (int) $request->query('address'))) {
+            $request->session()->put(self::ADDRESS_KEY, (int) $request->query('address'));
+        }
+        $chosen = $addresses->firstWhere('id', $request->session()->get(self::ADDRESS_KEY)) ?? $addresses->first();
+        $summary = $this->carts->summary($cart, $chosen?->district);
+
+        if ($summary['count'] === 0) {
+            return redirect()->route('cart.index');
+        }
+        if ($summary['lines']->contains('available', false)) {
+            return redirect()->route('cart.index')->withErrors(['cart' => __('Remove the unavailable artworks first.')]);
+        }
+        $codLimit = Checkout::codLimit();
+
+        return inertia('Checkout', [
+            'cart' => $summary,
+            'addresses' => $addresses->map(fn (Address $a) => $a->only('id', 'label', 'recipient_name', 'phone', 'district', 'upazila', 'area', 'address_line', 'postcode', 'is_default')
+                + ['district_name' => Bangladesh::districtName($a->district), 'division_name' => Bangladesh::divisionName($a->division)])->values(),
+            'addressId' => $chosen?->id,
+            'numbers' => Checkout::paymentNumbers(),
+            'codLimit' => $codLimit,
+            'codAllowed' => $codLimit === null || $summary['total'] <= $codLimit,
+            'noteMax' => Checkout::NOTE_MAX,
+        ])->withViewData('seo', Seo::make(['title' => __('Checkout'), 'noindex' => true]));
+    }
+
+    public function store(Request $request, Checkout $checkout)
+    {
+        $user = $request->user();
+        $request->merge([
+            'transaction_id' => strtoupper(preg_replace('/\s+/', '', (string) $request->input('transaction_id'))) ?: null,
+            'sender_number' => Phone::normalize($request->input('sender_number')) ?? $request->input('sender_number'),
+        ]);
+        $manual = fn () => $request->input('method') !== 'cod';
+        $data = $request->validate([
+            'address_id' => ['required', 'integer'],
+            'method' => ['required', Rule::in(Checkout::METHODS)],
+            'transaction_id' => [Rule::requiredIf($manual), 'nullable', 'regex:/^[A-Z0-9]{8,20}$/', Rule::unique('payments', 'transaction_id')],
+            'sender_number' => [Rule::requiredIf($manual), 'nullable', 'regex:' . Phone::PATTERN],
+            'note' => ['nullable', 'string', 'max:' . Checkout::NOTE_MAX],
+            'expected_total' => ['required', 'numeric', 'min:0', 'max:100000000'],
+        ], [
+            'transaction_id.required' => __('Enter the Transaction ID from the payment message.'),
+            'transaction_id.regex' => __('A Transaction ID has 8 to 20 letters and numbers, like 9BX4K2M7QA.'),
+            'transaction_id.unique' => __('This Transaction ID has already been used.'),
+            'sender_number.required' => __('Enter the number you sent the money from.'),
+            'sender_number.regex' => __('Enter a Bangladeshi mobile number, like 01712345678.'),
+        ]);
+        $address = $user->addresses()->find($data['address_id']);
+        if (!$address) {
+            return back()->withErrors(['address_id' => __('Choose a delivery address.')]);
+        }
+        $cart = $this->carts->current($request);
+        if (!$cart) {
+            return redirect()->route('cart.index');
+        }
+        $order = $checkout->place($user, $cart, $address, $data);
+        $request->session()->forget(self::ADDRESS_KEY);
+
+        return redirect()->route('orders.show', $order->number)->with('placed', true);
+    }
+
+    public function order(Request $request, string $number)
+    {
+        $order = $request->user()->orders()->where('number', $number)
+            ->with(['items.variant.artwork.media', 'shipments.artist', 'payments'])->firstOrFail();
+        $payment = $order->payments->sortByDesc('id')->first();
+        $method = $order->payment_method;
+
+        return inertia('OrderPlaced', [
+            'order' => [
+                'number' => $order->number,
+                'placed_at' => $order->placed_at?->toIso8601String(),
+                'status' => $order->status->value,
+                'payment_status' => $order->payment_status->value,
+                'payment_method' => $method,
+                'subtotal' => (float) $order->subtotal,
+                'gift_wrap_total' => (float) $order->gift_wrap_total,
+                'shipping_total' => (float) $order->shipping_total,
+                'grand_total' => (float) $order->grand_total,
+                'transaction_id' => $payment?->transaction_id,
+                'address' => $order->shipping_address + ['district_name' => Bangladesh::districtName($order->shipping_address['district'] ?? null)],
+                'note' => $order->note,
+                'parcels' => $order->shipments->map(fn ($s) => [
+                    'artist' => $s->artist?->display_name,
+                    'charge' => (float) $s->shipping_fee + (float) $s->packaging_fee,
+                    'items' => $order->items->where('shipment_id', $s->id)->map(fn ($i) => [
+                        // The name in the page language while the artwork exists; the frozen copy otherwise.
+                        'title' => $i->variant?->artwork
+                            ? trim($i->variant->artwork->translated('title') . ($i->variant->label ? ' — ' . __($i->variant->label) : ''))
+                            : $i->title,
+                        'quantity' => $i->quantity,
+                        'line_total' => (float) $i->line_total,
+                        'image_url' => $i->variant?->artwork?->imageUrl('thumb'),
+                    ])->values(),
+                ])->values(),
+            ],
+            'placed' => (bool) $request->session()->get('placed'),
+            'number' => in_array($method, ['manual_bkash', 'manual_nagad'], true) ? Checkout::paymentNumbers()[$method] : null,
+        ])->withViewData('seo', Seo::make(['title' => __('Order :number', ['number' => $order->number]), 'noindex' => true]));
+    }
+}

@@ -152,11 +152,13 @@ function DeliveryRows({ cart }) {
 export default function Cart({ cart, recent = [], destination = null, addresses = [], districts = [] }) {
     const { t, n } = useT();
     const blocked = cart.lines.some((line) => !line.available);
+    const { errors } = usePage().props;
 
     return (
         <Container className='py-10 md:py-14'>
             <Head title={t('Your cart')} />
             <h1 className='mb-8 border-b border-paper-300 pb-6 text-4xl font-semibold md:text-5xl'>{t('Your cart')}</h1>
+            <Alert tone='danger' className='mb-6'>{errors?.cart}</Alert>
 
             {cart.lines.length === 0 ? (
                 <div className='flex flex-col items-center py-12 text-center'>
@@ -186,10 +188,12 @@ export default function Cart({ cart, recent = [], destination = null, addresses 
                                 <dt>{t('Total')}</dt><dd><Price amount={cart.total} className='text-xl' /></dd>
                             </div>
                         </dl>
-                        <Button size='lg' block className='mt-6' disabled>{t('Checkout')}</Button>
-                        <p className='mt-3 text-center text-xs text-ink-muted'>
-                            {blocked ? t('Remove the unavailable artworks first.') : t('Checkout opens soon. Your cart is kept for you.')}
-                        </p>
+                        {blocked ? (
+                            <Button size='lg' block className='mt-6' disabled>{t('Checkout')}</Button>
+                        ) : (
+                            <Button size='lg' block className='mt-6' href='/checkout'>{t('Checkout')}</Button>
+                        )}
+                        {blocked && <p className='mt-3 text-center text-xs text-ink-muted'>{t('Remove the unavailable artworks first.')}</p>}
                         <Link href='/shop' className='mt-4 block text-center text-sm text-sage-700 underline'>{t('Continue shopping')}</Link>
                     </aside>
                 </div>

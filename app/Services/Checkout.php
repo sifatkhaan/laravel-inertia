@@ -1,0 +1,195 @@
+<?php
+
+namespace App\Services;
+
+use App\Enums\OrderPaymentStatus;
+use App\Enums\OrderStatus;
+use App\Enums\PaymentStatus;
+use App\Enums\ShipmentStatus;
+use App\Models\Address;
+use App\Models\Artwork;
+use App\Models\ArtworkVariant;
+use App\Models\Cart;
+use App\Models\Order;
+use App\Models\Setting;
+use App\Models\User;
+use App\Support\Phone;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
+
+/**
+ * Turns a cart into an order (step 3.3). Cash on delivery, or bKash/Nagad sent by hand to the shop's number
+ * with the Transaction ID typed in (an admin checks it against the statement before the order goes ahead).
+ *
+ * Everything is worked out again here, inside one database transaction, with the cart and every variant
+ * locked: prices, stock, delivery and commission come from the database, never from the browser. The
+ * browser only sends the total it showed, so a price that changed in between stops the order instead of
+ * charging something the customer didn't see. Stock is taken at this moment, so two people can't buy the
+ * same original.
+ */
+class Checkout
+{
+    public const METHODS = ['cod', 'manual_bkash', 'manual_nagad'];
+
+    /** Shown until an admin enters the real numbers. 010 is not a mobile prefix in Bangladesh, so no money can reach it. */
+    public const DEMO_NUMBER = '01000000000';
+
+    public const NOTE_MAX = 500;
+
+    public function __construct(private Shipping $shipping, private Commission $commission)
+    {
+    }
+
+    /** bKash and Nagad numbers to send money to; `demo` while the real ones are not set. */
+    public static function paymentNumbers(): array
+    {
+        $numbers = [];
+        foreach (['manual_bkash' => 'payment.manual_bkash_number', 'manual_nagad' => 'payment.manual_nagad_number'] as $method => $key) {
+            $number = Setting::get($key);
+            $real = is_string($number) && Phone::isValid($number);
+            $numbers[$method] = ['number' => $real ? $number : self::DEMO_NUMBER, 'demo' => !$real];
+        }
+
+        return $numbers;
+    }
+
+    public static function codLimit(): ?float
+    {
+        $limit = Setting::get('order.cod_max_amount');
+
+        return is_numeric($limit) ? (float) $limit : null;
+    }
+
+    /**
+     * @param  array{method: string, transaction_id?: ?string, sender_number?: ?string, note?: ?string, expected_total: float|string}  $input
+     */
+    public function place(User $user, Cart $cart, Address $address, array $input): Order
+    {
+        abort_unless($address->user_id === $user->id && $cart->user_id === $user->id, 403);
+        $zone = Shipping::zoneFor($address->district);
+        if (!$zone) {
+            throw ValidationException::withMessages(['address_id' => __('Choose a delivery address.')]);
+        }
+
+        return DB::transaction(function () use ($user, $cart, $address, $input, $zone) {
+            Cart::whereKey($cart->id)->lockForUpdate()->first();
+            $items = $cart->items()->oldest('id')->get();
+            if ($items->isEmpty()) {
+                throw ValidationException::withMessages(['cart' => __('Your cart is empty.')]);
+            }
+
+            $variants = ArtworkVariant::whereIn('id', $items->pluck('artwork_variant_id'))->lockForUpdate()->get()->keyBy('id');
+            $artworks = Artwork::published()->with('artist')->whereIn('id', $variants->pluck('artwork_id'))->get()->keyBy('id');
+            $giftFee = (float) Setting::get('order.gift_wrap_fee', 0);
+            $defaultWeight = Shipping::defaultWeight();
+
+            $lines = [];
+            foreach ($items as $item) {
+                $variant = $variants->get($item->artwork_variant_id);
+                $artwork = $variant ? $artworks->get($variant->artwork_id) : null;
+                if (!$artwork || !$variant->is_active || $variant->stock < 1 || !$artwork->artist?->isApproved()) {
+                    throw ValidationException::withMessages(['cart' => __('Something in your cart is no longer available. Please check your cart.')]);
+                }
+                if ($item->quantity > $variant->stock) {
+                    throw ValidationException::withMessages(['cart' => __('Only :count left of “:title”. Please check your cart.', ['count' => $variant->stock, 'title' => $artwork->title])]);
+                }
+                if ($artwork->artist->user_id === $user->id) {
+                    throw ValidationException::withMessages(['cart' => __('You can\'t buy your own artwork.')]);
+                }
+                $lines[] = compact('item', 'variant', 'artwork');
+            }
+
+            // One shipment per artist, priced like the cart shows it.
+            $groups = collect($lines)->groupBy(fn ($l) => $l['artwork']->artist_profile_id);
+            $parcels = $groups->map(function ($group) use ($zone, $defaultWeight) {
+                $weight = $group->sum(fn ($l) => ((float) $l['artwork']->weight_kg ?: $defaultWeight) * $l['item']->quantity);
+                $fragile = $group->contains(fn ($l) => (bool) $l['artwork']->is_fragile);
+
+                return ['fragile' => $fragile] + $this->shipping->parcel($zone, round($weight, 2), $fragile);
+            });
+
+            $subtotal = round(collect($lines)->sum(fn ($l) => $l['variant']->price * $l['item']->quantity), 2);
+            $giftWrap = round(collect($lines)->filter(fn ($l) => $l['item']->gift_wrap)->sum(fn ($l) => $l['item']->quantity) * $giftFee, 2);
+            $shippingTotal = round($parcels->sum('total'), 2);
+            $grand = round($subtotal + $giftWrap + $shippingTotal, 2);
+
+            if (abs($grand - (float) $input['expected_total']) > 0.009) {
+                throw ValidationException::withMessages(['total' => __('The total has changed (a price, stock or delivery charge changed). Please check it and place the order again.')]);
+            }
+            $method = $input['method'];
+            if ($method === 'cod' && ($limit = self::codLimit()) !== null && $grand > $limit) {
+                throw ValidationException::withMessages(['method' => __('Cash on delivery is for orders up to :amount. Please pay with bKash or Nagad.', ['amount' => number_format($limit)])]);
+            }
+
+            $order = Order::create([
+                'number' => 'NEW-' . bin2hex(random_bytes(8)),
+                'user_id' => $user->id,
+                'email' => $user->email,
+                'phone' => $address->phone,
+                'status' => OrderStatus::Pending,
+                'payment_status' => $method === 'cod' ? OrderPaymentStatus::CodPending : OrderPaymentStatus::Unpaid,
+                'payment_method' => $method,
+                'subtotal' => $subtotal,
+                'gift_wrap_total' => $giftWrap,
+                'shipping_total' => $shippingTotal,
+                'grand_total' => $grand,
+                'shipping_address' => $address->toSnapshot() + ['zone' => $zone],
+                'note' => $input['note'] ?? null,
+                'placed_at' => now(),
+            ]);
+            $order->forceFill(['number' => sprintf('ART-%s-%05d', now()->format('ym'), $order->id)])->save();
+
+            $confirmHours = (int) Setting::get('order.confirm_hours', 48);
+            foreach ($groups as $artistId => $group) {
+                $parcel = $parcels[$artistId];
+                $shipment = $order->shipments()->create([
+                    'artist_profile_id' => $artistId,
+                    'status' => ShipmentStatus::Pending,
+                    'declared_value' => round($group->sum(fn ($l) => $l['variant']->price * $l['item']->quantity), 2),
+                    'is_fragile' => $parcel['fragile'],
+                    'packaging_fee' => $parcel['fragile_surcharge'],
+                    'shipping_fee' => $parcel['fee'],
+                    'confirm_by' => now()->addHours($confirmHours),
+                ]);
+                foreach ($group as $l) {
+                    $qty = $l['item']->quantity;
+                    $cut = $this->commission->forSale($l['artwork']->artist, $l['variant']->price);
+                    $lineTotal = round($l['variant']->price * $qty, 2);
+                    $commission = round((float) $cut['commission'] * $qty, 2);
+                    $order->items()->create([
+                        'shipment_id' => $shipment->id,
+                        'artwork_variant_id' => $l['variant']->id,
+                        'artist_profile_id' => $artistId,
+                        'title' => trim($l['artwork']->title . ($l['variant']->label ? ' — ' . $l['variant']->label : '')),
+                        'unit_price' => $l['variant']->price,
+                        'quantity' => $qty,
+                        'line_total' => $lineTotal,
+                        'gift_wrap_fee' => $l['item']->gift_wrap ? round($giftFee * $qty, 2) : 0,
+                        'commission_rate' => $cut['rate'],
+                        'commission_amount' => $commission,
+                        'artist_earning' => round($lineTotal - $commission, 2),
+                    ]);
+                    // Taken now, so nobody else can buy the same piece.
+                    $l['variant']->decrement('stock', $qty);
+                    $l['variant']->increment('editions_sold', $qty);
+                    $l['artwork']->increment('sold_count', $qty);
+                }
+                $shipment->statusHistory()->create(['to_status' => ShipmentStatus::Pending->value, 'changed_by' => $user->id]);
+            }
+
+            $order->payments()->create([
+                'gateway' => $method,
+                'transaction_id' => $method === 'cod' ? null : $input['transaction_id'],
+                'sender_number' => $method === 'cod' ? null : $input['sender_number'],
+                'amount' => $grand,
+                'status' => PaymentStatus::Initiated,
+            ]);
+            $order->statusHistory()->create(['to_status' => OrderStatus::Pending->value, 'changed_by' => $user->id,
+                'note' => $method === 'cod' ? 'Cash on delivery' : 'Waiting for the payment to be checked']);
+            $cart->items()->delete();
+            $cart->touch();
+
+            return $order;
+        });
+    }
+}

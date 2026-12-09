@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\PaymentStatus;
+use App\Models\Concerns\RecordsActivity;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -10,6 +11,14 @@ use Illuminate\Database\Eloquent\Relations\MorphTo;
 
 class Payment extends Model
 {
+    use RecordsActivity;
+
+    /** Every payment change is in the activity log. */
+    protected function activityAttributes(): array
+    {
+        return ['gateway', 'status', 'amount', 'transaction_id', 'verified_by'];
+    }
+
     protected $guarded = ['id'];
 
     protected $hidden = ['gateway_payload'];

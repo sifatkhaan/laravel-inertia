@@ -121,13 +121,14 @@ class AddressController extends Controller
         return $data;
     }
 
-    /** After saving from the cart, go back to the cart with the new address chosen. */
+    /** After saving from the cart or checkout, go back there with the new address chosen. */
     private function back(Request $request, string $message)
     {
-        if ($request->input('return') === 'cart') {
+        $to = ['cart' => 'cart.index', 'checkout' => 'checkout'][$request->input('return')] ?? null;
+        if ($to) {
             $latest = $request->user()->addresses()->latest('updated_at')->latest('id')->first();
 
-            return redirect()->route('cart.index', ['address' => $latest?->id])->with('success', $message);
+            return redirect()->route($to, ['address' => $latest?->id])->with('success', $message);
         }
 
         return back()->with('success', $message);

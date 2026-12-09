@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\OrderPaymentStatus;
 use App\Enums\OrderStatus;
+use App\Models\Concerns\RecordsActivity;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -11,6 +12,14 @@ use Illuminate\Database\Eloquent\Relations\MorphMany;
 
 class Order extends Model
 {
+    use RecordsActivity;
+
+    /** Order and payment status changes are in the activity log (not the address). */
+    protected function activityAttributes(): array
+    {
+        return ['status', 'payment_status', 'payment_method', 'grand_total'];
+    }
+
     protected $guarded = ['id'];
 
     protected function casts(): array
