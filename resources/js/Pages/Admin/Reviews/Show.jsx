@@ -241,6 +241,8 @@ export default function ReviewShow({ artwork, artist, copies, history }) {
               { key: 'kind', label: t('Kind of work'), children: t(KIND_LABELS[artwork.kind] ?? artwork.kind ?? '—') },
               { key: 'surface', label: t('Surface'), children: artwork.surface ? t(SURFACES[artwork.surface] ?? artwork.surface) : '—' },
               { key: 'materials', label: t('Medium'), children: artwork.materials.length ? artwork.materials.join(', ') : '—' },
+              { key: 'style', label: t('Style'), children: artwork.styles.length ? artwork.styles.join(', ') : '—' },
+              { key: 'subject', label: t('Subject'), children: artwork.subjects.length ? artwork.subjects.join(', ') : '—' },
               { key: 'size', label: t('Size'), children: size ? `${size} ${unit}` : '—' },
               { key: 'weight', label: t('Weight'), children: artwork.weight_kg ? `${n(Number(artwork.weight_kg))} ${t('kg')}` : '—' },
               { key: 'year', label: t('Year made'), children: artwork.year_created ? n(artwork.year_created, { useGrouping: false }) : '—' },

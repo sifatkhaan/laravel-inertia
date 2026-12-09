@@ -140,7 +140,7 @@ class MarketplaceSchemaTest extends TestCase
         $artist = $artwork->artist;
 
         $artwork->materials()->attach(Material::create(['name' => 'Ink', 'slug' => 'ink']));
-        $artwork->tags()->attach(Tag::create(['name' => 'Nature', 'slug' => 'nature', 'type' => 'subject']));
+        $artwork->tags()->attach(Tag::firstOrCreate(['slug' => 'nature'], ['name' => 'Nature', 'type' => 'subject']));
 
         $order = Order::create([
             'number' => 'ART-2612-00001', 'user_id' => $customer->id, 'phone' => '01700000001',

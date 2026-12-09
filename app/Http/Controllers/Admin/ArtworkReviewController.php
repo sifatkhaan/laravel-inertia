@@ -78,7 +78,7 @@ class ArtworkReviewController extends Controller
 
     public function show(Request $request, Artwork $artwork, Commission $commission, ArtworkImages $images)
     {
-        $artwork->load(['artist.user:id,name,email', 'category.parent', 'materials', 'mainVariant', 'media', 'reviewer:id,name']);
+        $artwork->load(['artist.user:id,name,email', 'category.parent', 'materials', 'tags', 'mainVariant', 'media', 'reviewer:id,name']);
         $artist = $artwork->artist;
         $price = $artwork->mainVariant?->price;
 
@@ -95,6 +95,8 @@ class ArtworkReviewController extends Controller
                 'kind' => $artwork->kind,
                 'surface' => $artwork->surface,
                 'materials' => $artwork->materials->map->translated('name')->values(),
+                'styles' => $artwork->tags->where('type', 'style')->map->translated('name')->values(),
+                'subjects' => $artwork->tags->where('type', 'subject')->map->translated('name')->values(),
                 'size' => ['width' => $artwork->width, 'height' => $artwork->height, 'depth' => $artwork->depth, 'unit' => $artwork->unit],
                 'weight_kg' => $artwork->weight_kg,
                 'year_created' => $artwork->year_created,

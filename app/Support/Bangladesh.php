@@ -57,6 +57,12 @@ class Bangladesh
         return array_keys(self::DIVISIONS[$division][1] ?? []);
     }
 
+    /** @return string[] every district key, for checking input */
+    public static function districts(): array
+    {
+        return array_merge(...array_map(fn ($division) => array_keys($division[1]), array_values(self::DIVISIONS)));
+    }
+
     public static function divisionName(?string $division): ?string
     {
         if (!isset(self::DIVISIONS[$division])) {

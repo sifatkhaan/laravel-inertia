@@ -42,6 +42,7 @@ export default function Layout({ children }) {
 
   const nav = [
     { href: '/', label: t('Home') },
+    { href: '/shop', label: t('Shop') },
     { href: '/blog-list', label: t('Journal') },
     { href: '/artists/join', label: t('Sell your art') },
     { href: '#', label: t('About') },
@@ -99,13 +100,13 @@ export default function Layout({ children }) {
           <Logo />
 
           <nav className='hidden items-center gap-7 lg:flex' aria-label={t('Main')}>
-            {navLink(nav[0])}
+            {nav.slice(0, 2).map((item) => navLink(item))}
             <Dropdown menu={categoryMenu} placement="bottom">
               <button type="button" className={`flex items-center gap-1 text-[0.95rem] ${url.startsWith('/category') ? 'text-ink font-semibold' : 'text-ink-muted hover:text-ink'}`}>
                 {t('Collections')} <FiChevronDown aria-hidden />
               </button>
             </Dropdown>
-            {nav.slice(1).map((item) => navLink(item))}
+            {nav.slice(2).map((item) => navLink(item))}
             {canCreateBlog && navLink(writeLink)}
           </nav>
 
@@ -136,7 +137,7 @@ export default function Layout({ children }) {
           <button type="button" onClick={() => setMenuOpen(false)} className='rounded p-2 text-2xl' aria-label={t('Close menu')}><FiX /></button>
         </div>
         <nav className='flex flex-col px-5 py-3' aria-label={t('Main')} onClick={(e) => e.target.closest('a') && setMenuOpen(false)}>
-          {navLink(nav[0], 'border-b border-paper-200 py-3')}
+          {nav.slice(0, 2).map((item) => navLink(item, 'border-b border-paper-200 py-3'))}
           <p className='eyebrow pt-5 pb-2'>{t('Collections')}</p>
           {categories.map((category) => (
             <Link key={category.id} href={`/category/${category.id}`} className='border-b border-paper-200 py-3 text-ink-muted hover:text-ink'>
@@ -144,7 +145,7 @@ export default function Layout({ children }) {
             </Link>
           ))}
           <div className='pt-4' />
-          {nav.slice(1).map((item) => navLink(item, 'border-b border-paper-200 py-3'))}
+          {nav.slice(2).map((item) => navLink(item, 'border-b border-paper-200 py-3'))}
           {canCreateBlog && navLink(writeLink, 'border-b border-paper-200 py-3')}
           <div className='flex flex-wrap gap-2 pt-6'>{accountActions}</div>
         </nav>

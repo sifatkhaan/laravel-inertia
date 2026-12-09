@@ -8,6 +8,7 @@ use App\Models\ArtistProfile;
 use App\Models\Artwork;
 use App\Models\Category;
 use App\Models\Material;
+use App\Models\Tag;
 use App\Services\ArtistAgreement;
 use App\Services\ArtworkImages;
 use App\Services\ArtworkModels;
@@ -32,6 +33,10 @@ use Spatie\MediaLibrary\MediaCollections\Models\Media;
 class ArtworkController extends Controller
 {
     private const PER_PAGE = 12;
+
+    private const MAX_STYLES = 2;
+
+    private const MAX_SUBJECTS = 3;
 
     /** List tabs: key => statuses. */
     private const TABS = [
@@ -89,6 +94,7 @@ class ArtworkController extends Controller
                 'price' => $validated['price'], 'compare_at_price' => $validated['compare_at_price'] ?? null,
             ]);
             $artwork->materials()->sync($validated['material_ids'] ?? []);
+            $this->syncTags($artwork, $validated);
 
             return $artwork;
         });
@@ -101,7 +107,7 @@ class ArtworkController extends Controller
     {
         $artist = $this->artist($request);
         $artwork = $this->find($artist, $artwork);
-        $artwork->load(['mainVariant', 'materials:id', 'media']);
+        $artwork->load(['mainVariant', 'materials:id', 'tags:id,type', 'media']);
         $price = $artwork->mainVariant?->price;
 
         return inertia('ArtistPanel/Artworks/Form', $this->formOptions() + [
@@ -125,6 +131,8 @@ class ArtworkController extends Controller
                 'kind' => $artwork->kind,
                 'surface' => $artwork->surface ?? '',
                 'material_ids' => $artwork->materials->pluck('id'),
+                'style_ids' => $artwork->tags->where('type', 'style')->pluck('id')->values(),
+                'subject_ids' => $artwork->tags->where('type', 'subject')->pluck('id')->values(),
                 'year_created' => $artwork->year_created,
                 'width' => $artwork->width !== null ? (float) $artwork->width : null,
                 'height' => $artwork->height !== null ? (float) $artwork->height : null,
@@ -171,6 +179,7 @@ class ArtworkController extends Controller
             if ($detailsMode) {
                 $artwork->fill($this->detailAttributes($validated))->save();
                 $artwork->materials()->sync($validated['material_ids'] ?? []);
+                $this->syncTags($artwork, $validated);
             }
 
             $variant = $artwork->variants()->where('type', 'original')->lockForUpdate()->first()
@@ -440,6 +449,10 @@ class ArtworkController extends Controller
             'surface' => ['nullable', Rule::in(Artwork::SURFACES)],
             'material_ids' => ['nullable', 'array', 'max:10'],
             'material_ids.*' => ['integer', 'distinct', 'exists:materials,id'],
+            'style_ids' => ['nullable', 'array', 'max:' . self::MAX_STYLES],
+            'style_ids.*' => ['integer', 'distinct', Rule::exists('tags', 'id')->where('type', 'style')],
+            'subject_ids' => ['nullable', 'array', 'max:' . self::MAX_SUBJECTS],
+            'subject_ids.*' => ['integer', 'distinct', Rule::exists('tags', 'id')->where('type', 'subject')],
             'year_created' => ['nullable', 'integer', 'min:1900', 'max:' . $year],
             'width' => ['required', 'numeric', 'min:1', 'max:10000'],
             'height' => ['required', 'numeric', 'min:1', 'max:10000'],
@@ -579,9 +592,13 @@ class ArtworkController extends Controller
                         ->all(),
                 ])->all(),
             'materials' => Material::orderBy('name')->get()->map(fn (Material $m) => ['value' => $m->id, 'label' => $name($m)])->all(),
+            'styles' => Tag::where('type', 'style')->orderBy('name')->get()->map(fn (Tag $tag) => ['value' => $tag->id, 'label' => $name($tag)])->all(),
+            'subjects' => Tag::where('type', 'subject')->orderBy('name')->get()->map(fn (Tag $tag) => ['value' => $tag->id, 'label' => $name($tag)])->all(),
             'kinds' => Artwork::KINDS,
             'surfaces' => Artwork::SURFACES,
             'limits' => [
+                'styles' => self::MAX_STYLES,
+                'subjects' => self::MAX_SUBJECTS,
                 'video_mb' => ArtworkVideos::MAX_MB,
                 'video_kinds' => ArtworkVideos::KINDS,
                 'model_mb' => ArtworkModels::MAX_MB,
@@ -609,5 +626,11 @@ class ArtworkController extends Controller
         }
 
         return $slug;
+    }
+
+    /** Style and subject tags help buyers find the work in the shop filters (step 2.6). */
+    private function syncTags(Artwork $artwork, array $validated): void
+    {
+        $artwork->tags()->sync([...($validated['style_ids'] ?? []), ...($validated['subject_ids'] ?? [])]);
     }
 }

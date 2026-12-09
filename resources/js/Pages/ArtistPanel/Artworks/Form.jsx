@@ -477,7 +477,31 @@ function Earning({ price }) {
   )
 }
 
-export default function ArtworkForm({ artwork, categories, materials, kinds, surfaces, limits, agreementCurrent }) {
+/** Pick up to `max` from a list of chips (materials, styles, subjects). */
+function ChipChoice({ legend, hint, options, value, onChange, max, error }) {
+  const full = max && value.length >= max
+  return (
+    <fieldset className='mb-4'>
+      <legend className='mb-1 block text-sm font-medium text-ink'>{legend}</legend>
+      {hint && <p className='mb-2 text-xs text-ink-muted'>{hint}</p>}
+      <div className='flex flex-wrap gap-2'>
+        {options.map((option) => {
+          const on = value.includes(option.value)
+          return (
+            <button key={option.value} type='button' aria-pressed={on} disabled={!on && full}
+              onClick={() => onChange(on ? value.filter((v) => v !== option.value) : [...value, option.value])}
+              className={`rounded-full border px-3 py-1 text-sm disabled:opacity-40 ${on ? 'border-sage-600 bg-sage-50 text-sage-800' : 'border-paper-400 text-ink-muted hover:text-ink'}`}>
+              {option.label}
+            </button>
+          )
+        })}
+      </div>
+      <InputError message={error} className='mt-1' />
+    </fieldset>
+  )
+}
+
+export default function ArtworkForm({ artwork, categories, materials, styles = [], subjects = [], kinds, surfaces, limits, agreementCurrent }) {
   const { t, n, date } = useT()
   const { errors: pageErrors } = usePage().props
   const isNew = !artwork
@@ -495,6 +519,8 @@ export default function ArtworkForm({ artwork, categories, materials, kinds, sur
     kind: artwork?.kind ?? 'painting',
     surface: artwork?.surface ?? '',
     material_ids: artwork?.material_ids ?? [],
+    style_ids: artwork?.style_ids ?? [],
+    subject_ids: artwork?.subject_ids ?? [],
     year_created: artwork?.year_created ?? '',
     width: artwork?.width ?? '',
     height: artwork?.height ?? '',
@@ -606,6 +632,16 @@ export default function ArtworkForm({ artwork, categories, materials, kinds, sur
                 </div>
                 <InputError message={errors.material_ids} className='mt-1' />
               </fieldset>
+            )}
+            {styles.length > 0 && (
+              <ChipChoice legend={t('Style (optional)')} hint={t('Up to :count. Buyers can filter by it.', { count: n(limits.styles) })}
+                options={styles} value={data.style_ids} max={limits.styles} onChange={(v) => setData('style_ids', v)}
+                error={errors.style_ids ?? errors['style_ids.0']} />
+            )}
+            {subjects.length > 0 && (
+              <ChipChoice legend={t('What it shows (optional)')} hint={t('Up to :count. Buyers can filter by it.', { count: n(limits.subjects) })}
+                options={subjects} value={data.subject_ids} max={limits.subjects} onChange={(v) => setData('subject_ids', v)}
+                error={errors.subject_ids ?? errors['subject_ids.0']} />
             )}
             <TextAreaField id='description_bn' label={t('Description in Bangla')} rows={4} maxLength={5000} lang='bn' value={data.description_bn}
               onChange={(e) => setData('description_bn', e.target.value)} error={errors.description_bn}

@@ -7,6 +7,10 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 
 class Tag extends Model
 {
+    use \App\Models\Concerns\HasBanglaFields;
+
+    public const TYPES = ['style', 'subject'];
+
     protected $guarded = ['id'];
 
     public function artworks(): BelongsToMany

@@ -6,7 +6,7 @@ import Price from './ui/Price';
 
 /** Artwork tile for grids: image, title, artist and price. */
 export default function ArtworkCard({ artwork }) {
-    const { t } = useT();
+    const { t, taka } = useT();
     const soldOut = artwork.stock !== null && artwork.stock !== undefined && artwork.stock <= 0;
     const artist = artwork.artist?.display_name;
 
@@ -18,6 +18,7 @@ export default function ArtworkCard({ artwork }) {
                     alt={artist ? t(':title by :artist', { title: artwork.title, artist }) : artwork.title}
                     className="aspect-[4/5] w-full object-cover transition duration-400 group-hover:scale-[1.03]"
                 />
+                {artwork.compare_at_price && !soldOut && <Badge tone="clay" className="absolute left-3 top-3">{t('On discount')}</Badge>}
                 {soldOut && <Badge tone="neutral" className="absolute left-3 top-3 bg-white/90">{t('Sold out')}</Badge>}
             </div>
             <div className="mt-3 flex items-start justify-between gap-3">
@@ -25,7 +26,10 @@ export default function ArtworkCard({ artwork }) {
                     <h3 className="truncate font-display text-lg font-semibold leading-snug group-hover:text-sage-700">{artwork.title}</h3>
                     {artist && <p className="truncate text-sm text-ink-muted">{artist}</p>}
                 </div>
-                <Price amount={artwork.price} className="shrink-0 text-lg" />
+                <div className="shrink-0 text-right">
+                    <Price amount={artwork.price} className="text-lg" />
+                    {artwork.compare_at_price && <s className="block text-xs text-ink-muted"><span className="sr-only">{t('Earlier price')} </span>{taka(artwork.compare_at_price)}</s>}
+                </div>
             </div>
         </Link>
     );

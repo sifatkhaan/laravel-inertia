@@ -21,11 +21,11 @@ use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\PasswordResetController;
 use App\Http\Controllers\Auth\RegisterController;
 use App\Http\Controllers\BlogController;
-use App\Http\Controllers\CategoryController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\LocaleController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\SellController;
+use App\Http\Controllers\ShopController;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 
@@ -211,7 +211,9 @@ Route::middleware(['auth', 'throttle:30,1,follow'])->group(function () {
     Route::delete('/artists/{slug}/follow', [ArtistPageController::class, 'unfollow'])->where('slug', '[a-z0-9-]+')->name('artists.unfollow');
 });
 Route::get('/items/{artwork}', [ArtworkController::class, 'show'])->whereNumber('artwork')->name('items.show');
-Route::get('/category/{category}', [CategoryController::class, 'index'])->whereNumber('category')->name('categories.index');
+// The shop (step 2.6): filters live in the address bar, so a filtered page can be shared.
+Route::get('/shop', [ShopController::class, 'index'])->name('shop');
+Route::get('/category/{category}', [ShopController::class, 'category'])->whereNumber('category')->name('categories.index');
 // Quick sale (replaced by the real cart in Phase 3). Signed-in buyers only, so nobody can empty stock anonymously.
 Route::middleware('auth')->group(function () {
     Route::get('/sell-item/{artwork}', [SellController::class, 'show'])->whereNumber('artwork')->name('sell.show');

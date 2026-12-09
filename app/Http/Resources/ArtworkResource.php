@@ -50,6 +50,8 @@ class ArtworkResource extends JsonResource
             'rating_avg' => (float) $this->rating_avg,
             'status' => $this->status?->value,
             'price' => $variant?->price,
+            // Shown struck through when it is higher ("on sale").
+            'compare_at_price' => $variant && $variant->compare_at_price > $variant->price ? $variant->compare_at_price : null,
             'stock' => $variant?->stock,
             'variant_id' => $variant?->id,
             'category' => $this->whenLoaded('category', fn () => $this->category ? ['id' => $this->category->id, 'name' => $this->category->translated('name'), 'slug' => $this->category->slug, 'parent_id' => $this->category->parent_id] : null),

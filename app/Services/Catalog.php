@@ -1,0 +1,212 @@
+<?php
+
+namespace App\Services;
+
+use App\Enums\ArtistStatus;
+use App\Models\ArtistProfile;
+use App\Models\Artwork;
+use App\Models\Material;
+use App\Models\Tag;
+use App\Support\Bangladesh;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * The shop's filters and sorts (step 2.6). Everything in the address bar is read through a fixed list of allowed
+ * values, so a shared link always works and nothing typed into the URL reaches the database as SQL or widens what
+ * is shown: only published artworks by approved artists are ever listed.
+ */
+class Catalog
+{
+    public const PER_PAGE = 24;
+
+    public const SORTS = ['newest', 'price_asc', 'price_desc', 'popular', 'rating'];
+
+    public const SIZES = ['small', 'medium', 'large'];
+
+    public const ORIENTATIONS = ['portrait', 'landscape', 'square'];
+
+    public const COLORS = ['red', 'orange', 'yellow', 'green', 'blue', 'purple', 'pink', 'brown', 'black', 'white', 'grey'];
+
+    public const EDITIONS = ['original', 'print'];
+
+    public const SHIP_DAYS = [3, 7, 14];
+
+    public const RATINGS = [3, 4];
+
+    private const MAX_PRICE = 100000000;
+
+    private const MAX_CHOICES = 20;
+
+    /**
+     * The filters in the request, cleaned. Unknown values are dropped rather than refused, so an old link still opens.
+     *
+     * @return array<string, mixed>
+     */
+    public function filters(Request $request): array
+    {
+        $priceMin = $this->price($request->input('price_min'));
+        $priceMax = $this->price($request->input('price_max'));
+        if ($priceMin !== null && $priceMax !== null && $priceMin > $priceMax) {
+            [$priceMin, $priceMax] = [$priceMax, $priceMin];
+        }
+        $ship = (int) $request->input('ship');
+        $rating = (int) $request->input('rating');
+
+        return array_filter([
+            'kind' => $this->choices($request->input('kind'), Artwork::KINDS),
+            'material' => $this->slugs($request->input('material')),
+            'style' => $this->slugs($request->input('style')),
+            'subject' => $this->slugs($request->input('subject')),
+            'size' => $this->choices($request->input('size'), self::SIZES),
+            'orientation' => $this->choices($request->input('orientation'), self::ORIENTATIONS),
+            'color' => $this->choices($request->input('color'), self::COLORS),
+            'artist' => $this->slugs($request->input('artist')),
+            'district' => $this->choices($request->input('district'), Bangladesh::districts(), lower: false),
+            'edition' => in_array($request->input('edition'), self::EDITIONS, true) ? $request->input('edition') : null,
+            'framed' => in_array($request->input('framed'), ['yes', 'no'], true) ? $request->input('framed') : null,
+            'available' => in_array($request->input('available'), ['in_stock', 'sold'], true) ? $request->input('available') : null,
+            'sale' => $request->input('sale') === '1' ? '1' : null,
+            'rating' => in_array($rating, self::RATINGS, true) ? $rating : null,
+            'ship' => in_array($ship, self::SHIP_DAYS, true) ? $ship : null,
+            'price_min' => $priceMin,
+            'price_max' => $priceMax,
+            'sort' => in_array($request->input('sort'), self::SORTS, true) && $request->input('sort') !== 'newest' ? $request->input('sort') : null,
+        ], fn ($value) => $value !== null && $value !== []);
+    }
+
+    /**
+     * Published artworks matching the filters, sorted.
+     *
+     * @param  int[]|null  $categoryIds  null for the whole shop
+     */
+    public function query(array $f, ?array $categoryIds = null): Builder
+    {
+        $edition = $f['edition'] ?? null;
+        // Price, stock and "on sale" look at the variants that can be bought (originals, prints, or either).
+        $buyable = fn ($q) => $q->where('is_active', true)->when($edition, fn ($q) => $q->where('type', $edition));
+
+        $query = Artwork::published()
+            ->when($categoryIds !== null, fn ($q) => $q->whereIn('category_id', $categoryIds))
+            ->when($f['kind'] ?? null, fn ($q, $v) => $q->whereIn('kind', $v))
+            ->when($f['size'] ?? null, fn ($q, $v) => $q->whereIn('size_class', $v))
+            ->when($f['orientation'] ?? null, fn ($q, $v) => $q->whereIn('orientation', $v))
+            ->when($f['color'] ?? null, fn ($q, $v) => $q->whereIn('color_family', $v))
+            ->when($f['material'] ?? null, fn ($q, $v) => $q->whereHas('materials', fn ($m) => $m->whereIn('slug', $v)))
+            ->when($f['style'] ?? null, fn ($q, $v) => $q->whereHas('tags', fn ($t) => $t->where('type', 'style')->whereIn('slug', $v)))
+            ->when($f['subject'] ?? null, fn ($q, $v) => $q->whereHas('tags', fn ($t) => $t->where('type', 'subject')->whereIn('slug', $v)))
+            ->when($f['artist'] ?? null, fn ($q, $v) => $q->whereHas('artist', fn ($a) => $a->whereIn('slug', $v)))
+            ->when($f['district'] ?? null, fn ($q, $v) => $q->whereHas('artist', fn ($a) => $a->whereIn('district', $v)))
+            ->when(($f['framed'] ?? null) !== null, fn ($q) => $q->where('is_framed', $f['framed'] === 'yes'))
+            ->when($f['rating'] ?? null, fn ($q, $v) => $q->where('rating_count', '>', 0)->where('rating_avg', '>=', $v))
+            ->when($f['ship'] ?? null, fn ($q, $v) => $q->where('ready_to_ship_days', '<=', $v))
+            ->whereHas('variants', $buyable)
+            ->when(isset($f['price_min']) || isset($f['price_max']), fn ($q) => $q->whereHas('variants', fn ($v) => $buyable($v)
+                ->when(isset($f['price_min']), fn ($v) => $v->where('price', '>=', $f['price_min']))
+                ->when(isset($f['price_max']), fn ($v) => $v->where('price', '<=', $f['price_max']))))
+            ->when($f['sale'] ?? null, fn ($q) => $q->whereHas('variants', fn ($v) => $buyable($v)
+                ->whereNotNull('compare_at_price')->whereColumn('compare_at_price', '>', 'price')))
+            ->when(($f['available'] ?? null) === 'in_stock', fn ($q) => $q->whereHas('variants', fn ($v) => $buyable($v)->where('stock', '>', 0)))
+            ->when(($f['available'] ?? null) === 'sold', fn ($q) => $q->whereDoesntHave('variants', fn ($v) => $buyable($v)->where('stock', '>', 0)));
+
+        $price = DB::table('artwork_variants')->selectRaw('min(price)')->whereColumn('artwork_variants.artwork_id', 'artworks.id')
+            ->where('is_active', true)->when($edition, fn ($q) => $q->where('type', $edition));
+
+        match ($f['sort'] ?? 'newest') {
+            'price_asc' => $query->orderBy($price, 'asc'),
+            'price_desc' => $query->orderBy($price, 'desc'),
+            'popular' => $query->orderByDesc('sold_count')->orderByDesc('views_count')->orderByDesc('rating_count'),
+            'rating' => $query->orderByDesc('rating_avg')->orderByDesc('rating_count'),
+            default => $query->orderByDesc('published_at'),
+        };
+
+        return $query->orderByDesc('artworks.id');
+    }
+
+    /**
+     * What the filter panel offers: only choices that have at least one artwork here, with how many.
+     * Cached for a few minutes per page (the shop or one category); the language is part of the key.
+     *
+     * @param  int[]|null  $categoryIds
+     */
+    public function options(?array $categoryIds = null): array
+    {
+        $key = 'catalog-options:' . app()->getLocale() . ':' . ($categoryIds === null ? 'all' : md5(implode(',', $categoryIds)));
+
+        return Cache::remember($key, now()->addMinutes(5), function () use ($categoryIds) {
+            $ids = Artwork::published()->when($categoryIds !== null, fn ($q) => $q->whereIn('category_id', $categoryIds))->select('artworks.id');
+            $in = fn ($q) => $q->whereIn('artworks.id', $ids);
+            $count = fn (string $column) => Artwork::whereIn('id', $ids)->whereNotNull($column)
+                ->selectRaw("{$column} as value, count(*) as total")->groupBy($column)->pluck('total', 'value');
+            $ordered = fn (array $allowed, $counts) => collect($allowed)->filter(fn ($v) => isset($counts[$v]))
+                ->map(fn ($v) => ['value' => $v, 'count' => (int) $counts[$v]])->values()->all();
+            $tags = fn (string $type) => Tag::where('type', $type)->whereHas('artworks', $in)->withCount(['artworks' => $in])->orderBy('name')->get()
+                ->map(fn (Tag $t) => ['value' => $t->slug, 'label' => $t->translated('name'), 'count' => $t->artworks_count])->all();
+
+            $artists = ArtistProfile::where('status', ArtistStatus::Approved)
+                ->whereHas('artworks', $in)->withCount(['artworks' => $in])
+                ->orderBy('display_name')->get(['id', 'display_name', 'slug', 'district']);
+            $prices = DB::table('artwork_variants')->whereIn('artwork_id', $ids)->where('is_active', true)
+                ->selectRaw('min(price) as low, max(price) as high')->first();
+
+            return [
+                'kind' => $ordered(Artwork::KINDS, $count('kind')),
+                'size' => $ordered(self::SIZES, $count('size_class')),
+                'orientation' => $ordered(self::ORIENTATIONS, $count('orientation')),
+                'color' => $ordered(self::COLORS, $count('color_family')),
+                'material' => Material::whereHas('artworks', $in)->withCount(['artworks' => $in])->orderBy('name')->get()
+                    ->map(fn (Material $m) => ['value' => $m->slug, 'label' => $m->translated('name'), 'count' => $m->artworks_count])->all(),
+                'style' => $tags('style'),
+                'subject' => $tags('subject'),
+                'artist' => $artists->map(fn (ArtistProfile $a) => ['value' => $a->slug, 'label' => $a->display_name, 'count' => $a->artworks_count])->all(),
+                'district' => $artists->whereNotNull('district')->groupBy('district')
+                    ->map(fn ($group, $district) => ['value' => $district, 'label' => Bangladesh::districtName($district), 'count' => $group->sum('artworks_count')])
+                    ->sortBy('label')->values()->all(),
+                'edition' => DB::table('artwork_variants')->whereIn('artwork_id', $ids)->where('is_active', true)
+                    ->distinct()->pluck('type')->intersect(self::EDITIONS)->values()->all(),
+                'price' => [
+                    'min' => (int) floor((float) ($prices->low ?? 0) / 100) * 100,
+                    'max' => (int) ceil((float) ($prices->high ?? 0) / 100) * 100,
+                ],
+            ];
+        });
+    }
+
+    // ---------------------------------------------------------------------------------------------
+
+    /** "a,b" or ["a", "b"] → the allowed values among them, each once. */
+    private function choices(mixed $value, array $allowed, bool $lower = true): array
+    {
+        return collect($this->list($value))->map(fn ($v) => $lower ? strtolower($v) : $v)
+            ->filter(fn ($v) => in_array($v, $allowed, true))->unique()->take(self::MAX_CHOICES)->values()->all();
+    }
+
+    /** Slugs only (lowercase letters, digits and dashes), for lists that live in the database. */
+    private function slugs(mixed $value): array
+    {
+        return collect($this->list($value))->map(fn ($v) => strtolower($v))
+            ->filter(fn ($v) => strlen($v) <= 80 && preg_match('/^[a-z0-9]+(?:-[a-z0-9]+)*$/', $v))
+            ->unique()->take(self::MAX_CHOICES)->values()->all();
+    }
+
+    /** @return string[] */
+    private function list(mixed $value): array
+    {
+        if (is_string($value)) {
+            $value = explode(',', $value, self::MAX_CHOICES * 2);
+        }
+
+        return is_array($value) ? array_values(array_filter(array_map(fn ($v) => is_string($v) ? trim($v) : '', $value), 'strlen')) : [];
+    }
+
+    private function price(mixed $value): ?int
+    {
+        if (!is_scalar($value) || !preg_match('/^\d{1,9}$/', (string) $value)) {
+            return null;
+        }
+
+        return min((int) $value, self::MAX_PRICE);
+    }
+}

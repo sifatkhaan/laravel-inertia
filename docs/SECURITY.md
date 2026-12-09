@@ -54,6 +54,7 @@
 - সব response-এ security header (PHP-র version জানানো `X-Powered-By` বাদ): `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy`, `Permissions-Policy`; login থাকলে `Cache-Control: no-store`; HTTPS-এ `Strict-Transport-Security`।
 - শিল্পকর্ম যাচাই (ধাপ ২.৫): শুধু `review artworks` অনুমতি থাকলে (admin, moderator)। সিদ্ধান্ত হয় row lock দিয়ে, শুধু "যাচাইয়ের অপেক্ষায়" অবস্থা থেকে, তাই দুজন একসাথে বা পুরনো পাতা থেকে সিদ্ধান্ত বদলানো যায় না। কেউ নিজের শিল্পকর্ম নিজে যাচাই করতে পারে না। ছবি তৈরি শেষ না হলে বা দাম না থাকলে অনুমোদন হয় না। প্রতিটা সিদ্ধান্ত কে, কখন, কী কারণে দিল তা `review` log-এ থাকে; শিল্পীকে email যায় সিদ্ধান্ত save হওয়ার পরে। কপি যাচাই পাতা খোলার সময় আবার চলে, তাই পরে আসা কপিও ধরা পড়ে
 
+- দোকানের filter (ধাপ ২.৬): address bar-এর প্রতিটা মান নির্দিষ্ট তালিকা মিলিয়ে নেওয়া হয় (ধরন, মাপ, রং, জেলা ইত্যাদি), slug-এ শুধু ছোট অক্ষর/সংখ্যা/dash, দাম শুধু সংখ্যা, প্রতিটায় সর্বোচ্চ ২০টা মান; বাকি সব চুপচাপ বাদ। সব query parameter binding দিয়ে, তাই SQL ঢোকানো যায় না। যত filter-ই দিক, শুধু অনুমোদিত শিল্পীর প্রকাশিত শিল্পকর্ম দেখায়; বন্ধ category 404
 ### নজরদারি
 - Activity log: শিল্পকর্ম, দাম, শিল্পী, user, setting, টাকা পাওয়ার তথ্য ও NID (শুধু শেষ ৪ সংখ্যা), coupon আর registration fee কে কখন বদলেছে; login, ব্যর্থ login, role বদল।
 
