@@ -1,6 +1,6 @@
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import { useState } from 'react';
-import { FiAlertTriangle, FiArrowLeft, FiCheckCircle, FiClock, FiFileText, FiMapPin, FiXCircle } from 'react-icons/fi';
+import { FiAlertTriangle, FiArrowLeft, FiCheckCircle, FiClock, FiFileText, FiKey, FiMapPin, FiShield, FiXCircle } from 'react-icons/fi';
 import ArtImage from '../components/ArtImage';
 import Badge from '../components/ui/Badge';
 import Button from '../components/ui/Button';
@@ -11,6 +11,46 @@ import { ORDER_STATUS, PARCEL_STATUS as PARCEL, PARCEL_STEP } from '../lib/order
 
 const WALLETS = { manual_bkash: 'bKash', manual_nagad: 'Nagad' };
 const COURIER = { pathao: 'Pathao', steadfast: 'Steadfast' };
+
+/** Valuable parcels (step 3.8): how it travels, the handover code while it is on its way, and "it arrived fine". */
+function Secured({ parcel, number, locale }) {
+    const { t } = useT();
+    const [busy, setBusy] = useState(false);
+    if (parcel.tier === 'standard') {
+        return null;
+    }
+    const confirm = () => router.post(`/orders/${number}/parcels/${parcel.id}/received`, {}, {
+        preserveScroll: true, onStart: () => setBusy(true), onFinish: () => setBusy(false),
+    });
+
+    return (
+        <div className='mb-3 space-y-2 text-sm'>
+            <p className='flex gap-2 text-xs text-sage-800'>
+                <FiShield aria-hidden className='mt-0.5 shrink-0' />
+                {parcel.tier === 'white_glove'
+                    ? (parcel.handover_at
+                        ? t('Handed to you in person on :time. Insured.', { time: when(locale, parcel.handover_at) })
+                        : t('Handed to you in person at a time agreed with you. Insured.'))
+                    : t('Secured delivery, insured.')}
+            </p>
+            {parcel.code && (
+                <div className='rounded-md border border-sage-600 bg-sage-50 p-3'>
+                    <p className='flex items-center gap-2 font-semibold'>
+                        <FiKey aria-hidden /> {t('Handover code')}: <span className='font-mono text-lg tracking-widest'>{parcel.code}</span>
+                    </p>
+                    <p className='mt-1 text-xs text-ink-muted'>{t('Open the parcel and check the artwork first. Give this code only when you are happy with it. Our team will never ask for it on the phone.')}</p>
+                </div>
+            )}
+            {parcel.can_confirm && (
+                <div className='rounded-md bg-paper-100 p-3'>
+                    <p className='mb-2 text-xs text-ink-muted'>{t('Did the artwork arrive in good condition? Tell us, so the artist can be paid.')}</p>
+                    <Button size='sm' onClick={confirm} loading={busy}><FiCheckCircle aria-hidden /> {t('Yes, it arrived in good condition')}</Button>
+                </div>
+            )}
+            {parcel.confirmed_at && <p className='text-xs text-sage-800'>{t('You confirmed it arrived in good condition.')}</p>}
+        </div>
+    );
+}
 
 function when(locale, value) {
     return new Date(value).toLocaleString(locale === 'bn' ? 'bn-BD' : 'en-GB', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
@@ -90,6 +130,7 @@ export default function OrderPlaced({ order, placed, number, canCancel }) {
                                 )}
                             </p>
                         )}
+                        <Secured parcel={parcel} number={order.number} locale={locale} />
                         {order.status !== 'pending' && parcel.steps.length > 1 && (
                             <ol className='mb-3 ml-1 space-y-1 border-l-2 border-paper-300 pl-3 text-xs' aria-label={t('Parcel history')}>
                                 {parcel.steps.map((step, k) => (
@@ -117,6 +158,7 @@ export default function OrderPlaced({ order, placed, number, canCancel }) {
                     <div className='flex justify-between'><dt>{t('Subtotal')}</dt><dd><Price amount={order.subtotal} /></dd></div>
                     {order.gift_wrap_total > 0 && <div className='flex justify-between'><dt>{t('Gift wrap')}</dt><dd><Price amount={order.gift_wrap_total} /></dd></div>}
                     <div className='flex justify-between'><dt>{t('Delivery')}</dt><dd><Price amount={order.shipping_total} /></dd></div>
+                    {order.insurance_total > 0 && <div className='flex justify-between'><dt>{t('Transit insurance')}</dt><dd><Price amount={order.insurance_total} /></dd></div>}
                     <div className='flex justify-between border-t border-paper-300 pt-3 text-base font-semibold'>
                         <dt>{t('Total')}</dt><dd><Price amount={order.grand_total} className='text-xl' /></dd>
                     </div>

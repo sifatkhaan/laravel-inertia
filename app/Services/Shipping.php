@@ -94,7 +94,13 @@ class Shipping
         if (!$zone) {
             return null;
         }
-        $priced = array_map(fn ($p) => $p + $this->parcel($zone, $p['weight'], $p['fragile']), $parcels);
+        // The tier and its insurance follow each parcel's value (step 3.8).
+        $priced = array_map(function ($p) use ($zone) {
+            $tier = DeliveryTier::for((float) ($p['value'] ?? 0));
+
+            return $p + $this->parcel($zone, $p['weight'], $p['fragile'])
+                + ['tier' => $tier, 'insurance' => DeliveryTier::insurance((float) ($p['value'] ?? 0), $tier)];
+        }, $parcels);
 
         return [
             'district' => $district,
@@ -102,6 +108,7 @@ class Shipping
             'zone' => $zone,
             'parcels' => $priced,
             'total' => round(array_sum(array_column($priced, 'total')), 2),
+            'insurance' => round(array_sum(array_column($priced, 'insurance')), 2),
         ];
     }
 }

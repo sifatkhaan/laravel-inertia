@@ -7,6 +7,7 @@ import Alert from '../components/ui/Alert';
 import Button from '../components/ui/Button';
 import Container from '../components/ui/Container';
 import Price from '../components/ui/Price';
+import SecuredDelivery from '../components/SecuredDelivery';
 import { useT } from '../lib/i18n';
 
 function Step({ number, title, children }) {
@@ -33,7 +34,7 @@ function Choice({ checked, disabled, onChange, name, value, children }) {
 
 const WALLETS = { manual_bkash: 'bKash', manual_nagad: 'Nagad' };
 
-export default function Checkout({ cart, addresses, addressId, numbers, codLimit, codAllowed, noteMax }) {
+export default function Checkout({ cart, addresses, addressId, numbers, codLimit, codAllowed, codValuable, noteMax }) {
     const { t, n, taka } = useT();
     const { errors: pageErrors } = usePage().props;
     const form = useForm({
@@ -103,7 +104,8 @@ export default function Checkout({ cart, addresses, addressId, numbers, codLimit
                                 <span className='font-semibold'>{t('Cash on delivery')}</span>
                                 <span className='block text-sm text-ink-muted'>
                                     {codAllowed ? t('Pay the delivery person when the parcel arrives.')
-                                        : t('Only for orders up to :amount. Please pay with bKash or Nagad.', { amount: taka(codLimit) })}
+                                        : codValuable ? t('Not for valuable artworks: they travel insured. Please pay with bKash or Nagad.')
+                                            : t('Only for orders up to :amount. Please pay with bKash or Nagad.', { amount: taka(codLimit) })}
                                 </span>
                             </Choice>
                             {Object.entries(WALLETS).map(([method, name]) => (
@@ -198,6 +200,7 @@ export default function Checkout({ cart, addresses, addressId, numbers, codLimit
                             </dt>
                             <dd>{cart.delivery ? <Price amount={cart.delivery.total} /> : <span className='text-ink-muted'>{t('Choose an address')}</span>}</dd>
                         </div>
+                        <SecuredDelivery delivery={cart.delivery} />
                         <div className='flex justify-between border-t border-paper-300 pt-3 text-base font-semibold'>
                             <dt>{t('Total')}</dt><dd><Price amount={cart.total} className='text-xl' /></dd>
                         </div>

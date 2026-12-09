@@ -1,12 +1,12 @@
 import { Head, Link, useForm } from '@inertiajs/react'
 import { useEffect, useState } from 'react'
-import { FiAlertTriangle, FiArrowLeft, FiCamera, FiCheck, FiClock, FiPackage, FiTruck, FiX } from 'react-icons/fi'
+import { FiAlertTriangle, FiArrowLeft, FiCamera, FiCheck, FiClock, FiKey, FiPackage, FiShield, FiTruck, FiX } from 'react-icons/fi'
 import Alert from '../../../components/ui/Alert'
 import Badge from '../../../components/ui/Badge'
 import Button from '../../../components/ui/Button'
 import Card from '../../../components/ui/Card'
 import { useT } from '../../../lib/i18n'
-import { COURIERS, PARCEL_STATUS } from './status'
+import { COURIERS, HAND_CARRIERS, PARCEL_STATUS, TIERS } from './status'
 
 const STEPS = [['pending', 'Confirm'], ['confirmed', 'Pack'], ['packed', 'Send'], ['picked_up', 'On the way'], ['delivered', 'Delivered']]
 const STEP_OF = { pending: 0, confirmed: 1, packed: 2, picked_up: 3, in_transit: 3, out_for_delivery: 3, delivery_failed: 3, delivered: 4, completed: 4 }
@@ -77,15 +77,40 @@ function Confirm({ parcel }) {
   )
 }
 
-function Pack({ parcel, maxPhotos }) {
-  const { t, n, taka } = useT()
-  const form = useForm({ photos: [], declared_value: parcel.value })
+/** Chosen photos with small previews. */
+function PhotoPicker({ label, files, max, onChange }) {
+  const { t, n } = useT()
   const [previews, setPreviews] = useState([])
   useEffect(() => {
-    const urls = form.data.photos.map((f) => URL.createObjectURL(f))
+    const urls = files.map((f) => URL.createObjectURL(f))
     setPreviews(urls)
     return () => urls.forEach((u) => URL.revokeObjectURL(u))
-  }, [form.data.photos])
+  }, [files])
+
+  return (
+    <>
+      <label className='block text-sm font-medium'>
+        {label}
+        <span className='mt-1 flex cursor-pointer items-center justify-center gap-2 rounded border border-dashed border-paper-400 p-4 text-ink-muted hover:border-sage-600'>
+          <FiCamera aria-hidden /> {files.length ? t(':count photos chosen', { count: n(files.length) }) : t('Take or choose photos')}
+          <input type='file' accept='image/jpeg,image/png,image/webp' multiple className='sr-only'
+            onChange={(e) => onChange(Array.from(e.target.files ?? []).slice(0, max))} />
+        </span>
+      </label>
+      {previews.length > 0 && (
+        <div className='mt-2 grid grid-cols-4 gap-2'>
+          {previews.map((src) => <img key={src} src={src} alt='' className='aspect-square w-full rounded object-cover' />)}
+        </div>
+      )}
+    </>
+  )
+}
+
+function Pack({ parcel, maxPhotos, conditionPhotos }) {
+  const { t, n, taka } = useT()
+  const valuable = parcel.tier !== 'standard'
+  const form = useForm({ photos: [], condition_photos: [], declared_value: parcel.value })
+  const ready = form.data.photos.length > 0 && (!valuable || form.data.condition_photos.length >= conditionPhotos.min)
 
   return (
     <Card className='mb-5 border-clay-600/30'>
@@ -96,28 +121,78 @@ function Pack({ parcel, maxPhotos }) {
       <p className='mt-2 text-sm'>{t('The courier does not pay for damage from weak packing. Photos of the packed parcel are your proof.')}</p>
       <form className='mt-4' onSubmit={(e) => { e.preventDefault(); form.post(`/artist/orders/${parcel.id}/pack`, { forceFormData: true, preserveScroll: true }) }}>
         <Errors errors={form.errors} />
-        <label className='block text-sm font-medium'>
-          {t('Photos of the packed parcel (1 to :max)', { max: n(maxPhotos) })}
-          <span className='mt-1 flex cursor-pointer items-center justify-center gap-2 rounded border border-dashed border-paper-400 p-4 text-ink-muted hover:border-sage-600'>
-            <FiCamera aria-hidden /> {form.data.photos.length ? t(':count photos chosen', { count: n(form.data.photos.length) }) : t('Take or choose photos')}
-            <input type='file' accept='image/jpeg,image/png,image/webp' multiple className='sr-only'
-              onChange={(e) => form.setData('photos', Array.from(e.target.files ?? []).slice(0, maxPhotos))} />
-          </span>
-        </label>
-        {previews.length > 0 && (
-          <div className='mt-2 grid grid-cols-4 gap-2'>
-            {previews.map((src) => <img key={src} src={src} alt='' className='aspect-square w-full rounded object-cover' />)}
+        {valuable && (
+          <div className='mb-4'>
+            <PhotoPicker label={t('Photos of the artwork itself before packing (:min to :max): front, back and corners', { min: n(conditionPhotos.min), max: n(conditionPhotos.max) })}
+              files={form.data.condition_photos} max={conditionPhotos.max} onChange={(files) => form.setData('condition_photos', files)} />
+            <p className='mt-1 text-xs text-ink-muted'>{t('A valuable piece: these show its condition when it left you. They are your proof if anything is disputed.')}</p>
           </div>
         )}
+        <PhotoPicker label={t('Photos of the packed parcel (1 to :max)', { max: n(maxPhotos) })}
+          files={form.data.photos} max={maxPhotos} onChange={(files) => form.setData('photos', files)} />
         <label className='mt-4 block text-sm font-medium' htmlFor='declared_value'>{t('Value for the courier booking (৳)')}</label>
         <input id='declared_value' type='number' min={0} step='1' inputMode='numeric' className={field}
           value={form.data.declared_value} onChange={(e) => form.setData('declared_value', e.target.value)} />
         <p className='mt-1 text-xs text-ink-muted'>{t('The price paid is :amount. Book with this value so you can claim if the courier damages it.', { amount: taka(parcel.value) })}</p>
         <div className='mt-4 flex flex-wrap items-center gap-4'>
-          <Button type='submit' variant='secondary' loading={form.processing} disabled={form.data.photos.length === 0}><FiCheck aria-hidden /> {t('It is packed')}</Button>
+          <Button type='submit' variant='secondary' loading={form.processing} disabled={!ready}><FiCheck aria-hidden /> {t('It is packed')}</Button>
           <Decline id={parcel.id} />
         </div>
       </form>
+    </Card>
+  )
+}
+
+/** A white-glove parcel: who carries it and when it will be handed over. */
+function HandShip({ parcel }) {
+  const { t } = useT()
+  const form = useForm({ courier: 'artist', handover_at: '' })
+  return (
+    <Card className='mb-5 border-clay-600/30'>
+      <h2 className='flex items-center gap-2 font-semibold'><FiTruck aria-hidden /> {t('Plan the handover')}</h2>
+      <p className='mt-1 text-sm text-ink-muted'>{t('Call the customer and agree a time. When you set it, the customer gets their handover code by email.')}</p>
+      <form className='mt-4 space-y-4' onSubmit={(e) => { e.preventDefault(); form.post(`/artist/orders/${parcel.id}/ship`, { preserveScroll: true }) }}>
+        <Errors errors={form.errors} />
+        <fieldset>
+          <legend className='text-sm font-medium'>{t('Who hands it over')}</legend>
+          <div className='mt-1 space-y-2'>
+            {Object.entries(HAND_CARRIERS).map(([key, label]) => (
+              <label key={key} className={`flex cursor-pointer items-center gap-2 rounded border px-3 py-2 text-sm ${form.data.courier === key ? 'border-sage-600 bg-sage-50' : 'border-paper-400'}`}>
+                <input type='radio' name='courier' value={key} checked={form.data.courier === key} onChange={() => form.setData('courier', key)} className='accent-sage-600' />
+                {t(label)}
+              </label>
+            ))}
+          </div>
+        </fieldset>
+        <label className='block text-sm font-medium'>
+          {t('Handover date and time')}
+          <input type='datetime-local' required className={field} value={form.data.handover_at} onChange={(e) => form.setData('handover_at', e.target.value)} />
+        </label>
+        <Button type='submit' variant='secondary' loading={form.processing}><FiCheck aria-hidden /> {t('Set the handover')}</Button>
+      </form>
+    </Card>
+  )
+}
+
+/** At the handover the artist enters the code the customer gives after checking the artwork. */
+function Handover({ parcel }) {
+  const { t, locale } = useT()
+  const form = useForm({ code: '' })
+  return (
+    <Card className='mb-5 border-sage-600/40'>
+      <h2 className='flex items-center gap-2 font-semibold'><FiKey aria-hidden /> {t('Hand it over')}</h2>
+      {parcel.handover_at && <p className='mt-1 text-sm'>{t('Agreed time: :time', { time: when(locale, parcel.handover_at) })}</p>}
+      <p className='mt-1 text-sm text-ink-muted'>{t('Let the customer open it and check it. When they are happy, they tell you their 6-digit code. Enter it here.')}</p>
+      <form className='mt-4 flex flex-wrap items-end gap-3' onSubmit={(e) => { e.preventDefault(); form.post(`/artist/orders/${parcel.id}/handover`, { preserveScroll: true }) }}>
+        <label className='text-sm font-medium'>
+          {t('Customer\'s code')}
+          <input required inputMode='numeric' pattern='\d{6}' maxLength={6} autoComplete='off' className={`${field} w-40 font-mono text-lg tracking-widest`}
+            value={form.data.code} onChange={(e) => form.setData('code', e.target.value.replace(/\D/g, ''))} />
+        </label>
+        <Button type='submit' variant='secondary' loading={form.processing}><FiCheck aria-hidden /> {t('Handed over')}</Button>
+      </form>
+      {form.errors.code && <p className='mt-2 text-sm text-danger-text'>{form.errors.code}</p>}
+      {form.errors.shipment && <p className='mt-2 text-sm text-danger-text'>{form.errors.shipment}</p>}
     </Card>
   )
 }
@@ -158,7 +233,7 @@ function Ship({ parcel, suggestedCourier }) {
   )
 }
 
-export default function ArtistOrder({ parcel, suggestedCourier, maxPhotos }) {
+export default function ArtistOrder({ parcel, suggestedCourier, maxPhotos, conditionPhotos, securedMin }) {
   const { t, n, taka, date, locale } = useT()
   const [label, tone] = PARCEL_STATUS[parcel.status] ?? [parcel.status, 'neutral']
   const step = STEP_OF[parcel.status]
@@ -185,14 +260,23 @@ export default function ArtistOrder({ parcel, suggestedCourier, maxPhotos }) {
         </ol>
       )}
 
+      {TIERS[parcel.tier] && !['delivered', 'completed', 'cancelled'].includes(parcel.status) && (
+        <Alert tone='info' className='mb-5'>
+          <FiShield aria-hidden className='mr-1 inline' /> <strong>{t(TIERS[parcel.tier][0])}</strong>: {t(TIERS[parcel.tier][1], { amount: taka(securedMin) })}
+        </Alert>
+      )}
       {parcel.is_fragile && ['pending', 'confirmed'].includes(parcel.status) && (
         <Alert tone='warning' className='mb-5'><FiAlertTriangle aria-hidden className='mr-1 inline' /> {t('Fragile: pack it with extra care.')}</Alert>
       )}
       {parcel.status === 'cancelled' && parcel.cancel_reason && <Alert tone='danger' className='mb-5'>{t('Cancelled')}: {parcel.cancel_reason}</Alert>}
 
       {parcel.status === 'pending' && <Confirm parcel={parcel} />}
-      {parcel.status === 'confirmed' && <Pack parcel={parcel} maxPhotos={maxPhotos} />}
-      {parcel.status === 'packed' && <Ship parcel={parcel} suggestedCourier={suggestedCourier} />}
+      {parcel.status === 'confirmed' && <Pack parcel={parcel} maxPhotos={maxPhotos} conditionPhotos={conditionPhotos} />}
+      {parcel.status === 'packed' && (parcel.tier === 'white_glove' ? <HandShip parcel={parcel} /> : <Ship parcel={parcel} suggestedCourier={suggestedCourier} />)}
+      {parcel.tier === 'white_glove' && parcel.courier === 'artist' && ['picked_up', 'in_transit', 'out_for_delivery', 'delivery_failed'].includes(parcel.status) && <Handover parcel={parcel} />}
+      {parcel.tier === 'white_glove' && parcel.courier === 'platform' && ['picked_up', 'in_transit', 'out_for_delivery'].includes(parcel.status) && (
+        <Alert tone='info' className='mb-5'>{t('Our team will collect it from you and hand it over on :time.', { time: when(locale, parcel.handover_at) })}</Alert>
+      )}
 
       {parcel.tracking_number && (
         <Card className='mb-5'>
@@ -240,6 +324,15 @@ export default function ArtistOrder({ parcel, suggestedCourier, maxPhotos }) {
         {parcel.cod && a && <p className='mt-2 rounded bg-warning-bg p-2 text-sm text-warning-text'>{t('Cash on delivery: book it so the courier collects :amount from the customer.', { amount: taka(parcel.cod_amount) })}</p>}
         {parcel.note && <p className='mt-2 rounded bg-paper-100 p-2 text-sm'>{t('Customer note')}: {parcel.note}</p>}
       </Card>
+
+      {parcel.condition_photos.length > 0 && (
+        <Card className='mb-5'>
+          <h2 className='font-semibold'>{t('Condition photos')}</h2>
+          <div className='mt-2 grid grid-cols-3 gap-2 sm:grid-cols-4'>
+            {parcel.condition_photos.map((src) => <a key={src} href={src} target='_blank' rel='noreferrer'><img src={src} alt='' className='aspect-square w-full rounded object-cover' /></a>)}
+          </div>
+        </Card>
+      )}
 
       {parcel.photos.length > 0 && (
         <Card className='mb-5'>

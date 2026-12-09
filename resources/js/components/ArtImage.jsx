@@ -5,7 +5,7 @@ export default function ArtImage({ src, alt = '', className = '', eager = false 
     const { t } = useT();
     if (!src) {
         return (
-            <div className={`flex aspect-[4/3] w-full items-center justify-center bg-paper-200 text-sm text-ink-muted ${className}`}>
+            <div className={`flex items-center justify-center bg-paper-200 text-center text-sm text-ink-muted ${className.includes('aspect-') ? '' : 'aspect-[4/3] w-full'} ${className}`}>
                 {t('Image is being prepared…')}
             </div>
         );

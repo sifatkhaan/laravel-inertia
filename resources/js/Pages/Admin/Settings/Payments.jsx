@@ -20,6 +20,9 @@ export default function PaymentSettings({ settings, demoNumber }) {
     bkash_number: settings.bkash_number ?? '',
     nagad_number: settings.nagad_number ?? '',
     cod_max_amount: settings.cod_max_amount,
+    secured_min_amount: settings.secured_min_amount,
+    white_glove_min_amount: settings.white_glove_min_amount,
+    insurance_rate_percent: settings.insurance_rate_percent,
   })
   const demo = !settings.bkash_number || !settings.nagad_number
 
@@ -67,6 +70,30 @@ export default function PaymentSettings({ settings, demoNumber }) {
                 hint={t('Bigger orders must be paid first. Leave empty for no limit.')}>
                 <InputNumber className='w-full' min={0} max={10000000} step={1000} value={data.cod_max_amount}
                   onChange={(v) => setData('cod_max_amount', v)} status={errors.cod_max_amount && 'error'} />
+              </Field>
+            </Col>
+          </Row>
+        </Card>
+
+        <Card title={t('Valuable artworks')} className='mb-6'>
+          <p className='mb-4 text-sm text-ink-muted'>{t("Parcels worth more travel insured and are handed over only against the customer's code. They are never cash on delivery.")}</p>
+          <Row gutter={[16, 16]}>
+            <Col xs={24} sm={12} lg={8}>
+              <Field label={t('Secured delivery from (৳)')} error={errors.secured_min_amount} hint={t("Courier's valuables service, insurance and a handover code.")}>
+                <InputNumber className='w-full' min={1000} max={100000000} step={5000} value={data.secured_min_amount}
+                  onChange={(v) => setData('secured_min_amount', v)} status={errors.secured_min_amount && 'error'} />
+              </Field>
+            </Col>
+            <Col xs={24} sm={12} lg={8}>
+              <Field label={t('Hand delivery from (৳)')} error={errors.white_glove_min_amount} hint={t('No courier: the artist or our team hands it over in person.')}>
+                <InputNumber className='w-full' min={1000} max={100000000} step={10000} value={data.white_glove_min_amount}
+                  onChange={(v) => setData('white_glove_min_amount', v)} status={errors.white_glove_min_amount && 'error'} />
+              </Field>
+            </Col>
+            <Col xs={24} sm={12} lg={8}>
+              <Field label={t('Transit insurance (% of the value)')} error={errors.insurance_rate_percent} hint={t('Added to the order as its own line.')}>
+                <InputNumber className='w-full' min={0} max={10} step={0.1} value={data.insurance_rate_percent}
+                  onChange={(v) => setData('insurance_rate_percent', v)} status={errors.insurance_rate_percent && 'error'} />
               </Field>
             </Col>
           </Row>

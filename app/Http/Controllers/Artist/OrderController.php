@@ -6,9 +6,11 @@ use App\Enums\ShipmentStatus;
 use App\Http\Controllers\Controller;
 use App\Models\ArtistProfile;
 use App\Models\Shipment;
+use App\Services\DeliveryTier;
 use App\Services\Fulfilment;
 use App\Support\Bangladesh;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Validation\Rule;
 use Spatie\MediaLibrary\MediaCollections\Models\Media;
 
@@ -79,6 +81,8 @@ class OrderController extends Controller
                 'status' => $s->status->value,
                 'confirm_by' => $s->confirm_by?->toIso8601String(),
                 'is_fragile' => $s->is_fragile,
+                'tier' => $s->delivery_tier,
+                'handover_at' => $s->handover_at?->toIso8601String(),
                 'courier' => $s->courier,
                 'tracking_number' => $s->tracking_number,
                 'consignment_id' => $s->consignment_id,
@@ -103,10 +107,13 @@ class OrderController extends Controller
                 'value' => (float) $s->items->sum('line_total'),
                 'earning' => (float) $s->items->sum('artist_earning'),
                 'photos' => $s->getMedia('packing')->map(fn (Media $m) => route('artist.orders.photo', [$s->id, $m->id])),
-                'history' => $s->statusHistory->sortByDesc('id')->values()->map(fn ($h) => ['to' => $h->to_status, 'at' => $h->created_at?->toIso8601String()]),
+                'condition_photos' => $s->getMedia('condition')->map(fn (Media $m) => route('artist.orders.photo', [$s->id, $m->id])),
+                'history' => $s->statusHistory->sortByDesc('id')->filter(fn ($h) => $h->from_status !== $h->to_status)->values()->map(fn ($h) => ['to' => $h->to_status, 'at' => $h->created_at?->toIso8601String()]),
             ],
             'suggestedCourier' => Fulfilment::suggestedCourier($s),
             'maxPhotos' => Fulfilment::MAX_PHOTOS,
+            'conditionPhotos' => ['min' => Fulfilment::MIN_CONDITION_PHOTOS, 'max' => Fulfilment::MAX_CONDITION_PHOTOS],
+            'securedMin' => DeliveryTier::securedMin(),
         ]);
     }
 
@@ -132,8 +139,10 @@ class OrderController extends Controller
             'photos' => ['required', 'array', 'min:1', 'max:' . Fulfilment::MAX_PHOTOS],
             'photos.*' => ['file', 'mimes:jpg,jpeg,png,webp', 'max:10240'],
             'declared_value' => ['required', 'numeric', 'min:0', 'max:100000000'],
+            'condition_photos' => ['nullable', 'array', 'max:' . Fulfilment::MAX_CONDITION_PHOTOS],
+            'condition_photos.*' => ['file', 'mimes:jpg,jpeg,png,webp', 'max:10240'],
         ], ['photos.required' => __('Add at least one photo of the packed parcel.')]);
-        $this->fulfilment->pack($parcel, $request->user(), $data['photos'], (float) $data['declared_value']);
+        $this->fulfilment->pack($parcel, $request->user(), $data['photos'], (float) $data['declared_value'], $data['condition_photos'] ?? []);
 
         return back()->with('success', __('Packed. Hand it to the courier, then enter the tracking number.'));
     }
@@ -142,18 +151,32 @@ class OrderController extends Controller
     {
         $parcel = $this->parcel($request, $shipment);
         $data = $request->validate([
-            'courier' => ['required', Rule::in(Fulfilment::COURIERS)],
-            'tracking_number' => ['required', 'string', 'regex:/^[A-Za-z0-9-]{4,40}$/'],
+            'courier' => ['required', Rule::in([...Fulfilment::COURIERS, ...DeliveryTier::HAND_CARRIERS])],
+            'tracking_number' => ['nullable', 'string', 'regex:/^[A-Za-z0-9-]{4,40}$/'],
             'consignment_id' => ['nullable', 'string', 'regex:/^[A-Za-z0-9-]{3,60}$/'],
+            'handover_at' => ['nullable', 'date', 'before:+30 days'],
         ], ['tracking_number.regex' => __('A tracking number has 4 to 40 letters, numbers or dashes.')]);
-        $this->fulfilment->ship($parcel, $request->user(), $data['courier'], strtoupper($data['tracking_number']), $data['consignment_id'] ?? null);
+        $this->fulfilment->ship($parcel, $request->user(), $data['courier'], isset($data['tracking_number']) ? strtoupper($data['tracking_number']) : null,
+            $data['consignment_id'] ?? null, isset($data['handover_at']) ? Carbon::parse($data['handover_at']) : null);
 
         return back()->with('success', __('Sent. The customer can follow the parcel with the tracking number.'));
     }
 
+    /** A white-glove parcel the artist hands over in person: they enter the customer's code. */
+    public function handover(Request $request, int $shipment)
+    {
+        $parcel = $this->parcel($request, $shipment);
+        abort_unless($parcel->delivery_tier === DeliveryTier::WHITE_GLOVE && $parcel->courier === 'artist', 403);
+        $data = $request->validate(['code' => ['required', 'string']]);
+        $this->fulfilment->delivered($parcel, $request->user(), $data['code']);
+
+        return back()->with('success', __('Handed over. Thank you!'));
+    }
+
     public function photo(Request $request, int $shipment, int $media)
     {
-        $file = $this->parcel($request, $shipment)->getMedia('packing')->firstWhere('id', $media);
+        $parcel = $this->parcel($request, $shipment);
+        $file = $parcel->getMedia('packing')->merge($parcel->getMedia('condition'))->firstWhere('id', $media);
         abort_unless($file, 404);
 
         return response()->file($file->getPath(), ['Cache-Control' => 'private, max-age=300', 'X-Content-Type-Options' => 'nosniff']);

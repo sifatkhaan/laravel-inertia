@@ -7,6 +7,7 @@ import Alert from '../components/ui/Alert';
 import Button from '../components/ui/Button';
 import Container from '../components/ui/Container';
 import Price from '../components/ui/Price';
+import SecuredDelivery from '../components/SecuredDelivery';
 import { useT } from '../lib/i18n';
 
 const options = { preserveScroll: true, preserveState: true };
@@ -145,6 +146,7 @@ function DeliveryRows({ cart }) {
                 </div>
             )}
             {fragile && <p className='text-xs text-ink-muted'>{t('Includes extra packing for fragile work (glass or sculpture).')}</p>}
+            <SecuredDelivery delivery={delivery} />
         </>
     );
 }

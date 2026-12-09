@@ -159,6 +159,7 @@ class CartService
                 'count' => (int) $group->sum('quantity'),
                 'weight' => round($group->sum(fn (CartItem $i) => ((float) $i->variant->artwork->weight_kg ?: $defaultWeight) * $i->quantity), 2),
                 'fragile' => $group->contains(fn (CartItem $i) => (bool) $i->variant->artwork->is_fragile),
+                'value' => round($group->sum(fn (CartItem $i) => (float) $i->variant->price * $i->quantity), 2),
             ])->values()->all();
         $delivery = $district && $parcels ? app(Shipping::class)->quote($parcels, $district) : null;
 
@@ -170,7 +171,10 @@ class CartService
             'gift_wrap_total' => $giftWrap,
             'parcels' => count($parcels),
             'delivery' => $delivery,
-            'total' => round($subtotal + $giftWrap + ($delivery['total'] ?? 0), 2),
+            'insurance' => $delivery['insurance'] ?? 0,
+            // Valuable parcels can't be paid on delivery (step 3.8).
+            'cod_allowed' => !collect($delivery['parcels'] ?? [])->contains(fn ($p) => $p['tier'] !== DeliveryTier::STANDARD),
+            'total' => round($subtotal + $giftWrap + ($delivery['total'] ?? 0) + ($delivery['insurance'] ?? 0), 2),
         ];
     }
 

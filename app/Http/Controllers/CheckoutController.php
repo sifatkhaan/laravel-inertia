@@ -53,7 +53,8 @@ class CheckoutController extends Controller
             'addressId' => $chosen?->id,
             'numbers' => Checkout::paymentNumbers(),
             'codLimit' => $codLimit,
-            'codAllowed' => $codLimit === null || $summary['total'] <= $codLimit,
+            'codAllowed' => ($codLimit === null || $summary['total'] <= $codLimit) && $summary['cod_allowed'],
+            'codValuable' => !$summary['cod_allowed'],
             'noteMax' => Checkout::NOTE_MAX,
         ])->withViewData('seo', Seo::make(['title' => __('Checkout'), 'noindex' => true]));
     }
@@ -112,15 +113,24 @@ class CheckoutController extends Controller
                 'subtotal' => (float) $order->subtotal,
                 'gift_wrap_total' => (float) $order->gift_wrap_total,
                 'shipping_total' => (float) $order->shipping_total,
+                'insurance_total' => (float) $order->insurance_total,
                 'grand_total' => (float) $order->grand_total,
                 'transaction_id' => $payment?->transaction_id,
                 'address' => $order->shipping_address + ['district_name' => Bangladesh::districtName($order->shipping_address['district'] ?? null)],
                 'note' => $order->note,
                 'parcels' => $order->shipments->map(fn ($s) => [
+                    'id' => $s->id,
                     'artist' => $s->artist?->display_name,
+                    'tier' => $s->delivery_tier,
+                    'insurance' => (float) $s->insurance_fee,
+                    'handover_at' => $s->handover_at?->toIso8601String(),
+                    // Only the customer sees their own code, and only while the parcel is on its way.
+                    'code' => in_array($s->status->value, ['picked_up', 'in_transit', 'out_for_delivery', 'delivery_failed'], true) ? $s->handover_code : null,
+                    'can_confirm' => in_array($s->status->value, ['delivered', 'completed'], true) && !$s->customer_confirmed_at,
+                    'confirmed_at' => $s->customer_confirmed_at?->toIso8601String(),
                     'status' => $s->status->value,
                     // When each step happened (no staff notes: those are for the team).
-                    'steps' => $s->statusHistory->sortBy('id')->map(fn ($h) => ['to' => $h->to_status, 'at' => $h->created_at?->toIso8601String()])->values(),
+                    'steps' => $s->statusHistory->sortBy('id')->filter(fn ($h) => $h->from_status !== $h->to_status)->values()->map(fn ($h) => ['to' => $h->to_status, 'at' => $h->created_at?->toIso8601String()])->values(),
                     'courier' => $s->tracking_number ? $s->courier : null,
                     'tracking_number' => $s->tracking_number,
                     'charge' => (float) $s->shipping_fee + (float) $s->packaging_fee,

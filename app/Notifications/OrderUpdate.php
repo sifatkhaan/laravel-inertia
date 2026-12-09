@@ -37,6 +37,8 @@ class OrderUpdate extends Notification implements ShouldQueue
 
     public const CANCELLED = 'cancelled';
 
+    public const NEW_CODE = 'new_code';
+
     public function __construct(
         public readonly Order $order,
         public readonly string $event,
@@ -73,12 +75,19 @@ class OrderUpdate extends Notification implements ShouldQueue
                 ->line(__('If you did send the money, reply to this email with the Transaction ID and we will sort it out.')),
             self::CONFIRMED => $mail->subject(__('Your order :number is confirmed', ['number' => $number]))
                 ->line(__('Your order is confirmed. The artists are now preparing it.')),
-            self::SHIPPED => $mail->subject(__('A parcel of :number is on the way', ['number' => $number]))
-                ->line(__('The parcel from :artist is with the courier.', ['artist' => $artist]))
-                ->line(__('Courier: :courier · Tracking number: :tracking', [
-                    'courier' => $this->courierName($this->shipment?->courier), 'tracking' => $this->shipment?->tracking_number,
-                ]))
+            self::SHIPPED => ($this->shipment?->delivery_tier === 'white_glove'
+                ? $mail->subject(__('A parcel of :number is coming by hand', ['number' => $number]))
+                    ->line(__('The artwork from :artist will be handed to you in person on :time.', [
+                        'artist' => $artist, 'time' => LocalNumber::date($this->shipment->handover_at, 'j F, g:i A')]))
+                : $mail->subject(__('A parcel of :number is on the way', ['number' => $number]))
+                    ->line(__('The parcel from :artist is with the courier.', ['artist' => $artist]))
+                    ->line(__('Courier: :courier · Tracking number: :tracking', [
+                        'courier' => $this->courierName($this->shipment?->courier), 'tracking' => $this->shipment?->tracking_number,
+                    ])))
+                ->when($this->code(), fn ($m) => $this->codeLines($m))
                 ->when($order->payment_method === 'cod', fn ($m) => $m->line(__('Please keep the money ready for the delivery person.'))),
+            self::NEW_CODE => $this->codeLines($mail->subject(__('Your new handover code for :number', ['number' => $number]))
+                ->line(__('Here is a new handover code for the parcel from :artist. The old one no longer works.', ['artist' => $artist]))),
             self::DELIVERED => $mail->subject(__('A parcel of :number is delivered', ['number' => $number]))
                 ->line(__('The parcel from :artist has been delivered. We hope you love it!', ['artist' => $artist]))
                 ->line(__('If anything arrived damaged, reply to this email within 3 days with photos.')),
@@ -100,5 +109,17 @@ class OrderUpdate extends Notification implements ShouldQueue
     private function courierName(?string $courier): string
     {
         return ['pathao' => 'Pathao', 'steadfast' => 'Steadfast'][$courier] ?? __('Other courier');
+    }
+
+    /** The handover code of a valuable parcel, read when the email is written (it may have been renewed). */
+    private function code(): ?string
+    {
+        return $this->shipment ? Shipment::whereKey($this->shipment->id)->first()?->handover_code : null;
+    }
+
+    private function codeLines(MailMessage $mail): MailMessage
+    {
+        return $mail->line(__('Your handover code: **:code**', ['code' => $this->code()]))
+            ->line(__('Open the parcel and check the artwork first. Give this code only when you are happy with it. Our team will never ask for it on the phone.'));
     }
 }

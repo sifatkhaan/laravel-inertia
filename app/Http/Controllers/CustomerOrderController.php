@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Enums\OrderStatus;
 use App\Models\Order;
+use App\Services\Fulfilment;
 use App\Services\OrderDesk;
 use App\Support\Bangladesh;
 use App\Support\Seo;
@@ -56,6 +57,15 @@ class CustomerOrderController extends Controller
         $desk->cancelByCustomer($order, $request->user());
 
         return back()->with('success', __('Your order is cancelled.'));
+    }
+
+    /** The customer says a parcel arrived in good condition (step 3.8). */
+    public function received(Request $request, string $number, int $shipment, Fulfilment $fulfilment)
+    {
+        $order = $request->user()->orders()->where('number', $number)->firstOrFail();
+        $fulfilment->received($order->shipments()->findOrFail($shipment), $request->user());
+
+        return back()->with('success', __('Thank you! We have noted that it arrived in good condition.'));
     }
 
     /** Only cash-on-delivery orders still waiting for our call: no money has moved, so nothing needs refunding. */

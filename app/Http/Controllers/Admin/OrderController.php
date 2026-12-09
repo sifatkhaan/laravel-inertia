@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Order;
 use App\Models\OrderStatusHistory;
 use App\Services\Checkout;
+use App\Services\DeliveryTier;
 use App\Services\Fulfilment;
 use App\Services\OrderDesk;
 use App\Support\Bangladesh;
@@ -81,6 +82,7 @@ class OrderController extends Controller
                 'subtotal' => (float) $order->subtotal,
                 'gift_wrap_total' => (float) $order->gift_wrap_total,
                 'shipping_total' => (float) $order->shipping_total,
+                'insurance_total' => (float) $order->insurance_total,
                 'grand_total' => (float) $order->grand_total,
                 'note' => $order->note,
                 'customer' => ['name' => $order->user?->name, 'email' => $order->email, 'phone' => $order->user?->phone],
@@ -105,6 +107,16 @@ class OrderController extends Controller
                     'declared_value' => (float) $s->declared_value,
                     'cancel_reason' => $s->cancel_reason,
                     'photos' => $s->getMedia('packing')->map(fn ($m) => route('admin.orders.photo', [$order->id, $s->id, $m->id])),
+                    'condition_photos' => $s->getMedia('condition')->map(fn ($m) => route('admin.orders.photo', [$order->id, $s->id, $m->id])),
+                    'tier' => $s->delivery_tier,
+                    'insurance_fee' => (float) $s->insurance_fee,
+                    'insurance_reference' => $s->insurance_reference,
+                    'handover_at' => $s->handover_at?->toIso8601String(),
+                    // The team never sees the code itself, only whether one is waiting and how many wrong tries.
+                    'code_waiting' => filled($s->handover_code),
+                    'code_tries_left' => max(0, Fulfilment::CODE_TRIES - $s->handover_attempts),
+                    'handover_verified_at' => $s->handover_verified_at?->toIso8601String(),
+                    'customer_confirmed_at' => $s->customer_confirmed_at?->toIso8601String(),
                     'artist' => $s->artist?->display_name,
                     'artist_id' => $s->artist_profile_id,
                     'status' => $s->status->value,
@@ -168,9 +180,29 @@ class OrderController extends Controller
 
     public function delivered(Request $request, Order $order, int $shipment, Fulfilment $fulfilment)
     {
-        $fulfilment->delivered($order->shipments()->findOrFail($shipment), $request->user());
+        $parcel = $order->shipments()->findOrFail($shipment);
+        $code = DeliveryTier::needsCode($parcel->delivery_tier) ? $request->validate(['code' => ['required', 'string']])['code'] : null;
+        $fulfilment->delivered($parcel, $request->user(), $code);
 
         return back()->with('success', __('Parcel marked as delivered.'));
+    }
+
+    public function newCode(Request $request, Order $order, int $shipment, Fulfilment $fulfilment)
+    {
+        $fulfilment->newCode($order->shipments()->findOrFail($shipment), $request->user());
+
+        return back()->with('success', __('A new handover code was emailed to the customer.'));
+    }
+
+    public function insurance(Request $request, Order $order, int $shipment)
+    {
+        $parcel = $order->shipments()->findOrFail($shipment);
+        abort_if($parcel->delivery_tier === DeliveryTier::STANDARD, 404);
+        $data = $request->validate(['insurance_reference' => ['required', 'string', 'regex:#^[A-Za-z0-9/-]{3,100}$#']],
+            ['insurance_reference.regex' => __('A policy number has letters, numbers, dashes or slashes.')]);
+        $parcel->update(['insurance_reference' => strtoupper($data['insurance_reference'])]);
+
+        return back()->with('success', __('Insurance policy number saved.'));
     }
 
     public function failed(Request $request, Order $order, int $shipment, Fulfilment $fulfilment)
@@ -183,7 +215,8 @@ class OrderController extends Controller
 
     public function photo(Order $order, int $shipment, int $media)
     {
-        $file = $order->shipments()->findOrFail($shipment)->getMedia('packing')->firstWhere('id', $media);
+        $parcel = $order->shipments()->findOrFail($shipment);
+        $file = $parcel->getMedia('packing')->merge($parcel->getMedia('condition'))->firstWhere('id', $media);
         abort_unless($file, 404);
 
         return response()->file($file->getPath(), ['Cache-Control' => 'private, max-age=300', 'X-Content-Type-Options' => 'nosniff']);

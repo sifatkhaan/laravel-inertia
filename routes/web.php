@@ -165,6 +165,8 @@ Route::middleware(['auth', 'verified', 'artist'])->prefix('artist')->name('artis
                 Route::post('/{shipment}/pack', 'pack')->whereNumber('shipment')->name('pack');
                 Route::post('/{shipment}/ship', 'ship')->whereNumber('shipment')->name('ship');
             });
+            // White-glove (step 3.8): the artist hands it over and enters the customer's code. Tight limit; the code also counts tries.
+            Route::post('/{shipment}/handover', 'handover')->whereNumber('shipment')->middleware('throttle:10,1,artist-handover')->name('handover');
         });
 });
 
@@ -222,6 +224,9 @@ Route::middleware(['auth', 'admin'])->group(function () {
                 // Parcels (step 3.5): the shop team marks them delivered after checking the courier's tracking.
                 Route::post('/{order}/shipments/{shipment}/delivered', 'delivered')->whereNumber(['order', 'shipment'])->name('delivered');
                 Route::post('/{order}/shipments/{shipment}/failed', 'failed')->whereNumber(['order', 'shipment'])->name('failed');
+                // Valuable parcels (step 3.8): a new handover code for the customer, and the insurance policy number.
+                Route::post('/{order}/shipments/{shipment}/code', 'newCode')->whereNumber(['order', 'shipment'])->name('code');
+                Route::post('/{order}/shipments/{shipment}/insurance', 'insurance')->whereNumber(['order', 'shipment'])->name('insurance');
                 Route::middleware('permission:' . Permission::VerifyPayments->value)->group(function () {
                     Route::post('/{order}/payment/verify', 'verify')->whereNumber('order')->name('verify');
                     Route::post('/{order}/payment/reject', 'reject')->whereNumber('order')->name('reject');
@@ -309,6 +314,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
         ->middleware('throttle:30,1,invoice')->name('orders.invoice');
     Route::post('/orders/{number}/cancel', [CustomerOrderController::class, 'cancel'])->where('number', 'ART-\d{4}-\d{5,}')
         ->middleware('throttle:10,1,order-cancel')->name('orders.cancel');
+    Route::post('/orders/{number}/parcels/{shipment}/received', [CustomerOrderController::class, 'received'])
+        ->where('number', 'ART-\d{4}-\d{5,}')->whereNumber('shipment')->middleware('throttle:10,1,order-received')->name('orders.received');
 });
 // Saved artworks (step 3.1): signed-in visitors only.
 Route::middleware('auth')->group(function () {

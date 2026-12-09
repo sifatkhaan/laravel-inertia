@@ -13,3 +13,11 @@ export const PARCEL_STATUS = {
 }
 
 export const COURIERS = { pathao: 'Pathao', steadfast: 'Steadfast', other: 'Other courier' }
+
+/** White-glove parcels (step 3.8) are carried by hand, not by a courier. */
+export const HAND_CARRIERS = { artist: 'I will hand it over myself', platform: 'Borno Bilash will collect and hand it over' }
+
+export const TIERS = {
+  secured: ['Secured delivery', 'Worth over :amount: send it with the courier\'s valuables service. It is insured, and the customer gives a code only after checking it.'],
+  white_glove: ['Hand delivery', 'A very valuable piece: it is handed over in person at an agreed time, insured, against the customer\'s code. No courier.'],
+}

@@ -105,18 +105,26 @@ class Checkout
                 $weight = $group->sum(fn ($l) => ((float) $l['artwork']->weight_kg ?: $defaultWeight) * $l['item']->quantity);
                 $fragile = $group->contains(fn ($l) => (bool) $l['artwork']->is_fragile);
 
-                return ['fragile' => $fragile] + $this->shipping->parcel($zone, round($weight, 2), $fragile);
+                $value = round($group->sum(fn ($l) => $l['variant']->price * $l['item']->quantity), 2);
+                $tier = DeliveryTier::for($value);
+
+                return ['fragile' => $fragile, 'tier' => $tier, 'insurance' => DeliveryTier::insurance($value, $tier)]
+                    + $this->shipping->parcel($zone, round($weight, 2), $fragile);
             });
 
             $subtotal = round(collect($lines)->sum(fn ($l) => $l['variant']->price * $l['item']->quantity), 2);
             $giftWrap = round(collect($lines)->filter(fn ($l) => $l['item']->gift_wrap)->sum(fn ($l) => $l['item']->quantity) * $giftFee, 2);
             $shippingTotal = round($parcels->sum('total'), 2);
-            $grand = round($subtotal + $giftWrap + $shippingTotal, 2);
+            $insuranceTotal = round($parcels->sum('insurance'), 2);
+            $grand = round($subtotal + $giftWrap + $shippingTotal + $insuranceTotal, 2);
 
             if (abs($grand - (float) $input['expected_total']) > 0.009) {
                 throw ValidationException::withMessages(['total' => __('The total has changed (a price, stock or delivery charge changed). Please check it and place the order again.')]);
             }
             $method = $input['method'];
+            if ($method === 'cod' && $parcels->contains(fn ($p) => $p['tier'] !== DeliveryTier::STANDARD)) {
+                throw ValidationException::withMessages(['method' => __('Valuable artworks are sent with secured delivery, so they cannot be paid on delivery. Please pay with bKash or Nagad.')]);
+            }
             if ($method === 'cod' && ($limit = self::codLimit()) !== null && $grand > $limit) {
                 throw ValidationException::withMessages(['method' => __('Cash on delivery is for orders up to :amount. Please pay with bKash or Nagad.', ['amount' => number_format($limit)])]);
             }
@@ -132,6 +140,7 @@ class Checkout
                 'subtotal' => $subtotal,
                 'gift_wrap_total' => $giftWrap,
                 'shipping_total' => $shippingTotal,
+                'insurance_total' => $insuranceTotal,
                 'grand_total' => $grand,
                 'shipping_address' => $address->toSnapshot() + ['zone' => $zone],
                 'note' => $input['note'] ?? null,
@@ -149,6 +158,8 @@ class Checkout
                     'is_fragile' => $parcel['fragile'],
                     'packaging_fee' => $parcel['fragile_surcharge'],
                     'shipping_fee' => $parcel['fee'],
+                    'delivery_tier' => $parcel['tier'],
+                    'insurance_fee' => $parcel['insurance'],
                     'confirm_by' => now()->addHours($confirmHours),
                 ]);
                 foreach ($group as $l) {

@@ -30,6 +30,7 @@ class Order extends Model
             'subtotal' => 'decimal:2',
             'discount_total' => 'decimal:2',
             'shipping_total' => 'decimal:2',
+            'insurance_total' => 'decimal:2',
             'gift_wrap_total' => 'decimal:2',
             'grand_total' => 'decimal:2',
             'shipping_address' => 'array',
