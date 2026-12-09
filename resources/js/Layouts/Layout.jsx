@@ -92,6 +92,10 @@ export default function Layout({ children }) {
     })),
   }
 
+  const moreMenu = {
+    items: [...nav.slice(4), ...(canCreateBlog ? [writeLink] : [])].map((item) => ({ key: item.label, label: <Link href={item.href}>{item.label}</Link> })),
+  }
+
   const searchButton = (
     <button type='button' onClick={() => setSearchOpen(!searchOpen)} aria-expanded={searchOpen} aria-label={t('Search artworks')}
       className='rounded p-2 text-xl text-ink-muted hover:bg-paper-200 hover:text-ink'>
@@ -110,11 +114,40 @@ export default function Layout({ children }) {
       )}
     </Link>
   )
+  // Desktop: everything about the account sits in one menu under the name, so the header row never grows.
+  const userMenu = user && {
+    items: [
+      ...(isAdmin ? [{ key: 'admin', label: <Link href='/admin/dashboard'>{t('Admin')}</Link> }] : []),
+      ...(isArtist ? [{ key: 'artist', label: <Link href='/artist'>{t('Artist dashboard')}</Link> }] : []),
+      { key: 'saved', label: <Link href='/wishlist'>{t('Saved artworks')}</Link> },
+      { key: 'profile', label: <Link href='/profile'>{t('Profile')}</Link> },
+      { type: 'divider' },
+      { key: 'logout', label: t('Log out'), onClick: () => router.post('/logout') },
+    ],
+  }
+  const desktopAccount = user ? (
+    <>
+      <Link href='/wishlist' aria-label={t('Saved artworks')} title={t('Saved artworks')}
+        className='rounded p-2 text-xl text-ink-muted hover:bg-paper-200 hover:text-ink'>
+        <FiHeart aria-hidden />
+      </Link>
+      <Dropdown menu={userMenu} placement='bottomRight' trigger={['click']}>
+        <button type='button' className='ml-1 inline-flex h-8 max-w-[10rem] items-center gap-1.5 rounded px-2 text-sm text-ink hover:bg-paper-200'>
+          <FiUser aria-hidden className='shrink-0' /> <span className='truncate'>{user.name?.split(' ')[0]}</span> <FiChevronDown aria-hidden className='shrink-0' />
+        </button>
+      </Dropdown>
+    </>
+  ) : (
+    <>
+      <Button href="/login" variant="ghost" size="sm">{t('Log in')}</Button>
+      <Button href="/register" variant="secondary" size="sm">{t('Sign up')}</Button>
+    </>
+  )
   const cartError = errors?.cart || errors?.quantity || errors?.wishlist
 
   const navLink = (item, extra = '') => (
     <Link key={item.label} href={item.href}
-      className={`text-[0.95rem] ${isActive(item.href) ? 'text-ink font-semibold' : 'text-ink-muted hover:text-ink'} ${extra}`}>
+      className={`whitespace-nowrap text-[0.95rem] ${isActive(item.href) ? 'text-ink font-semibold' : 'text-ink-muted hover:text-ink'} ${extra}`}>
       {item.label}
     </Link>
   )
@@ -135,7 +168,8 @@ export default function Layout({ children }) {
   )
 
   return (
-    <div className='flex min-h-screen flex-col'>
+    // overflow-x-clip: a safety net so no page can ever scroll sideways (clip, unlike hidden, keeps the sticky header working).
+    <div className='flex min-h-screen flex-col overflow-x-clip'>
       {errors?.access && <Banner tone="danger">{errors.access}</Banner>}
       {flash?.success && <Banner tone="success">{flash.success}</Banner>}
       {cartError && <Banner tone="danger">{cartError}</Banner>}
@@ -149,25 +183,30 @@ export default function Layout({ children }) {
         <Container className='flex h-16 items-center justify-between gap-2 md:h-20 md:gap-6'>
           <Logo />
 
-          <nav className='hidden items-center gap-7 lg:flex' aria-label={t('Main')}>
+          {/* The full menu only where it fits on one line (1280px+); smaller screens use the ☰ menu. */}
+          <nav className='hidden min-w-0 items-center gap-6 xl:flex' aria-label={t('Main')}>
             {nav.slice(0, 2).map((item) => navLink(item))}
             <Dropdown menu={categoryMenu} placement="bottom">
-              <button type="button" className={`flex items-center gap-1 text-[0.95rem] ${url.startsWith('/category') ? 'text-ink font-semibold' : 'text-ink-muted hover:text-ink'}`}>
+              <button type="button" className={`flex items-center gap-1 whitespace-nowrap text-[0.95rem] ${url.startsWith('/category') ? 'text-ink font-semibold' : 'text-ink-muted hover:text-ink'}`}>
                 {t('Collections')} <FiChevronDown aria-hidden />
               </button>
             </Dropdown>
-            {nav.slice(2).map((item) => navLink(item))}
-            {canCreateBlog && navLink(writeLink)}
+            {nav.slice(2, 4).map((item) => navLink(item))}
+            <Dropdown menu={moreMenu} placement="bottom">
+              <button type="button" className='flex items-center gap-1 whitespace-nowrap text-[0.95rem] text-ink-muted hover:text-ink'>
+                {t('More')} <FiChevronDown aria-hidden />
+              </button>
+            </Dropdown>
           </nav>
 
-          <div className='hidden items-center gap-1 lg:flex'>
+          <div className='hidden shrink-0 items-center gap-1 xl:flex'>
             {searchButton}
             {cartButton}
             <LanguageSwitch />
-            {accountActions}
+            {desktopAccount}
           </div>
 
-          <div className='flex items-center lg:hidden'>
+          <div className='flex items-center xl:hidden'>
             {searchButton}
             {cartButton}
             <LanguageSwitch className='!px-2' />
