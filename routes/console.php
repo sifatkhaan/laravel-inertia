@@ -21,6 +21,8 @@ Schedule::command('backup:run')->dailyAt('01:30');
 Schedule::command('backup:monitor')->dailyAt('03:00');
 // Activity log entries older than a year are removed (config/activitylog.php).
 Schedule::command('activitylog:clean')->weekly();
+// Video uploads started but never finished (step 2.3).
+Schedule::command('uploads:prune')->hourly();
 
 Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());

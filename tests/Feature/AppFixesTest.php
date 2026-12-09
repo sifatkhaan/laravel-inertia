@@ -194,13 +194,27 @@ class AppFixesTest extends TestCase
         $artist = \App\Models\ArtistProfile::factory()->approved()->create();
         $material = \App\Models\Material::create(['name' => 'Ink', 'slug' => 'ink']);
 
+        \Illuminate\Support\Facades\Queue::fake([\App\Jobs\ProcessArtworkVideo::class]);
+        if (!is_file((string) config('media-library.ffmpeg_path'))) {
+            $this->markTestSkipped('FFmpeg is not installed.');
+        }
+
+        // Not a real video: refused.
+        $this->actingAs($admin)->post('/admin/item/upload-video', [
+            'video' => UploadedFile::fake()->create('clip.mp4', 100, 'video/mp4'),
+        ], ['Accept' => 'application/json'])->assertStatus(422);
+
+        $clip = sys_get_temp_dir() . '/admin-clip-' . uniqid() . '.mp4';
+        \Illuminate\Support\Facades\Process::run([config('media-library.ffmpeg_path'), '-v', 'error', '-y', '-f', 'lavfi', '-i', 'testsrc2=s=1280x720:d=1',
+            '-c:v', 'libx264', '-preset', 'ultrafast', '-pix_fmt', 'yuv420p', $clip])->throw();
         $path = $this->actingAs($admin)
             ->post('/admin/item/upload-video', [
-                'video' => UploadedFile::fake()->create('clip.mp4', 100, 'video/mp4'),
+                'video' => new UploadedFile($clip, 'clip.mp4', 'video/mp4', null, true),
             ])
             ->assertOk()
             ->json('path');
-        $this->assertStringStartsWith('videos/', $path);
+        $this->assertMatchesRegularExpression('/^incoming\/[A-Za-z0-9]{40}\.mp4$/', $path);
+        \Illuminate\Support\Facades\Storage::disk('originals')->assertExists($path); // private until processed
 
         $this->actingAs($admin)->post('/admin/item/store', [
             'title' => 'New art',
@@ -220,9 +234,15 @@ class AppFixesTest extends TestCase
         ])->assertRedirect(route('admin.item.index'))->assertSessionHasNoErrors();
 
         $artwork = Artwork::firstWhere('title', 'New art');
+        \Illuminate\Support\Facades\Queue::assertPushed(\App\Jobs\ProcessArtworkVideo::class);
+        $this->assertFalse($artwork->has_video); // not until the shop copy is ready
+        $this->assertNull($artwork->videoUrl());
+        \Illuminate\Support\Facades\Storage::disk('originals')->assertMissing($path); // moved into the library
+        app(\App\Services\ArtworkVideos::class)->process($artwork->getFirstMedia('video'));
+        $artwork = $artwork->fresh();
         $this->assertTrue($artwork->has_video);
-        $this->assertNotNull($artwork->videoUrl());
-        \Illuminate\Support\Facades\Storage::disk('public')->assertMissing($path); // moved into the library
+        $this->assertStringEndsWith('.mp4', $artwork->videoUrl());
+        @unlink($clip);
         $this->assertSame('new-art', $artwork->slug);
         $this->assertTrue($artwork->is_fragile);
         $this->assertNotNull($artwork->published_at);

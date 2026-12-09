@@ -9,6 +9,7 @@ use App\Http\Controllers\Admin\ArtworkController as AdminArtworkController;
 use App\Http\Controllers\Artist\ApplicationController as ArtistApplicationController;
 use App\Http\Controllers\Artist\AgreementController as ArtistAgreementController;
 use App\Http\Controllers\Artist\ArtworkController as ArtistArtworkController;
+use App\Http\Controllers\Artist\ArtworkVideoController as ArtistArtworkVideoController;
 use App\Http\Controllers\Artist\DashboardController as ArtistDashboardController;
 use App\Http\Controllers\ArtistPageController;
 use App\Http\Controllers\ArtworkController;
@@ -119,6 +120,14 @@ Route::middleware(['auth', 'verified', 'artist'])->prefix('artist')->name('artis
         Route::post('/{artwork}/withdraw', 'withdraw')->whereNumber('artwork')->middleware('throttle:10,1,artist-artwork-status')->name('withdraw');
         Route::post('/{artwork}/archive', 'archive')->whereNumber('artwork')->middleware('throttle:10,1,artist-artwork-status')->name('archive');
         Route::post('/{artwork}/restore', 'restore')->whereNumber('artwork')->middleware('throttle:10,1,artist-artwork-status')->name('restore');
+    });
+
+    // The artwork's video (step 2.3): sent in pieces, then made into a marked 720p copy by the queue.
+    Route::controller(ArtistArtworkVideoController::class)->prefix('artworks/{artwork}/video')->whereNumber('artwork')->name('artworks.video.')->group(function () {
+        Route::post('/uploads', 'start')->middleware('throttle:10,1,artist-video-start')->name('start');
+        Route::get('/uploads/{upload}', 'show')->whereAlphaNumeric('upload')->middleware('throttle:60,1,artist-video-status')->name('show');
+        Route::post('/uploads/{upload}', 'chunk')->whereAlphaNumeric('upload')->middleware('throttle:150,1,artist-video-chunk')->name('chunk');
+        Route::delete('/', 'destroy')->middleware('throttle:20,1,artist-video-start')->name('destroy');
     });
 });
 

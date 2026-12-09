@@ -10,6 +10,7 @@ use App\Models\Category;
 use App\Models\Material;
 use App\Services\ArtistAgreement;
 use App\Services\ArtworkImages;
+use App\Services\ArtworkVideos;
 use App\Services\Commission;
 use Closure;
 use Illuminate\Database\Eloquent\Builder;
@@ -136,6 +137,7 @@ class ArtworkController extends Controller
                 'compare_at_price' => $artwork->mainVariant?->compare_at_price !== null ? (int) $artwork->mainVariant->compare_at_price : null,
                 'earning' => $price !== null ? $commission->forSale($artist, $price) : null,
                 'images' => $this->images($artwork),
+                'video' => $this->video($artwork),
             ],
             'agreementCurrent' => $agreement->isAcceptedBy($artist),
         ]);
@@ -279,6 +281,13 @@ class ArtworkController extends Controller
             if ($unfinished) {
                 return __('Your photos are still being prepared. Please try again in a minute.');
             }
+            $video = ArtworkVideos::status($artwork->getFirstMedia('video'));
+            if ($video === ArtworkVideos::PROCESSING) {
+                return __('Your video is still being prepared. Please try again in a few minutes.');
+            }
+            if ($video === ArtworkVideos::FAILED) {
+                return __('Your video could not be prepared. Remove it and upload it again, or send the artwork without it.');
+            }
             if (!$artwork->variants()->where('type', 'original')->where('price', '>', 0)->exists()) {
                 return __('Set a price first.');
             }
@@ -338,6 +347,7 @@ class ArtworkController extends Controller
             abort_unless($this->deletable($artwork), 403,
                 __('Only drafts and rejected work can be deleted. Hide it from the shop instead.'));
             $artwork->clearMediaCollection('images');
+            $artwork->clearMediaCollection('video');
             $artwork->delete();
         });
 
@@ -512,6 +522,13 @@ class ArtworkController extends Controller
         ])->all();
     }
 
+    private function video(Artwork $artwork): ?array
+    {
+        $media = $artwork->getFirstMedia('video');
+
+        return $media ? ['status' => ArtworkVideos::status($media)] + (ArtworkVideos::urls($media) ?? []) : null;
+    }
+
     private function listItem(Artwork $artwork, ArtistProfile $artist, Commission $commission): array
     {
         $price = $artwork->mainVariant?->price;
@@ -547,6 +564,9 @@ class ArtworkController extends Controller
             'kinds' => Artwork::KINDS,
             'surfaces' => Artwork::SURFACES,
             'limits' => [
+                'video_mb' => ArtworkVideos::MAX_MB,
+                'video_minutes' => ArtworkVideos::MAX_SECONDS / 60,
+                'video_seconds' => ArtworkVideos::MAX_SECONDS,
                 'images' => Artwork::MAX_IMAGES,
                 'mb' => Artwork::MAX_IMAGE_KB / 1024,
                 'min_side' => Artwork::MIN_SHORT_SIDE,

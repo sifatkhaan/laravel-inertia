@@ -27,4 +27,4 @@ Code থাকে git-এ, তাই সেটা backup-এ নেই। ছো
 1. zip খুলুন।
 2. Database: `E:/xampp/mysql/bin/mysql -h127.0.0.1 -P3307 -uroot ecommerce < db-dumps/mysql-ecommerce.sql`
 3. ফাইল: `originals/` আর `public/` ফোল্ডার `storage/app/`-এর ভেতরে কপি করুন।
-4. `php artisan storage:link` (না থাকলে) এবং `php artisan queue:work` চালু রাখুন; ছোট ছবি না থাকলে `php artisan media-library:regenerate`।
+4. `php artisan storage:link` (না থাকলে) এবং `php artisan queue:work` চালু রাখুন; ছোট ছবি না থাকলে `php artisan media-library:regenerate`; ভিডিওর কপি না থাকলে `php artisan artworks:process-videos --all`।

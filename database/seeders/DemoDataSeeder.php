@@ -110,7 +110,7 @@ class DemoDataSeeder extends Seeder
                 'height' => $height,
                 'unit' => 'inch',
                 'orientation' => $orientation,
-                'has_video' => $video !== null,
+                'has_video' => false, // set when the queue has made the shop copy
             ]);
             $artwork->forceFill(['status' => ArtworkStatus::Approved, 'reviewed_at' => now(), 'published_at' => now()])->save();
             $artwork->variants()->create(['type' => 'original', 'label' => 'Original', 'price' => $price, 'stock' => $stock]);
@@ -119,7 +119,11 @@ class DemoDataSeeder extends Seeder
             // Copies of the files in public/; resized versions are made by the queue.
             foreach (['images' => $image, 'video' => $video] as $collection => $path) {
                 if ($path && is_file(public_path(ltrim($path, '/')))) {
-                    $artwork->addMedia(public_path(ltrim($path, '/')))->preservingOriginal()->toMediaCollection($collection);
+                    $media = $artwork->addMedia(public_path(ltrim($path, '/')))->preservingOriginal()->toMediaCollection($collection);
+                    if ($collection === 'video') {
+                        app(\App\Services\ArtworkVideos::class)->markProcessing($media);
+                        \App\Jobs\ProcessArtworkVideo::dispatch($media);
+                    }
                 }
             }
         }

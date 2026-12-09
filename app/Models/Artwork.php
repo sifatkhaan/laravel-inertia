@@ -13,6 +13,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use App\Services\ArtworkVideos;
 use App\Services\Watermark;
 use Spatie\Image\Enums\AlignPosition;
 use Spatie\Image\Enums\Fit;
@@ -107,10 +108,12 @@ class Artwork extends Model implements HasMedia
             ->storeConversionsOnDisk('public')
             ->acceptsMimeTypes(['image/jpeg', 'image/png', 'image/webp']);
 
+        // The artist's video file stays private too; the shop gets a 720p marked copy (App\Services\ArtworkVideos).
         $this->addMediaCollection('video')
-            ->useDisk('public')
+            ->useDisk('originals')
+            ->storeConversionsOnDisk('public')
             ->singleFile()
-            ->acceptsMimeTypes(['video/mp4', 'video/quicktime', 'video/webm', 'video/x-msvideo']);
+            ->acceptsMimeTypes(['video/mp4', 'video/quicktime']);
 
         // Sculptures: a .glb file for the 3D viewer (step 2.4).
         $this->addMediaCollection('model_3d')
@@ -163,9 +166,15 @@ class Artwork extends Model implements HasMedia
             ->all();
     }
 
+    /** Shop copy, poster and preview of the video; null when there is none or it is still being prepared. */
+    public function video(): ?array
+    {
+        return ArtworkVideos::urls($this->getFirstMedia('video'));
+    }
+
     public function videoUrl(): ?string
     {
-        return $this->getFirstMediaUrl('video') ?: null;
+        return $this->video()['url'] ?? null;
     }
 
     private static function nearestSizeUrl(Media $media, string $size): ?string

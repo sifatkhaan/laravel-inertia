@@ -144,7 +144,9 @@ export default function ItemShow({ item }) {
                         )
                     ) : tab === 'video' ? (
                         item?.video_url ? (
-                            <video controls preload="metadata" className="w-full rounded-md bg-ink-900">
+                            <video controls preload="none" poster={item.video_poster ?? undefined} playsInline
+                                controlsList="nodownload noremoteplayback" disablePictureInPicture onContextMenu={(e) => e.preventDefault()}
+                                className="max-h-[75vh] w-full rounded-md bg-ink-900">
                                 <source src={item.video_url} type="video/mp4" />
                             </video>
                         ) : (

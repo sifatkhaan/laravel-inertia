@@ -3,12 +3,14 @@
 namespace App\Providers;
 
 use App\Listeners\RecordSecurityActivity;
+use App\Services\ArtworkVideos;
 use Illuminate\Auth\Events\Failed;
 use Illuminate\Auth\Events\Login;
 use Illuminate\Auth\Events\Logout;
 use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\ServiceProvider;
+use Spatie\MediaLibrary\MediaCollections\Models\Media;
 use Spatie\Permission\Events\RoleAttached;
 use Spatie\Permission\Events\RoleDetached;
 
@@ -28,5 +30,8 @@ class AppServiceProvider extends ServiceProvider
         Event::listen(PasswordReset::class, [RecordSecurityActivity::class, 'passwordReset']);
         Event::listen(RoleAttached::class, [RecordSecurityActivity::class, 'roleAttached']);
         Event::listen(RoleDetached::class, [RecordSecurityActivity::class, 'roleDetached']);
+
+        // The media library deletes only the picture sizes it made itself; video copies go here (step 2.3).
+        Media::deleted(fn (Media $media) => ArtworkVideos::removeCopies($media));
     }
 }

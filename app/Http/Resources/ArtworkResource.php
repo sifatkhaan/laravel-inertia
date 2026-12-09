@@ -39,7 +39,10 @@ class ArtworkResource extends JsonResource
             // Null while a new upload is still being resized.
             'image_url' => $this->imageUrl($this->imageSize),
             'thumb_url' => $this->imageUrl('thumb'),
-            'video_url' => $this->videoUrl(),
+            // Only the marked 720p copy, never the artist's file; null while it is being prepared.
+            'video_url' => ($video = $this->video())['url'] ?? null,
+            'video_poster' => $video['poster'] ?? null,
+            'video_preview' => $video['preview'] ?? null,
             'gallery' => $this->when($this->imageSize === 'large', fn () => $this->imageGallery()),
             'rating_avg' => (float) $this->rating_avg,
             'status' => $this->status?->value,

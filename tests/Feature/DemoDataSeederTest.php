@@ -19,6 +19,8 @@ class DemoDataSeederTest extends TestCase
         Storage::fake('public');
         Storage::fake('originals');
 
+        // The video copy is made by the queue; checked in ArtworkVideoTest, too slow for a 45 MB demo clip here.
+        \Illuminate\Support\Facades\Queue::fake([\App\Jobs\ProcessArtworkVideo::class]);
         $this->seed(DatabaseSeeder::class);
         $this->seed(DatabaseSeeder::class);
 
@@ -29,7 +31,10 @@ class DemoDataSeederTest extends TestCase
         $this->assertTrue(ArtistProfile::first()->user->hasRole('artist'));
 
         $artwork = Artwork::firstWhere('slug', 'tree-root');
-        $this->assertNotNull($artwork->videoUrl());
+        $video = $artwork->getFirstMedia('video');
+        $this->assertSame('originals', $video->disk); // the demo video is private too
+        $this->assertSame(\App\Services\ArtworkVideos::PROCESSING, \App\Services\ArtworkVideos::status($video));
+        \Illuminate\Support\Facades\Queue::assertPushed(\App\Jobs\ProcessArtworkVideo::class);
         $this->assertStringContainsString('.webp', $artwork->imageUrl());
         $this->assertSame(12, \Spatie\MediaLibrary\MediaCollections\Models\Media::where('collection_name', 'images')->count());
         $this->get("/items/{$artwork->id}")->assertOk()->assertSee('Tree Root');

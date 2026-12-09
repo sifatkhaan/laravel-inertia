@@ -1,6 +1,6 @@
 import { Head, Link, router, useForm, usePage } from '@inertiajs/react'
 import { useEffect, useRef, useState } from 'react'
-import { FiAlertTriangle, FiArrowLeft, FiExternalLink, FiImage, FiStar, FiTrash2, FiUpload } from 'react-icons/fi'
+import { FiAlertTriangle, FiArrowLeft, FiExternalLink, FiFilm, FiImage, FiStar, FiTrash2, FiUpload } from 'react-icons/fi'
 import { TextAreaField } from '../../../components/ArtistApplication'
 import FormField, { inputClass } from '../../../components/FormField'
 import InputError from '../../../components/InputError'
@@ -126,6 +126,168 @@ function Photos({ artwork, limits }) {
   )
 }
 
+/** How long a chosen video is, read by the browser before sending it (null if the browser can't tell). */
+function durationOf(file) {
+  return new Promise((resolve) => {
+    const el = document.createElement('video')
+    const url = URL.createObjectURL(file)
+    const done = (value) => { URL.revokeObjectURL(url); resolve(value) }
+    el.preload = 'metadata'
+    el.onloadedmetadata = () => done(Number.isFinite(el.duration) ? el.duration : null)
+    el.onerror = () => done(null)
+    el.src = url
+  })
+}
+
+const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+
+/**
+ * The making-of video goes up in pieces. If the connection drops, choosing the same file again carries on
+ * from the last piece the server has (remembered in this browser for a day).
+ */
+function Video({ artwork, limits }) {
+  const { t, n } = useT()
+  const input = useRef(null)
+  const [progress, setProgress] = useState(null)
+  const [error, setError] = useState(null)
+  const video = artwork.video
+  const canChange = artwork.editable
+  const base = `/artist/artworks/${artwork.id}/video`
+  const storeKey = `video-upload:${artwork.id}`
+
+  // While the server prepares it, look again every few seconds.
+  useEffect(() => {
+    if (video?.status !== 'processing') return undefined
+    const timer = setInterval(() => router.reload({ only: ['artwork'] }), 5000)
+    return () => clearInterval(timer)
+  }, [video?.status])
+
+  // Warn before leaving the page in the middle of an upload.
+  useEffect(() => {
+    if (progress === null) return undefined
+    const warn = (e) => { e.preventDefault(); e.returnValue = '' }
+    window.addEventListener('beforeunload', warn)
+    return () => window.removeEventListener('beforeunload', warn)
+  }, [progress === null])
+
+  const send = async (file) => {
+    setError(null)
+    const extension = (file.name.split('.').pop() || '').toLowerCase()
+    if (!['mp4', 'mov'].includes(extension)) { setError(t('Use an MP4 or MOV video.')); return }
+    if (file.size > limits.video_mb * 1024 * 1024) { setError(t('The video is too big. Use one smaller than :mb MB.', { mb: n(limits.video_mb) })); return }
+    const seconds = await durationOf(file)
+    if (seconds && seconds > limits.video_seconds + 0.5) { setError(t('The video is too long. Keep it under :minutes minutes.', { minutes: n(limits.video_minutes) })); return }
+
+    const fingerprint = `${file.name}|${file.size}|${file.lastModified}`
+    setProgress(0)
+    try {
+      let upload = null
+      let chunk = 0
+      let received = 0
+      const saved = JSON.parse(window.localStorage.getItem(storeKey) || 'null')
+      if (saved?.fingerprint === fingerprint && Date.now() - saved.at < 20 * 3600 * 1000) {
+        try {
+          const { data } = await window.axios.get(`${base}/uploads/${saved.upload}`)
+          ;({ upload, chunk } = saved)
+          received = data.received
+        } catch { /* gone: start again */ }
+      }
+      if (!upload) {
+        const { data } = await window.axios.post(`${base}/uploads`, { size: file.size, extension })
+        ;({ upload, chunk, received } = data)
+        window.localStorage.setItem(storeKey, JSON.stringify({ fingerprint, upload, chunk, at: Date.now() }))
+      }
+      setProgress((received / file.size) * 100)
+
+      let done = false
+      while (!done) {
+        const body = new FormData()
+        body.append('offset', received)
+        body.append('chunk', file.slice(received, received + chunk), 'chunk')
+        let data = null
+        for (let attempt = 1; !data; attempt++) {
+          try {
+            ;({ data } = await window.axios.post(`${base}/uploads/${upload}`, body, {
+              onUploadProgress: (e) => setProgress(((received + (e.loaded ?? 0)) / file.size) * 100),
+            }))
+          } catch (e) {
+            const status = e.response?.status
+            if (status === 409 && e.response.data?.received !== undefined) { data = { received: e.response.data.received, done: false }; break }
+            const retry = !e.response || status === 409 || status === 429 || status >= 500
+            if (!retry || attempt >= 6) throw e
+            await wait(attempt * 2000)
+          }
+        }
+        received = data.received
+        done = data.done || received >= file.size
+        setProgress((received / file.size) * 100)
+      }
+      window.localStorage.removeItem(storeKey)
+      router.reload({ only: ['artwork'] })
+    } catch (e) {
+      const status = e.response?.status
+      if (status === 404 || status === 422 || status === 403) window.localStorage.removeItem(storeKey)
+      setError(e.response?.data?.message ?? t('The upload stopped. Check your connection, then choose the same video again to carry on.'))
+    } finally {
+      setProgress(null)
+    }
+  }
+
+  const remove = () => {
+    if (window.confirm(t('Remove this video?'))) {
+      router.delete(base, { preserveScroll: true })
+    }
+  }
+
+  return (
+    <Card className='mb-6'>
+      <h2 className='text-xl font-semibold'>{t('Video')} <span className='text-base font-normal text-ink-muted'>({t('optional')})</span></h2>
+      <p className='mb-4 mt-1 text-sm text-ink-muted'>
+        {t('A short video of the artwork from all sides, or of you making it. MP4 or MOV, up to :mb MB and :minutes minutes, HD (720p) or better.', { mb: n(limits.video_mb), minutes: n(limits.video_minutes) })}
+      </p>
+
+      {progress !== null && (
+        <Alert tone='info' className='mb-4'>
+          <span className='block'>{t('Uploading video… :percent%', { percent: n(Math.floor(progress)) })}</span>
+          <span className='mt-2 block h-2 overflow-hidden rounded bg-paper-200' aria-hidden>
+            <span className='block h-full bg-sage-600 transition-all' style={{ width: `${progress}%` }} />
+          </span>
+          <span className='mt-2 block text-xs'>{t('Keep this page open until it finishes.')}</span>
+        </Alert>
+      )}
+      {error && <Alert tone='danger' className='mb-4'>{error}</Alert>}
+
+      {video?.status === 'processing' && (
+        <Alert tone='info' className='mb-4'>{t('Your video is being prepared. This takes a few minutes; you can leave this page.')}</Alert>
+      )}
+      {video?.status === 'failed' && (
+        <Alert tone='danger' className='mb-4'>{t('We could not prepare this video. Remove it and try another file.')}</Alert>
+      )}
+      {video?.status === 'ready' && (
+        <video controls preload='none' poster={video.poster} playsInline controlsList='nodownload noremoteplayback' disablePictureInPicture
+          onContextMenu={(e) => e.preventDefault()} className='mb-4 max-h-[70vh] w-full rounded bg-ink'>
+          <source src={video.url} type='video/mp4' />
+        </video>
+      )}
+
+      {canChange && (
+        <div className='flex flex-wrap gap-3'>
+          <input ref={input} type='file' accept='video/mp4,video/quicktime,.mp4,.mov' className='sr-only' tabIndex={-1} aria-hidden
+            onChange={(e) => { const file = e.target.files?.[0]; e.target.value = ''; if (file) send(file) }} />
+          <Button variant='outline' disabled={progress !== null} onClick={() => input.current?.click()}>
+            <FiFilm aria-hidden /> {video ? t('Choose another video') : t('Add a video')}
+          </Button>
+          {video && progress === null && (
+            <Button variant='outline' onClick={remove} className='text-danger-text'>
+              <FiTrash2 aria-hidden /> {t('Remove video')}
+            </Button>
+          )}
+        </div>
+      )}
+    </Card>
+  )
+}
+
 /** "You get" at the typed price, worked out by the server (the same sums as a real sale). */
 function Earning({ price }) {
   const { t, n, taka } = useT()
@@ -233,6 +395,7 @@ export default function ArtworkForm({ artwork, categories, materials, kinds, sur
       {isNew && <Alert tone='info' className='mb-6'>{t('First the details. After saving you can add photos, then send it for review.')}</Alert>}
 
       {artwork && <Photos artwork={artwork} limits={limits} />}
+      {artwork && <Video artwork={artwork} limits={limits} />}
 
       <form onSubmit={save} noValidate>
         <fieldset disabled={!editable} className='min-w-0'>
@@ -347,6 +510,7 @@ export default function ArtworkForm({ artwork, categories, materials, kinds, sur
                 </p>
               )}
               {artwork.images.length === 0 && <p className='mt-3 text-sm text-warning-text'>{t('Add at least one photo of the artwork.')}</p>}
+              {artwork.video?.status === 'processing' && <p className='mt-3 text-sm text-warning-text'>{t('Your video is still being prepared. Please try again in a few minutes.')}</p>}
               <InputError message={pageErrors.submit} className='mt-2' />
               <Button className='mt-4' loading={busy} disabled={isDirty || artwork.images.length === 0 || !agreementCurrent}
                 onClick={() => action('submit', t('Send this artwork for review? You cannot change it while we check it.'))}>

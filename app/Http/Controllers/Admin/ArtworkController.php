@@ -9,9 +9,13 @@ use App\Models\ArtistProfile;
 use App\Models\Artwork;
 use App\Models\Category;
 use App\Models\Material;
+use App\Jobs\ProcessArtworkVideo;
 use App\Services\ArtworkImages;
+use App\Services\ArtworkVideos;
+use App\Services\InvalidVideo;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 
@@ -87,7 +91,7 @@ class ArtworkController extends Controller
             'material_ids.*' => 'exists:materials,id',
             'image' => 'required|image|mimes:jpeg,png,jpg,webp|max:20480', // 20 MB original
             // Path returned by uploadVideo() (the video is uploaded separately first).
-            'video' => ['nullable', 'string', 'max:255', 'regex:/^videos\/[\w\-.]+$/'],
+            'video' => ['nullable', 'string', 'max:255', 'regex:/^incoming\/[A-Za-z0-9]{40}\.(mp4|mov)$/'],
         ]);
 
         DB::transaction(function () use ($request, $validated) {
@@ -96,7 +100,8 @@ class ArtworkController extends Controller
                 'width', 'height', 'depth', 'unit', 'is_fragile',
             ])->all());
             $artwork->slug = $this->uniqueSlug($validated['title']);
-            $artwork->has_video = !empty($validated['video']);
+            // Set once the shop copy of the video is ready (App\Services\ArtworkVideos).
+            $artwork->has_video = false;
             // Created by staff, so it goes live directly; artist uploads get a review queue in Phase 2.
             $artwork->forceFill([
                 'status' => ArtworkStatus::Approved,
@@ -123,21 +128,34 @@ class ArtworkController extends Controller
             }
             $images->remember($media, $artwork, $photo['hash'], $photo['color'], $photo['family']);
             $images->refreshArtwork($artwork);
-            if (!empty($validated['video'])) {
-                // Moves the file uploaded earlier by uploadVideo() into the library.
-                $artwork->addMediaFromDisk($validated['video'], 'public')->toMediaCollection('video');
+            if (!empty($validated['video']) && Storage::disk('originals')->exists($validated['video'])) {
+                // Moves the file checked earlier by uploadVideo() into the library; the queue makes the shop copy.
+                $media = $artwork->addMediaFromDisk($validated['video'], 'originals')
+                    ->usingFileName(ArtworkImages::randomName(pathinfo($validated['video'], PATHINFO_EXTENSION)))
+                    ->usingName('video')->toMediaCollection('video');
+                app(ArtworkVideos::class)->markProcessing($media);
+                ProcessArtworkVideo::dispatch($media)->afterCommit();
             }
         });
 
         return redirect()->route('admin.item.index')->with('success', __('Artwork saved.'));
     }
 
-    public function uploadVideo(Request $request)
+    /** The video goes up first; it is checked and kept private until the artwork is saved. */
+    public function uploadVideo(Request $request, ArtworkVideos $videos)
     {
-        $request->validate(['video' => 'required|file|mimes:mp4,mov,avi,webm|max:204800']); // 200 MB
-        $path = $request->file('video')->store('videos', 'public');
+        $request->validate(['video' => 'required|file|mimes:mp4,mov|max:' . ArtworkVideos::MAX_MB * 1024]);
 
-        return response()->json(['path' => $path, 'url' => asset('storage/' . $path)]);
+        try {
+            $videos->probe($request->file('video')->getRealPath());
+        } catch (InvalidVideo $e) {
+            return response()->json(['message' => $e->getMessage()], 422);
+        }
+
+        $extension = strtolower($request->file('video')->getClientOriginalExtension()) === 'mov' ? 'mov' : 'mp4';
+        $path = $request->file('video')->storeAs('incoming', Str::random(40) . '.' . $extension, 'originals');
+
+        return response()->json(['path' => $path]);
     }
 
     private function uniqueSlug(string $title): string
