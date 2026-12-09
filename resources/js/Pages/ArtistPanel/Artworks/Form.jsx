@@ -141,34 +141,62 @@ function durationOf(file) {
 
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 
+const VIDEO_KINDS = {
+  artwork: { title: 'Video of the artwork', hint: 'The artwork from all sides, in good light, so buyers see it as it really is.' },
+  making: { title: 'Making-of video', hint: 'You at work on this piece: sketching, painting, carving.' },
+  packaging: { title: 'Packaging video', hint: 'How you wrap and pack it, so buyers know it will arrive safe.' },
+}
+
 /**
- * The making-of video goes up in pieces. If the connection drops, choosing the same file again carries on
- * from the last piece the server has (remembered in this browser for a day).
+ * Up to three videos, one of each kind. Each goes up in pieces; if the connection drops, choosing the same
+ * file again carries on from the last piece the server has. One upload at a time.
  */
-function Video({ artwork, limits }) {
+function Videos({ artwork, limits }) {
+  const { t, n } = useT()
+  const [uploading, setUploading] = useState(null)
+  const videos = artwork.videos ?? {}
+  const preparing = Object.values(videos).some((video) => video.status === 'processing')
+
+  // While the server prepares a video, look again every few seconds.
+  useEffect(() => {
+    if (!preparing) return undefined
+    const timer = setInterval(() => router.reload({ only: ['artwork'] }), 5000)
+    return () => clearInterval(timer)
+  }, [preparing])
+
+  // Warn before leaving the page in the middle of an upload.
+  useEffect(() => {
+    if (!uploading) return undefined
+    const warn = (e) => { e.preventDefault(); e.returnValue = '' }
+    window.addEventListener('beforeunload', warn)
+    return () => window.removeEventListener('beforeunload', warn)
+  }, [uploading])
+
+  return (
+    <Card className='mb-6'>
+      <h2 className='text-xl font-semibold'>{t('Videos')} <span className='text-base font-normal text-ink-muted'>({t('optional')})</span></h2>
+      <p className='mb-4 mt-1 text-sm text-ink-muted'>
+        {t('Up to three, one of each kind. MP4 or MOV, up to :mb MB and :minutes minutes each, HD (720p) or better.', { mb: n(limits.video_mb), minutes: n(limits.video_minutes) })}
+      </p>
+      <div className='divide-y divide-paper-200'>
+        {limits.video_kinds.map((kind) => (
+          <VideoSlot key={kind} artwork={artwork} kind={kind} video={videos[kind]} limits={limits}
+            busy={uploading !== null && uploading !== kind} onUploading={(on) => setUploading(on ? kind : null)} />
+        ))}
+      </div>
+    </Card>
+  )
+}
+
+function VideoSlot({ artwork, kind, video, limits, busy, onUploading }) {
   const { t, n } = useT()
   const input = useRef(null)
   const [progress, setProgress] = useState(null)
   const [error, setError] = useState(null)
-  const video = artwork.video
   const canChange = artwork.editable
   const base = `/artist/artworks/${artwork.id}/video`
-  const storeKey = `video-upload:${artwork.id}`
-
-  // While the server prepares it, look again every few seconds.
-  useEffect(() => {
-    if (video?.status !== 'processing') return undefined
-    const timer = setInterval(() => router.reload({ only: ['artwork'] }), 5000)
-    return () => clearInterval(timer)
-  }, [video?.status])
-
-  // Warn before leaving the page in the middle of an upload.
-  useEffect(() => {
-    if (progress === null) return undefined
-    const warn = (e) => { e.preventDefault(); e.returnValue = '' }
-    window.addEventListener('beforeunload', warn)
-    return () => window.removeEventListener('beforeunload', warn)
-  }, [progress === null])
+  const storeKey = `video-upload:${artwork.id}:${kind}`
+  const label = VIDEO_KINDS[kind]
 
   const send = async (file) => {
     setError(null)
@@ -180,6 +208,7 @@ function Video({ artwork, limits }) {
 
     const fingerprint = `${file.name}|${file.size}|${file.lastModified}`
     setProgress(0)
+    onUploading(true)
     try {
       let upload = null
       let chunk = 0
@@ -193,7 +222,7 @@ function Video({ artwork, limits }) {
         } catch { /* gone: start again */ }
       }
       if (!upload) {
-        const { data } = await window.axios.post(`${base}/uploads`, { size: file.size, extension })
+        const { data } = await window.axios.post(`${base}/uploads`, { size: file.size, extension, kind })
         ;({ upload, chunk, received } = data)
         window.localStorage.setItem(storeKey, JSON.stringify({ fingerprint, upload, chunk, at: Date.now() }))
       }
@@ -230,24 +259,23 @@ function Video({ artwork, limits }) {
       setError(e.response?.data?.message ?? t('The upload stopped. Check your connection, then choose the same video again to carry on.'))
     } finally {
       setProgress(null)
+      onUploading(false)
     }
   }
 
   const remove = () => {
     if (window.confirm(t('Remove this video?'))) {
-      router.delete(base, { preserveScroll: true })
+      router.delete(`${base}/${video.id}`, { preserveScroll: true })
     }
   }
 
   return (
-    <Card className='mb-6'>
-      <h2 className='text-xl font-semibold'>{t('Video')} <span className='text-base font-normal text-ink-muted'>({t('optional')})</span></h2>
-      <p className='mb-4 mt-1 text-sm text-ink-muted'>
-        {t('A short video of the artwork from all sides, or of you making it. MP4 or MOV, up to :mb MB and :minutes minutes, HD (720p) or better.', { mb: n(limits.video_mb), minutes: n(limits.video_minutes) })}
-      </p>
+    <section className='py-4 first:pt-0 last:pb-0' aria-labelledby={`video-${kind}`}>
+      <h3 id={`video-${kind}`} className='font-semibold'>{t(label.title)}</h3>
+      <p className='mb-3 text-sm text-ink-muted'>{t(label.hint)}</p>
 
       {progress !== null && (
-        <Alert tone='info' className='mb-4'>
+        <Alert tone='info' className='mb-3'>
           <span className='block'>{t('Uploading video… :percent%', { percent: n(Math.floor(progress)) })}</span>
           <span className='mt-2 block h-2 overflow-hidden rounded bg-paper-200' aria-hidden>
             <span className='block h-full bg-sage-600 transition-all' style={{ width: `${progress}%` }} />
@@ -255,17 +283,17 @@ function Video({ artwork, limits }) {
           <span className='mt-2 block text-xs'>{t('Keep this page open until it finishes.')}</span>
         </Alert>
       )}
-      {error && <Alert tone='danger' className='mb-4'>{error}</Alert>}
+      {error && <Alert tone='danger' className='mb-3'>{error}</Alert>}
 
       {video?.status === 'processing' && (
-        <Alert tone='info' className='mb-4'>{t('Your video is being prepared. This takes a few minutes; you can leave this page.')}</Alert>
+        <Alert tone='info' className='mb-3'>{t('Your video is being prepared. This takes a few minutes; you can leave this page.')}</Alert>
       )}
       {video?.status === 'failed' && (
-        <Alert tone='danger' className='mb-4'>{t('We could not prepare this video. Remove it and try another file.')}</Alert>
+        <Alert tone='danger' className='mb-3'>{t('We could not prepare this video. Remove it and try another file.')}</Alert>
       )}
       {video?.status === 'ready' && (
         <video controls preload='none' poster={video.poster} playsInline controlsList='nodownload noremoteplayback' disablePictureInPicture
-          onContextMenu={(e) => e.preventDefault()} className='mb-4 max-h-[70vh] w-full rounded bg-ink'>
+          onContextMenu={(e) => e.preventDefault()} className='mb-3 max-h-[60vh] w-full rounded bg-ink'>
           <source src={video.url} type='video/mp4' />
         </video>
       )}
@@ -274,7 +302,7 @@ function Video({ artwork, limits }) {
         <div className='flex flex-wrap gap-3'>
           <input ref={input} type='file' accept='video/mp4,video/quicktime,.mp4,.mov' className='sr-only' tabIndex={-1} aria-hidden
             onChange={(e) => { const file = e.target.files?.[0]; e.target.value = ''; if (file) send(file) }} />
-          <Button variant='outline' disabled={progress !== null} onClick={() => input.current?.click()}>
+          <Button variant='outline' disabled={progress !== null || busy} onClick={() => input.current?.click()}>
             <FiFilm aria-hidden /> {video ? t('Choose another video') : t('Add a video')}
           </Button>
           {video && progress === null && (
@@ -284,7 +312,8 @@ function Video({ artwork, limits }) {
           )}
         </div>
       )}
-    </Card>
+      {busy && <p className='mt-2 text-xs text-ink-muted'>{t('Wait until the other video finishes uploading.')}</p>}
+    </section>
   )
 }
 
@@ -395,7 +424,7 @@ export default function ArtworkForm({ artwork, categories, materials, kinds, sur
       {isNew && <Alert tone='info' className='mb-6'>{t('First the details. After saving you can add photos, then send it for review.')}</Alert>}
 
       {artwork && <Photos artwork={artwork} limits={limits} />}
-      {artwork && <Video artwork={artwork} limits={limits} />}
+      {artwork && <Videos artwork={artwork} limits={limits} />}
 
       <form onSubmit={save} noValidate>
         <fieldset disabled={!editable} className='min-w-0'>
@@ -510,7 +539,7 @@ export default function ArtworkForm({ artwork, categories, materials, kinds, sur
                 </p>
               )}
               {artwork.images.length === 0 && <p className='mt-3 text-sm text-warning-text'>{t('Add at least one photo of the artwork.')}</p>}
-              {artwork.video?.status === 'processing' && <p className='mt-3 text-sm text-warning-text'>{t('Your video is still being prepared. Please try again in a few minutes.')}</p>}
+              {Object.values(artwork.videos ?? {}).some((v) => v.status === 'processing') && <p className='mt-3 text-sm text-warning-text'>{t('Your video is still being prepared. Please try again in a few minutes.')}</p>}
               <InputError message={pageErrors.submit} className='mt-2' />
               <Button className='mt-4' loading={busy} disabled={isDirty || artwork.images.length === 0 || !agreementCurrent}
                 onClick={() => action('submit', t('Send this artwork for review? You cannot change it while we check it.'))}>

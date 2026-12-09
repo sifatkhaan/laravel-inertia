@@ -137,7 +137,7 @@ class ArtworkController extends Controller
                 'compare_at_price' => $artwork->mainVariant?->compare_at_price !== null ? (int) $artwork->mainVariant->compare_at_price : null,
                 'earning' => $price !== null ? $commission->forSale($artist, $price) : null,
                 'images' => $this->images($artwork),
-                'video' => $this->video($artwork),
+                'videos' => $this->videos($artwork),
             ],
             'agreementCurrent' => $agreement->isAcceptedBy($artist),
         ]);
@@ -281,11 +281,11 @@ class ArtworkController extends Controller
             if ($unfinished) {
                 return __('Your photos are still being prepared. Please try again in a minute.');
             }
-            $video = ArtworkVideos::status($artwork->getFirstMedia('video'));
-            if ($video === ArtworkVideos::PROCESSING) {
+            $states = $artwork->getMedia('video')->map(fn (Media $media) => ArtworkVideos::status($media));
+            if ($states->contains(ArtworkVideos::PROCESSING)) {
                 return __('Your video is still being prepared. Please try again in a few minutes.');
             }
-            if ($video === ArtworkVideos::FAILED) {
+            if ($states->contains(ArtworkVideos::FAILED)) {
                 return __('Your video could not be prepared. Remove it and upload it again, or send the artwork without it.');
             }
             if (!$artwork->variants()->where('type', 'original')->where('price', '>', 0)->exists()) {
@@ -522,11 +522,12 @@ class ArtworkController extends Controller
         ])->all();
     }
 
-    private function video(Artwork $artwork): ?array
+    /** @return array<string, array> one entry per kind the artist has added */
+    private function videos(Artwork $artwork): array
     {
-        $media = $artwork->getFirstMedia('video');
-
-        return $media ? ['status' => ArtworkVideos::status($media)] + (ArtworkVideos::urls($media) ?? []) : null;
+        return $artwork->getMedia('video')->mapWithKeys(fn (Media $media) => [
+            ArtworkVideos::kind($media) => ['id' => $media->id, 'status' => ArtworkVideos::status($media)] + (ArtworkVideos::urls($media) ?? []),
+        ])->all();
     }
 
     private function listItem(Artwork $artwork, ArtistProfile $artist, Commission $commission): array
@@ -565,6 +566,7 @@ class ArtworkController extends Controller
             'surfaces' => Artwork::SURFACES,
             'limits' => [
                 'video_mb' => ArtworkVideos::MAX_MB,
+                'video_kinds' => ArtworkVideos::KINDS,
                 'video_minutes' => ArtworkVideos::MAX_SECONDS / 60,
                 'video_seconds' => ArtworkVideos::MAX_SECONDS,
                 'images' => Artwork::MAX_IMAGES,

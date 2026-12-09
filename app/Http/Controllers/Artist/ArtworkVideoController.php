@@ -16,9 +16,11 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
+use Spatie\MediaLibrary\MediaCollections\Models\Media;
 
 /**
- * One making-of video per artwork (step 2.3), sent in 5 MB pieces so a big phone video survives a weak
+ * Up to three videos per artwork, one of each kind: the artwork itself, the making of it, and its packaging
+ * (step 2.3). A new video of a kind replaces the old one, and the same file can't be added twice. Sent in 5 MB pieces so a big phone video survives a weak
  * connection: if the upload breaks, it carries on from the last piece the server has.
  *
  * Every upload belongs to one artist and one artwork; an artist has at most one upload open at a time (a new
@@ -40,6 +42,7 @@ class ArtworkVideoController extends Controller
         $validated = $request->validate([
             'size' => ['required', 'integer', 'min:1', 'max:' . ArtworkVideos::MAX_MB * 1024 * 1024],
             'extension' => ['required', 'string', Rule::in(ArtworkVideos::EXTENSIONS)],
+            'kind' => ['required', 'string', Rule::in(ArtworkVideos::KINDS)],
         ], [
             'size.max' => __('The video is too big. Use one smaller than :mb MB.', ['mb' => ArtworkVideos::MAX_MB]),
             'extension.in' => __('Use an MP4 or MOV video.'),
@@ -63,6 +66,7 @@ class ArtworkVideoController extends Controller
             'artwork' => $artwork->id,
             'size' => (int) $validated['size'],
             'extension' => $validated['extension'],
+            'kind' => $validated['kind'],
             'received' => 0,
         ], now()->addHours(self::TTL_HOURS));
         Cache::put($this->artistKey($artist), $token, now()->addHours(self::TTL_HOURS));
@@ -134,17 +138,19 @@ class ArtworkVideoController extends Controller
         }
     }
 
-    public function destroy(Request $request, int $artwork): RedirectResponse
+    public function destroy(Request $request, int $artwork, int $media, ArtworkVideos $videos): RedirectResponse
     {
         $artist = $this->artist($request);
         $id = $this->find($artist, $artwork)->id;
 
-        DB::transaction(function () use ($artist, $id) {
+        DB::transaction(function () use ($artist, $id, $media, $videos) {
             $artwork = $this->owned($artist)->whereKey($id)->lockForUpdate()->firstOrFail();
             $this->assertEditable($artwork);
+            $item = $artwork->getMedia('video')->firstWhere('id', $media);
+            abort_unless($item, 404);
             // The private original and the public copies go together.
-            $artwork->clearMediaCollection('video');
-            $artwork->forceFill(['has_video' => false])->save();
+            $item->delete();
+            $videos->refreshArtwork($item);
         });
 
         return back()->with('success', __('Video removed.'));
@@ -165,16 +171,28 @@ class ArtworkVideoController extends Controller
             return response()->json(['message' => $e->getMessage()], 422);
         }
 
-        $error = DB::transaction(function () use ($artist, $state, $part, $videos) {
+        $hash = hash_file('sha256', $part);
+
+        $error = DB::transaction(function () use ($artist, $state, $part, $videos, $hash) {
             $artwork = $this->owned($artist)->whereKey($state['artwork'])->lockForUpdate()->first();
             if (!$artwork || !$artwork->isEditableByArtist()) {
                 return __('The video can be changed only before review, or when our team asks for changes.');
             }
 
-            // A random name: the phone's file name never shows anywhere. Replaces any earlier video.
+            // The same file under another kind would only repeat itself.
+            $existing = $artwork->getMedia('video');
+            if ($existing->contains(fn (Media $item) => $item->getCustomProperty('sha256') === $hash && ArtworkVideos::kind($item) !== $state['kind'])) {
+                return __('This video is already added. Each video should show something different.');
+            }
+
+            // A new video of a kind replaces the old one of that kind.
+            $existing->filter(fn (Media $item) => ArtworkVideos::kind($item) === $state['kind'])->each->delete();
+
+            // A random name: the phone's file name never shows anywhere.
             $media = $artwork->addMedia($part)
                 ->usingFileName(ArtworkImages::randomName($state['extension']))
                 ->usingName('video')
+                ->withCustomProperties(['kind' => $state['kind'], 'sha256' => $hash])
                 ->toMediaCollection('video');
             $videos->markProcessing($media);
             ProcessArtworkVideo::dispatch($media)->afterCommit();

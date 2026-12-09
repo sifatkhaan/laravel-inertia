@@ -22,6 +22,8 @@ function Availability({ stock }) {
     return <Badge tone="success">{t('In stock')}</Badge>;
 }
 
+const VIDEO_TITLES = { artwork: 'Video of the artwork', making: 'Making-of video', packaging: 'Packaging video' }
+
 export default function ItemShow({ item }) {
     const { t, n } = useT();
     const [tab, setTab] = useState('description');
@@ -44,7 +46,7 @@ export default function ItemShow({ item }) {
         [t('Shape'), SHAPES[item?.orientation] && t(SHAPES[item.orientation])],
     ].filter(([, value]) => value);
 
-    const tabs = [['description', t('Description')], ['artist', t('About the artist')], ['video', t('Video')]];
+    const tabs = [['description', t('Description')], ['artist', t('About the artist')], ['video', item?.videos?.length > 1 ? t('Videos') : t('Video')]];
 
     return (
         <Container className='py-8 md:py-14'>
@@ -143,12 +145,19 @@ export default function ItemShow({ item }) {
                             <p className='text-ink-muted'>{t('No artist information available.')}</p>
                         )
                     ) : tab === 'video' ? (
-                        item?.video_url ? (
-                            <video controls preload="none" poster={item.video_poster ?? undefined} playsInline
-                                controlsList="nodownload noremoteplayback" disablePictureInPicture onContextMenu={(e) => e.preventDefault()}
-                                className="max-h-[75vh] w-full rounded-md bg-ink-900">
-                                <source src={item.video_url} type="video/mp4" />
-                            </video>
+                        item?.videos?.length ? (
+                            <div className='space-y-8'>
+                                {item.videos.map((video) => (
+                                    <figure key={video.kind}>
+                                        {item.videos.length > 1 && <figcaption className='mb-2 font-semibold'>{t(VIDEO_TITLES[video.kind])}</figcaption>}
+                                        <video controls preload="none" poster={video.poster ?? undefined} playsInline
+                                            controlsList="nodownload noremoteplayback" disablePictureInPicture onContextMenu={(e) => e.preventDefault()}
+                                            className="max-h-[75vh] w-full rounded-md bg-ink-900">
+                                            <source src={video.url} type="video/mp4" />
+                                        </video>
+                                    </figure>
+                                ))}
+                            </div>
                         ) : (
                             <p className='text-ink-muted'>{t('No video for this artwork yet.')}</p>
                         )

@@ -41,6 +41,7 @@ class ArtworkResource extends JsonResource
             'thumb_url' => $this->imageUrl('thumb'),
             // Only the marked 720p copy, never the artist's file; null while it is being prepared.
             'video_url' => ($video = $this->video())['url'] ?? null,
+            'videos' => $this->when($this->imageSize === 'large', fn () => $this->videos()),
             'video_poster' => $video['poster'] ?? null,
             'video_preview' => $video['preview'] ?? null,
             'gallery' => $this->when($this->imageSize === 'large', fn () => $this->imageGallery()),

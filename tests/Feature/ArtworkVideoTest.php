@@ -82,9 +82,9 @@ class ArtworkVideoTest extends TestCase
     }
 
     /** Sends a file the way the form does: open an upload, then 5 MB pieces. Returns the last response. */
-    private function sendInPieces(Artwork $artwork, string $path, string $extension = 'mp4')
+    private function sendInPieces(Artwork $artwork, string $path, string $kind = 'artwork', string $extension = 'mp4')
     {
-        $start = $this->postJson("/artist/artworks/{$artwork->id}/video/uploads", ['size' => filesize($path), 'extension' => $extension]);
+        $start = $this->postJson("/artist/artworks/{$artwork->id}/video/uploads", ['size' => filesize($path), 'extension' => $extension, 'kind' => $kind]);
         $start->assertOk();
         $upload = $start->json('upload');
 
@@ -160,7 +160,7 @@ class ArtworkVideoTest extends TestCase
         $this->assertStringContainsString('/storage/', $artwork->fresh()->videoUrl());
 
         // Removing the video removes the private original and the public copies.
-        $this->delete("/artist/artworks/{$artwork->id}/video")->assertRedirect();
+        $this->delete("/artist/artworks/{$artwork->id}/video/{$media->id}")->assertRedirect();
         Storage::disk('public')->assertMissing($directory . $copy['file']);
         Storage::disk('originals')->assertMissing($media->id . '/' . $media->file_name);
         $this->assertFalse($artwork->fresh()->has_video);
@@ -206,10 +206,12 @@ class ArtworkVideoTest extends TestCase
             ->assertJsonPath('message', __('The video is too long. Keep it under :minutes minutes.', ['minutes' => 3]));
 
         // Too big or the wrong kind, refused before anything is sent.
-        $this->postJson("/artist/artworks/{$artwork->id}/video/uploads", ['size' => (ArtworkVideos::MAX_MB + 1) * 1024 * 1024, 'extension' => 'mp4'])
+        $this->postJson("/artist/artworks/{$artwork->id}/video/uploads", ['size' => (ArtworkVideos::MAX_MB + 1) * 1024 * 1024, 'extension' => 'mp4', 'kind' => 'artwork'])
             ->assertStatus(422)->assertJsonValidationErrors('size');
-        $this->postJson("/artist/artworks/{$artwork->id}/video/uploads", ['size' => 1000, 'extension' => 'avi'])
+        $this->postJson("/artist/artworks/{$artwork->id}/video/uploads", ['size' => 1000, 'extension' => 'avi', 'kind' => 'artwork'])
             ->assertStatus(422)->assertJsonValidationErrors('extension');
+        $this->postJson("/artist/artworks/{$artwork->id}/video/uploads", ['size' => 1000, 'extension' => 'mp4', 'kind' => 'holiday'])
+            ->assertStatus(422)->assertJsonValidationErrors('kind');
 
         $this->assertNull($artwork->fresh()->getFirstMedia('video'));
         $this->assertSame([], glob(storage_path('app/uploads/*.part')));
@@ -226,7 +228,7 @@ class ArtworkVideoTest extends TestCase
             file_put_contents($p, substr(file_get_contents($video), $from, $length));
         }), 'chunk', 'application/octet-stream', null, true);
 
-        $upload = $this->postJson("/artist/artworks/{$artwork->id}/video/uploads", ['size' => filesize($video), 'extension' => 'mp4'])->json('upload');
+        $upload = $this->postJson("/artist/artworks/{$artwork->id}/video/uploads", ['size' => filesize($video), 'extension' => 'mp4', 'kind' => 'artwork'])->json('upload');
         $url = "/artist/artworks/{$artwork->id}/video/uploads/{$upload}";
 
         // A piece from the wrong place is refused and the browser told where to carry on.
@@ -241,13 +243,13 @@ class ArtworkVideoTest extends TestCase
         $this->actingAs($other->user);
         $this->getJson($url)->assertNotFound();
         $this->post($url, ['offset' => 0, 'chunk' => $piece(0, filesize($video))], ['Accept' => 'application/json'])->assertNotFound();
-        $this->postJson("/artist/artworks/{$artwork->id}/video/uploads", ['size' => 1000, 'extension' => 'mp4'])->assertNotFound();
-        $this->deleteJson("/artist/artworks/{$artwork->id}/video")->assertNotFound();
+        $this->postJson("/artist/artworks/{$artwork->id}/video/uploads", ['size' => 1000, 'extension' => 'mp4', 'kind' => 'artwork'])->assertNotFound();
+        $this->deleteJson("/artist/artworks/{$artwork->id}/video/1")->assertNotFound();
         $this->assertNull($artwork->fresh()->getFirstMedia('video'));
 
         // Starting a new upload cancels the artist's unfinished one.
         $this->actingAs($artist->user);
-        $this->postJson("/artist/artworks/{$artwork->id}/video/uploads", ['size' => filesize($video), 'extension' => 'mp4'])->assertOk();
+        $this->postJson("/artist/artworks/{$artwork->id}/video/uploads", ['size' => filesize($video), 'extension' => 'mp4', 'kind' => 'artwork'])->assertOk();
         $this->getJson($url)->assertNotFound();
         $this->assertFalse(Cache::has('video-upload:' . $upload));
         $this->assertCount(1, glob(storage_path('app/uploads/*.part')));
@@ -280,8 +282,44 @@ class ArtworkVideoTest extends TestCase
         $this->assertSame(ArtworkStatus::PendingReview, $artwork->fresh()->status);
 
         // Under review: the video is locked.
-        $this->postJson("/artist/artworks/{$artwork->id}/video/uploads", ['size' => 1000, 'extension' => 'mp4'])->assertForbidden();
-        $this->deleteJson("/artist/artworks/{$artwork->id}/video")->assertForbidden();
+        $this->postJson("/artist/artworks/{$artwork->id}/video/uploads", ['size' => 1000, 'extension' => 'mp4', 'kind' => 'artwork'])->assertForbidden();
+        $this->deleteJson("/artist/artworks/{$artwork->id}/video/{$media->id}")->assertForbidden();
         $this->assertNotNull($artwork->fresh()->getFirstMedia('video'));
+    }
+    public function test_up_to_three_videos_one_of_each_kind_without_repeats(): void
+    {
+        Queue::fake();
+        $artist = $this->artist();
+        $artwork = $this->draft($artist);
+        $first = $this->makeVideo(1280, 720, 1);
+
+        $this->sendInPieces($artwork, $first, 'artwork')->assertOk();
+        $this->sendInPieces($artwork, $this->makeVideo(1280, 720, 2), 'making')->assertOk();
+        // The very same file again as another kind is refused.
+        $this->sendInPieces($artwork, $first, 'packaging')->assertStatus(422)
+            ->assertJsonPath('message', __('This video is already added. Each video should show something different.'));
+        $this->sendInPieces($artwork, $this->makeVideo(1920, 1080, 1), 'packaging')->assertOk();
+
+        $videos = $artwork->fresh()->getMedia('video');
+        $this->assertSame(['artwork', 'making', 'packaging'], $videos->map(fn ($m) => ArtworkVideos::kind($m))->sort()->values()->all());
+
+        // A new video of a kind replaces the old one of that kind (and its files).
+        $old = $videos->first(fn ($m) => ArtworkVideos::kind($m) === 'making');
+        app(ArtworkVideos::class)->process($old);
+        $oldCopy = $old->fresh()->getCustomProperty('video')['file'];
+        $this->sendInPieces($artwork, $this->makeVideo(1280, 720, 3), 'making')->assertOk();
+        $this->assertNull(\Spatie\MediaLibrary\MediaCollections\Models\Media::find($old->id));
+        Storage::disk('public')->assertMissing($old->id . '/conversions/' . $oldCopy);
+        $this->assertCount(3, $artwork->fresh()->getMedia('video'));
+
+        // The shop lists ready ones in a fixed order; removing one leaves the others.
+        foreach ($artwork->fresh()->getMedia('video') as $media) {
+            app(ArtworkVideos::class)->process($media);
+        }
+        $this->assertSame(['artwork', 'making', 'packaging'], array_column($artwork->fresh()->videos(), 'kind'));
+        $packaging = $artwork->fresh()->getMedia('video')->first(fn ($m) => ArtworkVideos::kind($m) === 'packaging');
+        $this->delete("/artist/artworks/{$artwork->id}/video/{$packaging->id}")->assertRedirect();
+        $this->assertSame(['artwork', 'making'], array_column($artwork->fresh()->videos(), 'kind'));
+        $this->assertTrue($artwork->fresh()->has_video);
     }
 }

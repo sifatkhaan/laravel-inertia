@@ -112,7 +112,6 @@ class Artwork extends Model implements HasMedia
         $this->addMediaCollection('video')
             ->useDisk('originals')
             ->storeConversionsOnDisk('public')
-            ->singleFile()
             ->acceptsMimeTypes(['video/mp4', 'video/quicktime']);
 
         // Sculptures: a .glb file for the 3D viewer (step 2.4).
@@ -166,10 +165,16 @@ class Artwork extends Model implements HasMedia
             ->all();
     }
 
-    /** Shop copy, poster and preview of the video; null when there is none or it is still being prepared. */
+    /** Ready videos (artwork, making, packaging); the ones still being prepared are left out. */
+    public function videos(): array
+    {
+        return ArtworkVideos::readyList($this->getMedia('video'));
+    }
+
+    /** The first ready video (shop copy, poster, preview), or null. */
     public function video(): ?array
     {
-        return ArtworkVideos::urls($this->getFirstMedia('video'));
+        return $this->videos()[0] ?? null;
     }
 
     public function videoUrl(): ?string

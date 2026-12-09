@@ -132,7 +132,7 @@ class ArtworkController extends Controller
                 // Moves the file checked earlier by uploadVideo() into the library; the queue makes the shop copy.
                 $media = $artwork->addMediaFromDisk($validated['video'], 'originals')
                     ->usingFileName(ArtworkImages::randomName(pathinfo($validated['video'], PATHINFO_EXTENSION)))
-                    ->usingName('video')->toMediaCollection('video');
+                    ->usingName('video')->withCustomProperties(['kind' => 'artwork'])->toMediaCollection('video');
                 app(ArtworkVideos::class)->markProcessing($media);
                 ProcessArtworkVideo::dispatch($media)->afterCommit();
             }

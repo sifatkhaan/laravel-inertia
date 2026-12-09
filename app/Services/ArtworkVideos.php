@@ -34,6 +34,8 @@ class ArtworkVideos
     public const PREVIEW_SECONDS = 6;
     public const PREVIEW_SHORT_SIDE = 360;
     public const EXTENSIONS = ['mp4', 'mov'];
+    /** One video of each kind per artwork, shown in this order. */
+    public const KINDS = ['artwork', 'making', 'packaging'];
     private const VIDEO_CODECS = ['h264', 'hevc', 'mpeg4', 'vp9', 'av1', 'prores', 'mjpeg'];
 
     public const PROCESSING = 'processing';
@@ -177,7 +179,8 @@ class ArtworkVideos
 
     public function markProcessing(Media $media): void
     {
-        $media->setCustomProperty('video', ['status' => self::PROCESSING])->save();
+        $media->setCustomProperty('video', ['status' => self::PROCESSING]);
+        $media->setCustomProperty('kind', self::kind($media))->save();
         $this->refreshArtwork($media);
     }
 
@@ -240,12 +243,40 @@ class ArtworkVideos
         }
     }
 
-    /** "Has video" (used by the shop filter) is true only once the shop copy exists. */
-    private function refreshArtwork(Media $media): void
+    /** "Has video" (used by the shop filter) is true once at least one shop copy exists. */
+    public function refreshArtwork(Media $media): void
     {
-        if ($media->model_type === (new Artwork)->getMorphClass()) {
-            Artwork::whereKey($media->model_id)->update(['has_video' => self::status($media) === self::READY]);
+        if ($media->model_type !== (new Artwork)->getMorphClass()) {
+            return;
         }
+        $ready = Media::where('model_type', $media->model_type)->where('model_id', $media->model_id)
+            ->where('collection_name', 'video')->get()
+            ->contains(fn (Media $item) => self::status($item) === self::READY);
+        Artwork::whereKey($media->model_id)->update(['has_video' => $ready]);
+    }
+
+    /** The kind an artwork video was added as (older videos count as "the artwork"). */
+    public static function kind(Media $media): string
+    {
+        $kind = $media->getCustomProperty('kind');
+
+        return in_array($kind, self::KINDS, true) ? $kind : 'artwork';
+    }
+
+    /**
+     * Ready videos of an artwork in the fixed order (artwork, making, packaging).
+     *
+     * @param  iterable<Media>  $media
+     * @return list<array{kind: string, url: string, poster: string, preview: string, duration: float}>
+     */
+    public static function readyList(iterable $media): array
+    {
+        return collect($media)
+            ->map(fn (Media $item) => ($urls = self::urls($item)) ? ['kind' => self::kind($item)] + $urls : null)
+            ->filter()
+            ->sortBy(fn (array $video) => array_search($video['kind'], self::KINDS, true))
+            ->values()
+            ->all();
     }
 
     /** Even width and height (H.264 needs them) with the shorter side at most $short; never made bigger. */

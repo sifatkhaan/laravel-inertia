@@ -127,7 +127,7 @@ Route::middleware(['auth', 'verified', 'artist'])->prefix('artist')->name('artis
         Route::post('/uploads', 'start')->middleware('throttle:10,1,artist-video-start')->name('start');
         Route::get('/uploads/{upload}', 'show')->whereAlphaNumeric('upload')->middleware('throttle:60,1,artist-video-status')->name('show');
         Route::post('/uploads/{upload}', 'chunk')->whereAlphaNumeric('upload')->middleware('throttle:150,1,artist-video-chunk')->name('chunk');
-        Route::delete('/', 'destroy')->middleware('throttle:20,1,artist-video-start')->name('destroy');
+        Route::delete('/{media}', 'destroy')->whereNumber('media')->middleware('throttle:20,1,artist-video-start')->name('destroy');
     });
 });
 
