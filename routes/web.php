@@ -25,7 +25,9 @@ use App\Http\Controllers\HomeController;
 use App\Http\Controllers\LocaleController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\SellController;
+use App\Http\Controllers\CartController;
 use App\Http\Controllers\ShopController;
+use App\Http\Controllers\WishlistController;
 use App\Http\Controllers\SitemapController;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
@@ -220,6 +222,19 @@ Route::get('/robots.txt', [SitemapController::class, 'robots'])->name('robots');
 // The shop (step 2.6): filters live in the address bar, so a filtered page can be shared.
 Route::get('/shop', [ShopController::class, 'index'])->name('shop');
 Route::get('/category/{category}', [ShopController::class, 'category'])->whereNumber('category')->name('categories.index');
+// Cart (step 3.1): guests too; every line is looked up inside the visitor's own cart.
+Route::get('/cart', [CartController::class, 'index'])->name('cart.index');
+Route::middleware('throttle:60,1')->group(function () {
+    Route::post('/cart/items', [CartController::class, 'store'])->name('cart.store');
+    Route::patch('/cart/items/{item}', [CartController::class, 'update'])->whereNumber('item')->name('cart.update');
+    Route::delete('/cart/items/{item}', [CartController::class, 'destroy'])->whereNumber('item')->name('cart.destroy');
+});
+// Saved artworks (step 3.1): signed-in visitors only.
+Route::middleware('auth')->group(function () {
+    Route::get('/wishlist', [WishlistController::class, 'index'])->name('wishlist.index');
+    Route::post('/wishlist/{artwork}', [WishlistController::class, 'store'])->whereNumber('artwork')->middleware('throttle:60,1')->name('wishlist.store');
+    Route::delete('/wishlist/{artwork}', [WishlistController::class, 'destroy'])->whereNumber('artwork')->middleware('throttle:60,1')->name('wishlist.destroy');
+});
 // Quick sale (replaced by the real cart in Phase 3). Signed-in buyers only, so nobody can empty stock anonymously.
 Route::middleware('auth')->group(function () {
     Route::get('/sell-item/{artwork}', [SellController::class, 'show'])->whereNumber('artwork')->name('sell.show');

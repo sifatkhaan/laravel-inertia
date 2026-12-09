@@ -1,7 +1,7 @@
 import { Link, router, usePage } from '@inertiajs/react'
 import { Drawer, Dropdown } from 'antd';
 import { useState } from 'react'
-import { FiChevronDown, FiGlobe, FiMenu, FiSearch, FiUser, FiX } from 'react-icons/fi';
+import { FiChevronDown, FiGlobe, FiHeart, FiMenu, FiSearch, FiShoppingBag, FiUser, FiX } from 'react-icons/fi';
 import { can, PERMISSIONS } from '../lib/permissions'
 import { switchLocale, useT } from '../lib/i18n';
 import Button from '../components/ui/Button';
@@ -60,7 +60,7 @@ function SearchBar({ onClose }) {
 export default function Layout({ children }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
-  const { props: { categories = [], auth, errors, flash }, url } = usePage()
+  const { props: { categories = [], auth, errors, flash, cartCount = 0 }, url } = usePage()
   const { t, n } = useT()
   const user = auth?.user
   const isAdmin = can(user, PERMISSIONS.ACCESS_ADMIN_PANEL)
@@ -99,6 +99,19 @@ export default function Layout({ children }) {
     </button>
   )
 
+  const cartButton = (
+    <Link href='/cart' aria-label={cartCount ? t('Cart, :count items', { count: n(cartCount) }) : t('Cart')}
+      className='relative rounded p-2 text-xl text-ink-muted hover:bg-paper-200 hover:text-ink'>
+      <FiShoppingBag aria-hidden />
+      {cartCount > 0 && (
+        <span aria-hidden className='absolute -right-0.5 -top-0.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-clay-600 px-1 text-xs font-semibold text-white'>
+          {n(Math.min(cartCount, 99))}
+        </span>
+      )}
+    </Link>
+  )
+  const cartError = errors?.cart || errors?.quantity || errors?.wishlist
+
   const navLink = (item, extra = '') => (
     <Link key={item.label} href={item.href}
       className={`text-[0.95rem] ${isActive(item.href) ? 'text-ink font-semibold' : 'text-ink-muted hover:text-ink'} ${extra}`}>
@@ -110,6 +123,7 @@ export default function Layout({ children }) {
     <>
       {isAdmin && <Button href="/admin/dashboard" variant="ghost" size="sm">{t('Admin')}</Button>}
       {isArtist && <Button href="/artist" variant="ghost" size="sm">{t('Artist dashboard')}</Button>}
+      <Button href="/wishlist" variant="ghost" size="sm"><FiHeart aria-hidden /> {t('Saved')}</Button>
       <Button href="/profile" variant="ghost" size="sm"><FiUser aria-hidden /> {user.name?.split(' ')[0]}</Button>
       <Button href="/logout" method="post" variant="outline" size="sm">{t('Log out')}</Button>
     </>
@@ -124,6 +138,7 @@ export default function Layout({ children }) {
     <div className='flex min-h-screen flex-col'>
       {errors?.access && <Banner tone="danger">{errors.access}</Banner>}
       {flash?.success && <Banner tone="success">{flash.success}</Banner>}
+      {cartError && <Banner tone="danger">{cartError}</Banner>}
       {user && user.email_verified === false && !url.startsWith('/verify-email') && (
         <Banner tone="warning">
           {t('Please confirm your email address.')} <Link href="/verify-email" className='font-semibold underline'>{t('Send the link again')}</Link>
@@ -131,7 +146,7 @@ export default function Layout({ children }) {
       )}
 
       <header className='sticky top-0 z-30 border-b border-paper-300 bg-paper-50/95 backdrop-blur'>
-        <Container className='flex h-16 items-center justify-between gap-6 md:h-20'>
+        <Container className='flex h-16 items-center justify-between gap-2 md:h-20 md:gap-6'>
           <Logo />
 
           <nav className='hidden items-center gap-7 lg:flex' aria-label={t('Main')}>
@@ -147,13 +162,15 @@ export default function Layout({ children }) {
 
           <div className='hidden items-center gap-1 lg:flex'>
             {searchButton}
+            {cartButton}
             <LanguageSwitch />
             {accountActions}
           </div>
 
-          <div className='flex items-center gap-1 lg:hidden'>
+          <div className='flex items-center lg:hidden'>
             {searchButton}
-            <LanguageSwitch />
+            {cartButton}
+            <LanguageSwitch className='!px-2' />
             <button type="button" onClick={() => setMenuOpen(true)} className='rounded p-2 text-2xl text-ink' aria-label={t('Open menu')}>
               <FiMenu />
             </button>

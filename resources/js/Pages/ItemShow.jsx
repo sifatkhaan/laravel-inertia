@@ -10,6 +10,7 @@ import Badge from '../components/ui/Badge';
 import Button from '../components/ui/Button';
 import Container from '../components/ui/Container';
 import Price from '../components/ui/Price';
+import SaveButton from '../components/SaveButton';
 import { useT } from '../lib/i18n';
 
 // Database values -> English labels (translated with t()).
@@ -211,6 +212,13 @@ function Row({ title, href, linkText, items }) {
 export default function ItemShow({ item, artistCard, delivery, reviews = [], moreByArtist = [], similar = [] }) {
     const { t, n, date } = useT();
     const [tab, setTab] = useState('description');
+    const [adding, setAdding] = useState(false);
+    const [added, setAdded] = useState(false);
+    const { props: { auth } } = usePage();
+    const ownWork = auth?.user && artistCard?.slug && auth.user.artist?.slug === artistCard.slug;
+    const addToCart = () => router.post('/cart/items', { variant_id: item.variant_id, quantity: 1 }, {
+        preserveScroll: true, onStart: () => setAdding(true), onFinish: () => setAdding(false), onSuccess: (page) => setAdded(!page.props.errors?.cart && !page.props.errors?.quantity),
+    });
     const canBuy = item?.stock > 0;
     const artist = item?.artist?.display_name;
     const alt = artist ? t(':title by :artist', { title: item.title, artist }) : item.title;
@@ -299,9 +307,25 @@ export default function ItemShow({ item, artistCard, delivery, reviews = [], mor
                         <Availability stock={item?.stock} />
                     </div>
 
-                    <Button size="lg" block className='mt-6' disabled={!canBuy} onClick={() => router.get(`/sell-item/${item.id}`)}>
-                        {canBuy ? t('Buy now') : t('Sold out')}
-                    </Button>
+                    {canBuy && !ownWork ? (
+                        <div className='mt-6 space-y-3'>
+                            <Button size="lg" block loading={adding} onClick={addToCart}>{t('Add to cart')}</Button>
+                            {added && (
+                                <p role='status' className='flex items-center justify-center gap-2 text-sm text-success-text'>
+                                    {t('Added to your cart.')} <Link href='/cart' className='font-semibold underline'>{t('View cart')}</Link>
+                                </p>
+                            )}
+                            <div className='grid grid-cols-2 gap-3'>
+                                <Button size="lg" variant='outline' onClick={() => router.get(`/sell-item/${item.id}`)}>{t('Buy now')}</Button>
+                                <SaveButton artworkId={item.id} />
+                            </div>
+                        </div>
+                    ) : (
+                        <div className='mt-6 space-y-3'>
+                            <Button size="lg" block disabled>{ownWork ? t('This is your artwork') : canBuy ? t('Buy now') : t('Sold out')}</Button>
+                            {!ownWork && <SaveButton artworkId={item.id} />}
+                        </div>
+                    )}
 
                     {canBuy && (
                         <div className='mt-4 flex gap-3 rounded-md bg-paper-100 p-4 text-sm'>

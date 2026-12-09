@@ -27,7 +27,10 @@ class ArtworkController extends Controller
     /** Rough delivery time inside Bangladesh after the artwork is sent (days). */
     public const DELIVERY_DAYS = [2, 5];
 
-    private const LIST_WITH = ['mainVariant', 'media', 'artist.media', 'artist.user.media'];
+    /** Session list of recently opened artworks, for the cart page (step 3.1). */
+    public const RECENT_KEY = 'recently_viewed';
+
+    public const LIST_WITH = ['mainVariant', 'media', 'artist.media', 'artist.user.media'];
 
     /** Old /items/{id} links: a permanent move to the slug address. Unpublished work stays "not found". */
     public function legacy(int $artwork)
@@ -47,6 +50,7 @@ class ArtworkController extends Controller
         $user = $request->user();
 
         $this->countView($request, $artwork);
+        $this->remember($request, $artwork);
 
         $more = Artwork::published()->with(self::LIST_WITH)
             ->where('artist_profile_id', $artwork->artist_profile_id)->whereKeyNot($artwork->id)
@@ -128,6 +132,16 @@ class ArtworkController extends Controller
      * One view per visitor session and artwork (for "most popular"); the artist looking at their own work
      * doesn't count. The counter is raised in the database without touching the artwork's other fields.
      */
+    /** Keeps the last 20 artworks this visitor opened (ids only, in their own session). */
+    private function remember(Request $request, Artwork $artwork): void
+    {
+        if (!$request->hasSession()) {
+            return;
+        }
+        $recent = array_values(array_diff($request->session()->get(self::RECENT_KEY, []), [$artwork->id]));
+        $request->session()->put(self::RECENT_KEY, array_slice([...$recent, $artwork->id], -20));
+    }
+
     private function countView(Request $request, Artwork $artwork): void
     {
         if ($request->user()?->id === $artwork->artist?->user_id || !$request->hasSession()) {

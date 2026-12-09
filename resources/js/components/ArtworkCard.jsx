@@ -3,15 +3,17 @@ import { useT } from '../lib/i18n';
 import ArtImage from './ArtImage';
 import Badge from './ui/Badge';
 import Price from './ui/Price';
+import SaveButton from './SaveButton';
 
-/** Artwork tile for grids: image, title, artist and price. */
-export default function ArtworkCard({ artwork }) {
+/** Artwork tile for grids: image, title, artist and price, with a heart to save it (kept outside the link). */
+export default function ArtworkCard({ artwork, saveButton = true }) {
     const { t, taka } = useT();
     const soldOut = artwork.stock !== null && artwork.stock !== undefined && artwork.stock <= 0;
     const artist = artwork.artist?.display_name;
 
     return (
-        <Link href={artwork.url ?? `/items/${artwork.id}`} className="group block">
+        <div className="group relative">
+        <Link href={artwork.url ?? `/items/${artwork.id}`} className="block">
             <div className="relative overflow-hidden rounded-md bg-paper-200">
                 <ArtImage
                     src={artwork.image_url}
@@ -32,5 +34,7 @@ export default function ArtworkCard({ artwork }) {
                 </div>
             </div>
         </Link>
+        {saveButton && <SaveButton artworkId={artwork.id} overlay className="absolute right-3 top-3" />}
+        </div>
     );
 }

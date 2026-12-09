@@ -23,6 +23,8 @@ Schedule::command('backup:monitor')->dailyAt('03:00');
 Schedule::command('activitylog:clean')->weekly();
 // Video uploads started but never finished (step 2.3).
 Schedule::command('uploads:prune')->hourly();
+// Guest carts nobody came back to (step 3.1).
+Schedule::command('carts:prune')->daily();
 
 Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());

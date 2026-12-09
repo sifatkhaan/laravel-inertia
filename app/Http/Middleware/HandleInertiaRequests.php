@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Services\CartService;
 use App\Models\Category;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
@@ -49,6 +50,9 @@ class HandleInertiaRequests extends Middleware
                     ]
                     : null,
             ],
+            // Header badge and the hearts on artwork cards (step 3.1).
+            'cartCount' => fn () => app(CartService::class)->count($request),
+            'saved' => fn () => $request->user()?->wishlist()->pluck('artworks.id') ?? [],
             'flash' => [
                 'message' => fn () => $request->session()->get('message'),
                 'success' => fn () => $request->session()->get('success'),
