@@ -1,24 +1,31 @@
-import { Head } from '@inertiajs/react';
-import { FiAlertTriangle, FiCheckCircle, FiClock, FiMapPin } from 'react-icons/fi';
+import { Head, Link, router, usePage } from '@inertiajs/react';
+import { useState } from 'react';
+import { FiAlertTriangle, FiArrowLeft, FiCheckCircle, FiClock, FiFileText, FiMapPin, FiXCircle } from 'react-icons/fi';
 import ArtImage from '../components/ArtImage';
 import Badge from '../components/ui/Badge';
 import Button from '../components/ui/Button';
 import Container from '../components/ui/Container';
 import Price from '../components/ui/Price';
 import { useT } from '../lib/i18n';
+import { ORDER_STATUS, PARCEL_STATUS as PARCEL, PARCEL_STEP } from '../lib/orderStatus';
 
 const WALLETS = { manual_bkash: 'bKash', manual_nagad: 'Nagad' };
 const COURIER = { pathao: 'Pathao', steadfast: 'Steadfast' };
-// Where each parcel is, in the customer's words.
-const PARCEL = {
-    pending: ['Waiting for the artist', 'warning'], confirmed: ['Being packed', 'clay'], packed: ['Packed', 'clay'],
-    picked_up: ['On the way', 'sage'], in_transit: ['On the way', 'sage'], out_for_delivery: ['Out for delivery', 'sage'],
-    delivered: ['Delivered', 'success'], completed: ['Delivered', 'success'], cancelled: ['Cancelled', 'neutral'],
-    delivery_failed: ['Delivery failed', 'danger'],
-};
 
-export default function OrderPlaced({ order, placed, number }) {
-    const { t, n, date, taka } = useT();
+function when(locale, value) {
+    return new Date(value).toLocaleString(locale === 'bn' ? 'bn-BD' : 'en-GB', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+}
+
+export default function OrderPlaced({ order, placed, number, canCancel }) {
+    const { t, n, date, taka, locale } = useT();
+    const [cancelling, setCancelling] = useState(false);
+    const { errors } = usePage().props;
+    const cancelled = order.status === 'cancelled';
+    const cancel = () => {
+        if (window.confirm(t('Cancel this order? The artworks go back on sale and this cannot be undone.'))) {
+            router.post(`/orders/${order.number}/cancel`, {}, { preserveScroll: true, onStart: () => setCancelling(true), onFinish: () => setCancelling(false) });
+        }
+    };
     const manual = order.payment_method !== 'cod';
     const paid = order.payment_status === 'paid';
     const a = order.address;
@@ -27,6 +34,9 @@ export default function OrderPlaced({ order, placed, number }) {
         <Container className='max-w-3xl py-10 md:py-14'>
             <Head title={t('Order :number', { number: order.number })} />
 
+            {!placed && (
+                <Link href='/orders' className='mb-4 inline-flex items-center gap-1 text-sm text-ink-muted hover:text-ink'><FiArrowLeft aria-hidden /> {t('My orders')}</Link>
+            )}
             <div className='mb-8 text-center'>
                 {placed && <FiCheckCircle aria-hidden className='mx-auto mb-3 text-5xl text-sage-600' />}
                 <h1 className='text-3xl font-semibold md:text-4xl'>{placed ? t('Thank you! Your order is placed.') : t('Your order')}</h1>
@@ -36,6 +46,12 @@ export default function OrderPlaced({ order, placed, number }) {
                 </p>
             </div>
 
+            {cancelled ? (
+                <section className='mb-6 flex gap-3 rounded-md border border-paper-400 bg-paper-100 p-4 text-sm sm:p-5'>
+                    <FiXCircle aria-hidden className='mt-0.5 shrink-0' />
+                    <p>{t('This order is cancelled.')}{paid && ` ${t('We will send your money back; the team will contact you.')}`}</p>
+                </section>
+            ) : (
             <section className={`mb-6 flex gap-3 rounded-md border p-4 sm:p-5 ${paid ? 'border-sage-300 bg-sage-50' : 'border-amber-300 bg-amber-50'}`}>
                 {paid ? <FiCheckCircle aria-hidden className='mt-0.5 shrink-0 text-sage-700' /> : <FiClock aria-hidden className='mt-0.5 shrink-0 text-amber-800' />}
                 <div className='text-sm'>
@@ -52,8 +68,10 @@ export default function OrderPlaced({ order, placed, number }) {
                         </>
                     )}
                     {manual && paid && <p>{t('Payment received. Thank you!')}</p>}
+                    {order.status !== 'pending' && <p className='mt-1 font-medium'>{t(ORDER_STATUS[order.status]?.[0] ?? order.status)}</p>}
                 </div>
             </section>
+            )}
 
             <section className='mb-6 rounded-md border border-paper-300 bg-white p-5 sm:p-6'>
                 <h2 className='mb-1 text-xl font-semibold'>{t('What you ordered')}</h2>
@@ -71,6 +89,15 @@ export default function OrderPlaced({ order, placed, number }) {
                                     <span className='text-ink-muted'>{COURIER[parcel.courier] ?? t('Courier')} · {t('Tracking number')} <span className='font-mono text-ink'>{parcel.tracking_number}</span></span>
                                 )}
                             </p>
+                        )}
+                        {order.status !== 'pending' && parcel.steps.length > 1 && (
+                            <ol className='mb-3 ml-1 space-y-1 border-l-2 border-paper-300 pl-3 text-xs' aria-label={t('Parcel history')}>
+                                {parcel.steps.map((step, k) => (
+                                    <li key={k} className={`flex justify-between gap-3 ${k === parcel.steps.length - 1 ? 'font-semibold text-ink' : 'text-ink-muted'}`}>
+                                        <span>{t(PARCEL_STEP[step.to] ?? step.to)}</span><span className='shrink-0'>{when(locale, step.at)}</span>
+                                    </li>
+                                ))}
+                            </ol>
                         )}
                         <ul className='space-y-3'>
                             {parcel.items.map((item, j) => (
@@ -108,9 +135,23 @@ export default function OrderPlaced({ order, placed, number }) {
                 {order.note && <p className='mt-3 text-sm text-ink-muted'>{t('Note')}: {order.note}</p>}
             </section>
 
-            <div className='text-center'>
+            <div className='flex flex-wrap justify-center gap-3'>
+                <a href={`/orders/${order.number}/invoice`} target='_blank' rel='noopener'
+                    className='inline-flex h-10 items-center gap-2 rounded border border-ink/20 bg-white px-5 font-medium text-ink hover:border-sage-600 hover:text-sage-700'>
+                    <FiFileText aria-hidden /> {t('Invoice')}
+                </a>
                 <Button href='/shop' variant='outline'>{t('Continue shopping')}</Button>
             </div>
+            {canCancel && (
+                <div className='mt-8 border-t border-paper-300 pt-6 text-center'>
+                    <p className='mb-3 text-sm text-ink-muted'>{t('Changed your mind? You can cancel until we call to confirm the order.')}</p>
+                    <button type='button' onClick={cancel} disabled={cancelling}
+                        className='rounded px-4 py-2 text-sm font-medium text-danger-text underline-offset-2 hover:bg-danger-bg hover:underline disabled:opacity-50'>
+                        {t('Cancel order')}
+                    </button>
+                    {errors?.order && <p className='mt-2 text-sm text-danger-text'>{errors.order}</p>}
+                </div>
+            )}
         </Container>
     );
 }

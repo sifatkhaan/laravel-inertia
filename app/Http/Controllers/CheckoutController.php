@@ -96,7 +96,7 @@ class CheckoutController extends Controller
     public function order(Request $request, string $number)
     {
         $order = $request->user()->orders()->where('number', $number)
-            ->with(['items.variant.artwork.media', 'shipments.artist', 'payments'])->firstOrFail();
+            ->with(['items.variant.artwork.media', 'shipments.artist', 'shipments.statusHistory', 'payments'])->firstOrFail();
         $payment = $order->payments->sortByDesc('id')->first();
         $method = $order->payment_method;
 
@@ -117,6 +117,8 @@ class CheckoutController extends Controller
                 'parcels' => $order->shipments->map(fn ($s) => [
                     'artist' => $s->artist?->display_name,
                     'status' => $s->status->value,
+                    // When each step happened (no staff notes: those are for the team).
+                    'steps' => $s->statusHistory->sortBy('id')->map(fn ($h) => ['to' => $h->to_status, 'at' => $h->created_at?->toIso8601String()])->values(),
                     'courier' => $s->tracking_number ? $s->courier : null,
                     'tracking_number' => $s->tracking_number,
                     'charge' => (float) $s->shipping_fee + (float) $s->packaging_fee,
@@ -131,6 +133,7 @@ class CheckoutController extends Controller
                     ])->values(),
                 ])->values(),
             ],
+            'canCancel' => CustomerOrderController::canCancel($order),
             'placed' => (bool) $request->session()->get('placed'),
             'number' => in_array($method, ['manual_bkash', 'manual_nagad'], true) ? Checkout::paymentNumbers()[$method] : null,
         ])->withViewData('seo', Seo::make(['title' => __('Order :number', ['number' => $order->number]), 'noindex' => true]));

@@ -7,6 +7,7 @@ use App\Http\Controllers\Admin\CommissionSettingsController;
 use App\Http\Controllers\Admin\CouponController;
 use App\Http\Controllers\Admin\OrderController as AdminOrderController;
 use App\Http\Controllers\Artist\OrderController as ArtistOrderController;
+use App\Http\Controllers\CustomerOrderController;
 use App\Http\Controllers\GuestCheckoutController;
 use App\Http\Controllers\Admin\PaymentSettingsController;
 use App\Http\Controllers\Admin\ShippingSettingsController;
@@ -302,6 +303,12 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('/checkout', [CheckoutController::class, 'show'])->name('checkout');
     Route::post('/checkout', [CheckoutController::class, 'store'])->middleware('throttle:10,1')->name('checkout.store');
     Route::get('/orders/{number}', [CheckoutController::class, 'order'])->where('number', 'ART-\d{4}-\d{5,}')->name('orders.show');
+    // The customer's own orders (step 3.6).
+    Route::get('/orders', [CustomerOrderController::class, 'index'])->name('orders.index');
+    Route::get('/orders/{number}/invoice', [CustomerOrderController::class, 'invoice'])->where('number', 'ART-\d{4}-\d{5,}')
+        ->middleware('throttle:30,1,invoice')->name('orders.invoice');
+    Route::post('/orders/{number}/cancel', [CustomerOrderController::class, 'cancel'])->where('number', 'ART-\d{4}-\d{5,}')
+        ->middleware('throttle:10,1,order-cancel')->name('orders.cancel');
 });
 // Saved artworks (step 3.1): signed-in visitors only.
 Route::middleware('auth')->group(function () {

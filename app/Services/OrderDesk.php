@@ -76,6 +76,25 @@ class OrderDesk
         });
     }
 
+    /**
+     * The customer cancels their own cash-on-delivery order before the shop team has called them. Orders paid
+     * by bKash/Nagad are not cancelled here: money may already have been sent, so they ask the team.
+     */
+    public function cancelByCustomer(Order $order, User $customer): void
+    {
+        abort_unless($order->user_id === $customer->id, 404);
+        DB::transaction(function () use ($order, $customer) {
+            $locked = Order::whereKey($order->id)->lockForUpdate()->firstOrFail();
+            if ($locked->status !== OrderStatus::Pending || $locked->payment_method !== 'cod') {
+                throw ValidationException::withMessages(['order' => __('This order can no longer be cancelled here. Please contact us.')]);
+            }
+            $locked->payments()->where('status', PaymentStatus::Initiated->value)->get()
+                ->each(fn ($p) => $p->update(['status' => PaymentStatus::Cancelled]));
+            $this->release($locked, $customer, 'Cancelled by the customer');
+        });
+        $order->refresh();
+    }
+
     private function act(Order $order, User $staff, callable $change): void
     {
         if ($order->user_id === $staff->id) {

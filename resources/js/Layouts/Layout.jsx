@@ -1,7 +1,7 @@
 import { Link, router, usePage } from '@inertiajs/react'
 import { Drawer, Dropdown } from 'antd';
 import { useState } from 'react'
-import { FiChevronDown, FiGlobe, FiHeart, FiMapPin, FiMenu, FiShoppingBag, FiUser, FiX } from 'react-icons/fi';
+import { FiChevronDown, FiGlobe, FiHeart, FiMapPin, FiMenu, FiPackage, FiShoppingBag, FiUser, FiX } from 'react-icons/fi';
 import { can, PERMISSIONS } from '../lib/permissions'
 import { switchLocale, useT } from '../lib/i18n';
 import Button from '../components/ui/Button';
@@ -82,6 +82,7 @@ export default function Layout({ children }) {
     items: [
       ...(isAdmin ? [{ key: 'admin', label: <Link href='/admin/dashboard'>{t('Admin')}</Link> }] : []),
       ...(isArtist ? [{ key: 'artist', label: <Link href='/artist'>{t('Artist dashboard')}</Link> }] : []),
+      { key: 'orders', label: <Link href='/orders'>{t('My orders')}</Link> },
       { key: 'saved', label: <Link href='/wishlist'>{t('Saved artworks')}</Link> },
       { key: 'addresses', label: <Link href='/addresses'>{t('My addresses')}</Link> },
       { key: 'profile', label: <Link href='/profile'>{t('Profile')}</Link> },
@@ -121,6 +122,7 @@ export default function Layout({ children }) {
     <>
       {isAdmin && <Button href="/admin/dashboard" variant="ghost" size="sm">{t('Admin')}</Button>}
       {isArtist && <Button href="/artist" variant="ghost" size="sm">{t('Artist dashboard')}</Button>}
+      <Button href="/orders" variant="ghost" size="sm"><FiPackage aria-hidden /> {t('My orders')}</Button>
       <Button href="/wishlist" variant="ghost" size="sm"><FiHeart aria-hidden /> {t('Saved')}</Button>
       <Button href="/addresses" variant="ghost" size="sm"><FiMapPin aria-hidden /> {t('My addresses')}</Button>
       <Button href="/profile" variant="ghost" size="sm"><FiUser aria-hidden /> {user.name?.split(' ')[0]}</Button>
