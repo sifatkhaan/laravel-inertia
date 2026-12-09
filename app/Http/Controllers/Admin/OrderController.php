@@ -1,0 +1,172 @@
+<?php
+
+namespace App\Http\Controllers\Admin;
+
+use App\Enums\OrderStatus;
+use App\Http\Controllers\Controller;
+use App\Models\Order;
+use App\Models\OrderStatusHistory;
+use App\Services\Checkout;
+use App\Services\OrderDesk;
+use App\Support\Bangladesh;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\Request;
+
+/**
+ * Orders in the admin panel (step 3.4). The list and order page show customers' names, phones and addresses,
+ * so they sit behind `manage orders` and a fresh password; marking a payment checked (or not found) also
+ * needs `verify payments`.
+ */
+class OrderController extends Controller
+{
+    private const TABS = ['to_check', 'cod_new', 'processing', 'completed', 'cancelled', 'all'];
+
+    public function index(Request $request)
+    {
+        $tab = in_array($request->input('tab'), self::TABS, true) ? $request->input('tab') : 'to_check';
+        $search = trim((string) $request->input('q'));
+
+        $orders = $this->tab(Order::query(), $tab)
+            ->with(['user:id,name', 'payments' => fn ($q) => $q->latest('id')])
+            ->withCount('shipments')
+            ->when($search !== '', function ($q) use ($search) {
+                $like = '%' . addcslashes($search, '%_\\') . '%';
+                $q->where(fn ($q) => $q->where('number', 'like', $like)->orWhere('phone', 'like', $like)->orWhere('email', 'like', $like)
+                    ->orWhereHas('payments', fn ($p) => $p->where('transaction_id', 'like', $like))
+                    ->orWhereHas('user', fn ($u) => $u->where('name', 'like', $like)));
+            })
+            // The waiting ones oldest first, so nobody waits too long; the rest newest first.
+            ->when(in_array($tab, ['to_check', 'cod_new'], true), fn ($q) => $q->oldest('placed_at'), fn ($q) => $q->latest('placed_at'))
+            ->paginate(25)->withQueryString()
+            ->through(fn (Order $o) => [
+                'id' => $o->id,
+                'number' => $o->number,
+                'customer' => $o->shipping_address['recipient_name'] ?? $o->user?->name,
+                'phone' => $o->phone,
+                'district' => Bangladesh::districtName($o->shipping_address['district'] ?? null),
+                'placed_at' => $o->placed_at?->toIso8601String(),
+                'status' => $o->status->value,
+                'payment_status' => $o->payment_status->value,
+                'payment_method' => $o->payment_method,
+                'transaction_id' => $o->payments->first()?->transaction_id,
+                'total' => (float) $o->grand_total,
+                'parcels' => $o->shipments_count,
+            ]);
+
+        return inertia('Admin/Orders/Index', [
+            'orders' => $orders,
+            'filters' => ['tab' => $tab, 'q' => $search],
+            'counts' => collect(self::TABS)->mapWithKeys(fn ($t) => [$t => $this->tab(Order::query(), $t)->count()]),
+        ]);
+    }
+
+    public function show(Request $request, Order $order)
+    {
+        $order->load(['user:id,name,email,phone', 'items.variant.artwork.media', 'shipments.artist', 'payments.verifier:id,name']);
+        $history = OrderStatusHistory::with('changedBy:id,name')
+            ->where(fn ($q) => $q->where('statusable_type', Order::class)->where('statusable_id', $order->id))
+            ->latest('id')->get()
+            ->map(fn ($h) => ['to' => $h->to_status, 'note' => $h->note, 'by' => $h->changedBy?->name, 'at' => $h->created_at?->toIso8601String()]);
+        $user = $request->user();
+
+        return inertia('Admin/Orders/Show', [
+            'order' => [
+                'id' => $order->id,
+                'number' => $order->number,
+                'placed_at' => $order->placed_at?->toIso8601String(),
+                'status' => $order->status->value,
+                'payment_status' => $order->payment_status->value,
+                'payment_method' => $order->payment_method,
+                'subtotal' => (float) $order->subtotal,
+                'gift_wrap_total' => (float) $order->gift_wrap_total,
+                'shipping_total' => (float) $order->shipping_total,
+                'grand_total' => (float) $order->grand_total,
+                'note' => $order->note,
+                'customer' => ['name' => $order->user?->name, 'email' => $order->email, 'phone' => $order->user?->phone],
+                'address' => $order->shipping_address + [
+                    'district_name' => Bangladesh::districtName($order->shipping_address['district'] ?? null),
+                    'division_name' => Bangladesh::divisionName($order->shipping_address['division'] ?? null),
+                ],
+                'payments' => $order->payments->sortByDesc('id')->values()->map(fn ($p) => [
+                    'gateway' => $p->gateway,
+                    'transaction_id' => $p->transaction_id,
+                    'sender_number' => $p->sender_number,
+                    'amount' => (float) $p->amount,
+                    'status' => $p->status->value,
+                    'verified_by' => $p->verifier?->name,
+                    'verified_at' => $p->verified_at?->toIso8601String(),
+                ]),
+                'shipments' => $order->shipments->map(fn ($s) => [
+                    'artist' => $s->artist?->display_name,
+                    'artist_id' => $s->artist_profile_id,
+                    'status' => $s->status->value,
+                    'shipping_fee' => (float) $s->shipping_fee,
+                    'packaging_fee' => (float) $s->packaging_fee,
+                    'is_fragile' => $s->is_fragile,
+                    'confirm_by' => $s->confirm_by?->toIso8601String(),
+                    'items' => $order->items->where('shipment_id', $s->id)->values()->map(fn ($i) => [
+                        'title' => $i->variant?->artwork
+                            ? trim($i->variant->artwork->translated('title') . ($i->variant->label ? ' — ' . __($i->variant->label) : ''))
+                            : $i->title,
+                        'url' => $i->variant?->artwork?->publicUrl(false),
+                        'image_url' => $i->variant?->artwork?->imageUrl('thumb'),
+                        'quantity' => $i->quantity,
+                        'unit_price' => (float) $i->unit_price,
+                        'line_total' => (float) $i->line_total,
+                        'gift_wrap' => (float) $i->gift_wrap_fee > 0,
+                        'commission_amount' => (float) $i->commission_amount,
+                        'artist_earning' => (float) $i->artist_earning,
+                    ]),
+                ]),
+                'history' => $history,
+            ],
+            'demoNumbers' => collect(Checkout::paymentNumbers())->filter(fn ($n) => $n['demo'])->keys(),
+            'ownOrder' => $order->user_id === $user->id,
+            'canVerify' => $user->can(\App\Enums\Permission::VerifyPayments->value),
+        ]);
+    }
+
+    public function verify(Request $request, Order $order, OrderDesk $desk)
+    {
+        $data = $request->validate(['amount' => ['required', 'numeric', 'min:0', 'max:100000000']]);
+        $desk->verifyPayment($order, $request->user(), (string) $data['amount']);
+
+        return back()->with('success', __('Payment marked as received. The order goes ahead.'));
+    }
+
+    public function reject(Request $request, Order $order, OrderDesk $desk)
+    {
+        $data = $request->validate(['reason' => ['required', 'string', 'min:5', 'max:500']]);
+        $desk->rejectPayment($order, $request->user(), $data['reason']);
+
+        return back()->with('success', __('Payment marked as not found. The order is cancelled and the artworks are on sale again.'));
+    }
+
+    public function confirm(Request $request, Order $order, OrderDesk $desk)
+    {
+        $data = $request->validate(['note' => ['nullable', 'string', 'max:500']]);
+        $desk->confirmCod($order, $request->user(), $data['note'] ?? null);
+
+        return back()->with('success', __('Order confirmed.'));
+    }
+
+    public function cancel(Request $request, Order $order, OrderDesk $desk)
+    {
+        $data = $request->validate(['reason' => ['required', 'string', 'min:5', 'max:500']]);
+        $desk->cancel($order, $request->user(), $data['reason']);
+
+        return back()->with('success', __('Order cancelled. The artworks are on sale again.'));
+    }
+
+    private function tab(Builder $query, string $tab): Builder
+    {
+        return match ($tab) {
+            'to_check' => $query->where('status', OrderStatus::Pending->value)->whereIn('payment_method', ['manual_bkash', 'manual_nagad']),
+            'cod_new' => $query->where('status', OrderStatus::Pending->value)->where('payment_method', 'cod'),
+            'processing' => $query->where('status', OrderStatus::Processing->value),
+            'completed' => $query->where('status', OrderStatus::Completed->value),
+            'cancelled' => $query->where('status', OrderStatus::Cancelled->value),
+            default => $query,
+        };
+    }
+}

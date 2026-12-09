@@ -5,6 +5,7 @@ use App\Http\Controllers\Admin\ActivityLogController;
 use App\Http\Controllers\Admin\ArtistController as AdminArtistProfileController;
 use App\Http\Controllers\Admin\CommissionSettingsController;
 use App\Http\Controllers\Admin\CouponController;
+use App\Http\Controllers\Admin\OrderController as AdminOrderController;
 use App\Http\Controllers\Admin\PaymentSettingsController;
 use App\Http\Controllers\Admin\ShippingSettingsController;
 use App\Http\Controllers\Admin\ArtworkController as AdminArtworkController;
@@ -188,6 +189,22 @@ Route::middleware(['auth', 'admin'])->group(function () {
                 Route::post('/{artist}/reinstate', 'reinstate')->whereNumber('artist')->middleware('throttle:20,1,admin-artist')->name('reinstate');
                 Route::put('/{artist}/commission', 'commission')->whereNumber('artist')->middleware('throttle:20,1,admin-artist')->name('commission');
                 Route::put('/{artist}/fee', 'fee')->whereNumber('artist')->middleware('throttle:20,1,admin-artist')->name('fee');
+            });
+        });
+
+    // Orders (step 3.4): customers' names, phones and addresses, so password asked again first.
+    // Checking a bKash/Nagad payment also needs `verify payments`.
+    Route::middleware(['permission:' . Permission::ManageOrders->value, 'password.confirm'])->prefix('/admin/orders')->name('admin.orders.')
+        ->controller(AdminOrderController::class)->group(function () {
+            Route::get('/', 'index')->name('index');
+            Route::get('/{order}', 'show')->whereNumber('order')->name('show');
+            Route::middleware('throttle:30,1,admin-order')->group(function () {
+                Route::post('/{order}/confirm', 'confirm')->whereNumber('order')->name('confirm');
+                Route::post('/{order}/cancel', 'cancel')->whereNumber('order')->name('cancel');
+                Route::middleware('permission:' . Permission::VerifyPayments->value)->group(function () {
+                    Route::post('/{order}/payment/verify', 'verify')->whereNumber('order')->name('verify');
+                    Route::post('/{order}/payment/reject', 'reject')->whereNumber('order')->name('reject');
+                });
             });
         });
 

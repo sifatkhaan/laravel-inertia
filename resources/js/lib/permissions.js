@@ -4,9 +4,11 @@ export const PERMISSIONS = {
   MANAGE_ARTISTS: 'manage artists',
   MANAGE_CATALOG: 'manage catalog',
   MANAGE_CONTENT: 'manage content',
+  MANAGE_ORDERS: 'manage orders',
   MANAGE_COUPONS: 'manage coupons',
   MANAGE_SETTINGS: 'manage settings',
   REVIEW_ARTWORKS: 'review artworks',
+  VERIFY_PAYMENTS: 'verify payments',
   VIEW_ACTIVITY_LOG: 'view activity log',
 }
 
