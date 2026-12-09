@@ -10,6 +10,7 @@ use App\Http\Controllers\Artist\ApplicationController as ArtistApplicationContro
 use App\Http\Controllers\Artist\AgreementController as ArtistAgreementController;
 use App\Http\Controllers\Artist\ArtworkController as ArtistArtworkController;
 use App\Http\Controllers\Artist\ArtworkVideoController as ArtistArtworkVideoController;
+use App\Http\Controllers\Artist\ArtworkObjectController as ArtistArtworkObjectController;
 use App\Http\Controllers\Artist\DashboardController as ArtistDashboardController;
 use App\Http\Controllers\ArtistPageController;
 use App\Http\Controllers\ArtworkController;
@@ -128,6 +129,15 @@ Route::middleware(['auth', 'verified', 'artist'])->prefix('artist')->name('artis
         Route::get('/uploads/{upload}', 'show')->whereAlphaNumeric('upload')->middleware('throttle:60,1,artist-video-status')->name('show');
         Route::post('/uploads/{upload}', 'chunk')->whereAlphaNumeric('upload')->middleware('throttle:150,1,artist-video-chunk')->name('chunk');
         Route::delete('/{media}', 'destroy')->whereNumber('media')->middleware('throttle:20,1,artist-video-start')->name('destroy');
+    });
+
+    // Sculptures and crafts (step 2.4): a 3D model and 12-36 photos for the 360° view.
+    Route::controller(ArtistArtworkObjectController::class)->prefix('artworks/{artwork}')->whereNumber('artwork')->name('artworks.')->group(function () {
+        Route::post('/model', 'uploadModel')->middleware('throttle:10,1,artist-model')->name('model.store');
+        Route::delete('/model', 'removeModel')->middleware('throttle:20,1,artist-model')->name('model.destroy');
+        Route::post('/spin', 'uploadSpin')->middleware('throttle:120,1,artist-spin')->name('spin.store');
+        Route::delete('/spin/{media}', 'removeSpin')->whereNumber('media')->middleware('throttle:120,1,artist-spin')->name('spin.destroy');
+        Route::delete('/spin', 'clearSpin')->middleware('throttle:20,1,artist-spin')->name('spin.clear');
     });
 });
 

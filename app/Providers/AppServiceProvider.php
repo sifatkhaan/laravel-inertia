@@ -3,6 +3,7 @@
 namespace App\Providers;
 
 use App\Listeners\RecordSecurityActivity;
+use App\Services\ArtworkModels;
 use App\Services\ArtworkVideos;
 use Illuminate\Auth\Events\Failed;
 use Illuminate\Auth\Events\Login;
@@ -32,6 +33,9 @@ class AppServiceProvider extends ServiceProvider
         Event::listen(RoleDetached::class, [RecordSecurityActivity::class, 'roleDetached']);
 
         // The media library deletes only the picture sizes it made itself; video copies go here (step 2.3).
-        Media::deleted(fn (Media $media) => ArtworkVideos::removeCopies($media));
+        Media::deleted(function (Media $media) {
+            ArtworkVideos::removeCopies($media);
+            ArtworkModels::removeCopy($media);
+        });
     }
 }

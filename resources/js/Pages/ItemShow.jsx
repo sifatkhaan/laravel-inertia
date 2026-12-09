@@ -3,6 +3,8 @@ import { Rate } from 'antd';
 import { useState } from 'react'
 import { FiPhone } from 'react-icons/fi';
 import ArtImage from '../components/ArtImage';
+import ModelViewer from '../components/ModelViewer';
+import SpinViewer from '../components/SpinViewer';
 import Badge from '../components/ui/Badge';
 import Button from '../components/ui/Button';
 import Container from '../components/ui/Container';
@@ -46,6 +48,13 @@ export default function ItemShow({ item }) {
         [t('Shape'), SHAPES[item?.orientation] && t(SHAPES[item.orientation])],
     ].filter(([, value]) => value);
 
+    const views = [
+        ['photo', t('Photos')],
+        ...(item?.spin?.length ? [['spin', t('360° view')]] : []),
+        ...(item?.model_url ? [['model', t('3D')]] : []),
+    ];
+    const [view, setView] = useState('photo');
+
     const tabs = [['description', t('Description')], ['artist', t('About the artist')], ['video', item?.videos?.length > 1 ? t('Videos') : t('Video')]];
 
     return (
@@ -54,11 +63,27 @@ export default function ItemShow({ item }) {
             <div className='grid gap-10 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:gap-16'>
                 {/* Image and gallery */}
                 <div>
+                    {views.length > 1 && (
+                        <div className='mb-3 flex flex-wrap gap-2' role='group' aria-label={t('How to look at it')}>
+                            {views.map(([key, label]) => (
+                                <button key={key} type='button' onClick={() => setView(key)} aria-pressed={view === key}
+                                    className={`rounded-full border px-4 py-1.5 text-sm font-medium ${view === key ? 'border-sage-600 bg-sage-600 text-white' : 'border-paper-300 bg-white text-ink hover:border-sage-400'}`}>
+                                    {label}
+                                </button>
+                            ))}
+                        </div>
+                    )}
                     <div className='flex items-center justify-center rounded-md bg-paper-200 p-4 md:p-10'>
-                        <ArtImage src={mainImage} alt={artist ? t(':title by :artist', { title: item.title, artist }) : item.title}
-                            className='max-h-[75vh] w-auto max-w-full object-contain shadow-lift' />
+                        {view === 'spin' ? (
+                            <SpinViewer frames={item.spin} alt={item.title} />
+                        ) : view === 'model' ? (
+                            <ModelViewer src={item.model_url} poster={item.image_url} alt={item.title} />
+                        ) : (
+                            <ArtImage src={mainImage} alt={artist ? t(':title by :artist', { title: item.title, artist }) : item.title}
+                                className='max-h-[75vh] w-auto max-w-full object-contain shadow-lift' />
+                        )}
                     </div>
-                    {gallery.length > 1 && (
+                    {view === 'photo' && gallery.length > 1 && (
                         <div className='mt-3 flex flex-wrap gap-2'>
                             {gallery.map((image, index) => (
                                 <button key={index} type="button" onClick={() => setActiveImage(index)}

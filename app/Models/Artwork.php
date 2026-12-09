@@ -13,6 +13,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use App\Services\ArtworkModels;
 use App\Services\ArtworkVideos;
 use App\Services\Watermark;
 use Spatie\Image\Enums\AlignPosition;
@@ -43,6 +44,12 @@ class Artwork extends Model implements HasMedia
 
     /** Artist upload rules (plan section 8). */
     public const MAX_IMAGES = 10;
+    /** Artworks that are objects, which can have a 3D model and a 360° view (step 2.4). */
+    public const OBJECT_KINDS = ['sculpture', 'craft'];
+    public const SPIN_MIN = 12;
+    public const SPIN_MAX = 36;
+    public const SPIN_SIZE = 1000;
+    public const SPIN_MIN_SIDE = 1000;
     public const MAX_IMAGE_KB = 20480;
     public const MIN_SHORT_SIDE = 1500;
     public const KINDS = ['painting', 'sketch', 'sculpture', 'photography', 'digital', 'craft'];
@@ -114,10 +121,16 @@ class Artwork extends Model implements HasMedia
             ->storeConversionsOnDisk('public')
             ->acceptsMimeTypes(['video/mp4', 'video/quicktime']);
 
-        // Sculptures: a .glb file for the 3D viewer (step 2.4).
+        // Sculptures and crafts (step 2.4): a GLB model (the shop gets a cleaned copy, App\Services\ArtworkModels)
+        // and/or 12-36 photos taken all around it for the 360° view.
         $this->addMediaCollection('model_3d')
-            ->useDisk('public')
+            ->useDisk('originals')
+            ->storeConversionsOnDisk('public')
             ->singleFile();
+        $this->addMediaCollection('spin_360')
+            ->useDisk('originals')
+            ->storeConversionsOnDisk('public')
+            ->acceptsMimeTypes(['image/jpeg', 'image/png', 'image/webp']);
     }
 
     public function registerMediaConversions(?Media $media = null): void
@@ -134,6 +147,14 @@ class Artwork extends Model implements HasMedia
 
             $conversion->format('webp')->quality(82)->queued();
         }
+
+        // 360° frames: one marked size for the viewer, one small for the artist's list.
+        $this->addMediaConversion('spin')->performOnCollections('spin_360')->fit(Fit::Max, self::SPIN_SIZE, self::SPIN_SIZE)
+            ->when(self::bigEnoughForMark($media), fn ($conversion) => $conversion->watermark(app(Watermark::class)->pathFor($this->artist),
+                AlignPosition::Center, width: 70, widthUnit: Unit::Percent, alpha: 40))
+            ->format('webp')->quality(80)->queued();
+        $this->addMediaConversion('spin_thumb')->performOnCollections('spin_360')->fit(Fit::Max, 240, 240)
+            ->format('webp')->quality(75)->queued();
     }
 
     /** A mark on a tiny picture would be unreadable (and can't be scaled); artist photos are 1500px+ anyway. */
@@ -169,6 +190,28 @@ class Artwork extends Model implements HasMedia
     public function videos(): array
     {
         return ArtworkVideos::readyList($this->getMedia('video'));
+    }
+
+    public function isObject(): bool
+    {
+        return in_array($this->kind, self::OBJECT_KINDS, true);
+    }
+
+    /** The cleaned public copy of the 3D model, or null. */
+    public function modelUrl(): ?string
+    {
+        return ArtworkModels::url($this->getFirstMedia('model_3d'));
+    }
+
+    /** The 360° frames in order, once there are enough and all are ready; otherwise empty. */
+    public function spinFrames(): array
+    {
+        $frames = $this->getMedia('spin_360');
+        if ($frames->count() < self::SPIN_MIN || $frames->contains(fn (Media $frame) => !$frame->hasGeneratedConversion('spin'))) {
+            return [];
+        }
+
+        return $frames->map(fn (Media $frame) => $frame->getUrl('spin'))->values()->all();
     }
 
     /** The first ready video (shop copy, poster, preview), or null. */

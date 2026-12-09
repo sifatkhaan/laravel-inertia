@@ -1,10 +1,11 @@
 import { Head, Link, router, useForm, usePage } from '@inertiajs/react'
 import { useEffect, useRef, useState } from 'react'
-import { FiAlertTriangle, FiArrowLeft, FiExternalLink, FiFilm, FiImage, FiStar, FiTrash2, FiUpload } from 'react-icons/fi'
+import { FiAlertTriangle, FiArrowLeft, FiBox, FiExternalLink, FiFilm, FiImage, FiRotateCw, FiX, FiStar, FiTrash2, FiUpload } from 'react-icons/fi'
 import { TextAreaField } from '../../../components/ArtistApplication'
 import FormField, { inputClass } from '../../../components/FormField'
 import InputError from '../../../components/InputError'
 import InputLabel from '../../../components/InputLabel'
+import ModelViewer from '../../../components/ModelViewer'
 import Alert from '../../../components/ui/Alert'
 import Badge from '../../../components/ui/Badge'
 import Button from '../../../components/ui/Button'
@@ -317,6 +318,141 @@ function VideoSlot({ artwork, kind, video, limits, busy, onUploading }) {
   )
 }
 
+/** Sculptures and crafts: a 3D model (GLB) and/or 12-36 photos taken all around it for the 360° view. */
+function ObjectMedia({ artwork, limits }) {
+  const { t, n } = useT()
+  const { errors } = usePage().props
+  const modelInput = useRef(null)
+  const spinInput = useRef(null)
+  const [modelProgress, setModelProgress] = useState(null)
+  const [spinProgress, setSpinProgress] = useState(null)
+  const [spinError, setSpinError] = useState(null)
+  const canChange = artwork.editable
+  const frames = artwork.spin
+  const room = limits.spin_max - frames.length
+  const preparing = frames.some((frame) => !frame.url)
+
+  useEffect(() => {
+    if (!preparing) return undefined
+    const timer = setInterval(() => router.reload({ only: ['artwork'] }), 4000)
+    return () => clearInterval(timer)
+  }, [preparing])
+
+  const uploadModel = (file) => {
+    setModelProgress(0)
+    router.post(`/artist/artworks/${artwork.id}/model`, { model: file }, {
+      forceFormData: true, preserveScroll: true,
+      onProgress: (p) => setModelProgress(p?.percentage ?? 0),
+      onFinish: () => setModelProgress(null),
+    })
+  }
+
+  // In file-name order, which is the order the camera took them.
+  const uploadSpin = async (files) => {
+    setSpinError(null)
+    const list = Array.from(files).sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true })).slice(0, room)
+    for (let i = 0; i < list.length; i++) {
+      setSpinProgress({ done: i, total: list.length })
+      const failed = await new Promise((resolve) => {
+        router.post(`/artist/artworks/${artwork.id}/spin`, { file: list[i] }, {
+          forceFormData: true, preserveScroll: true, preserveState: true,
+          onError: (errs) => resolve(errs.spin ?? errs.file ?? Object.values(errs)[0]),
+          onSuccess: (page) => resolve(page.props.errors?.spin ?? null),
+          onCancel: () => resolve(null),
+        })
+      })
+      if (failed) { setSpinError(failed); break }
+    }
+    setSpinProgress(null)
+  }
+
+  return (
+    <Card className='mb-6'>
+      <h2 className='text-xl font-semibold'>{t('3D and 360° view')} <span className='text-base font-normal text-ink-muted'>({t('optional')})</span></h2>
+      <p className='mb-4 mt-1 text-sm text-ink-muted'>{t('Let buyers turn your piece around. Add a 3D model, 360° photos, or both.')}</p>
+
+      <section className='border-b border-paper-200 pb-5' aria-labelledby='model-3d'>
+        <h3 id='model-3d' className='font-semibold'>{t('3D model')}</h3>
+        <p className='mb-3 text-sm text-ink-muted'>{t('One GLB file (binary glTF) with the textures inside, up to :mb MB. Most 3D scanning apps can export it.', { mb: n(limits.model_mb) })}</p>
+        {modelProgress !== null && <Alert tone='info' className='mb-3'>{t('Uploading… :percent%', { percent: n(Math.round(modelProgress)) })}</Alert>}
+        {errors.model && <Alert tone='danger' className='mb-3'>{errors.model}</Alert>}
+        {artwork.model && (
+          <div className='mb-3 overflow-hidden rounded bg-paper-200'>
+            <ModelViewer src={artwork.model.url} alt={artwork.title_bn || artwork.title_en} height='360px' />
+          </div>
+        )}
+        {canChange && (
+          <div className='flex flex-wrap gap-3'>
+            <input ref={modelInput} type='file' accept='.glb,model/gltf-binary' className='sr-only' tabIndex={-1} aria-hidden
+              onChange={(e) => { const file = e.target.files?.[0]; e.target.value = ''; if (file) uploadModel(file) }} />
+            <Button variant='outline' disabled={modelProgress !== null} onClick={() => modelInput.current?.click()}>
+              <FiBox aria-hidden /> {artwork.model ? t('Choose another model') : t('Add a 3D model')}
+            </Button>
+            {artwork.model && (
+              <Button variant='outline' className='text-danger-text'
+                onClick={() => window.confirm(t('Remove the 3D model?')) && router.delete(`/artist/artworks/${artwork.id}/model`, { preserveScroll: true })}>
+                <FiTrash2 aria-hidden /> {t('Remove 3D model')}
+              </Button>
+            )}
+          </div>
+        )}
+      </section>
+
+      <section className='pt-5' aria-labelledby='spin-360'>
+        <div className='flex flex-wrap items-baseline justify-between gap-2'>
+          <h3 id='spin-360' className='font-semibold'>{t('360° photos')}</h3>
+          <span className='text-sm text-ink-muted'>{t(':count of :max added', { count: n(frames.length), max: n(limits.spin_max) })}</span>
+        </div>
+        <p className='mb-3 text-sm text-ink-muted'>
+          {t('Put the piece on a turntable or walk around it, and take :min to :max photos from the same height and distance, a few steps apart. Shorter side at least :px pixels.', { min: n(limits.spin_min), max: n(limits.spin_max), px: n(limits.spin_min_side, { useGrouping: false }) })}
+        </p>
+        {spinProgress && <Alert tone='info' className='mb-3'>{t('Uploading :done of :total…', { done: n(spinProgress.done + 1), total: n(spinProgress.total) })}</Alert>}
+        {(spinError || errors.spin) && <Alert tone='danger' className='mb-3'>{spinError || errors.spin}</Alert>}
+        {frames.length > 0 && frames.length < limits.spin_min && (
+          <p className='mb-3 text-sm text-warning-text'>{t('Add :count more for the 360° view.', { count: n(limits.spin_min - frames.length) })}</p>
+        )}
+        {frames.length > 0 && (
+          <ul className='mb-3 grid grid-cols-4 gap-2 sm:grid-cols-6'>
+            {frames.map((frame, i) => (
+              <li key={frame.id} className='relative aspect-square overflow-hidden rounded bg-paper-200'>
+                {frame.url
+                  ? <img src={frame.url} alt={t('Angle :number', { number: n(i + 1) })} className='h-full w-full object-cover' />
+                  : <span className='flex h-full items-center justify-center text-[10px] text-ink-muted'>{t('Preparing…')}</span>}
+                {canChange && (
+                  <button type='button' aria-label={t('Remove angle :number', { number: n(i + 1) })}
+                    onClick={() => router.delete(`/artist/artworks/${artwork.id}/spin/${frame.id}`, { preserveScroll: true })}
+                    className='absolute right-1 top-1 flex h-6 w-6 items-center justify-center rounded-full bg-white/90 text-xs text-danger-text shadow'>
+                    <FiX aria-hidden />
+                  </button>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+        {canChange && (
+          <div className='flex flex-wrap gap-3'>
+            {room > 0 && (
+              <>
+                <input ref={spinInput} type='file' accept='image/jpeg,image/png,image/webp' multiple className='sr-only' tabIndex={-1} aria-hidden
+                  onChange={(e) => { const files = e.target.files; uploadSpin(files); e.target.value = '' }} />
+                <Button variant='outline' disabled={Boolean(spinProgress)} onClick={() => spinInput.current?.click()}>
+                  <FiRotateCw aria-hidden /> {frames.length ? t('Add more photos') : t('Add 360° photos')}
+                </Button>
+              </>
+            )}
+            {frames.length > 0 && (
+              <Button variant='outline' className='text-danger-text' disabled={Boolean(spinProgress)}
+                onClick={() => window.confirm(t('Remove all 360° photos?')) && router.delete(`/artist/artworks/${artwork.id}/spin`, { preserveScroll: true })}>
+                <FiTrash2 aria-hidden /> {t('Remove all')}
+              </Button>
+            )}
+          </div>
+        )}
+      </section>
+    </Card>
+  )
+}
+
 /** "You get" at the typed price, worked out by the server (the same sums as a real sale). */
 function Earning({ price }) {
   const { t, n, taka } = useT()
@@ -425,6 +561,7 @@ export default function ArtworkForm({ artwork, categories, materials, kinds, sur
 
       {artwork && <Photos artwork={artwork} limits={limits} />}
       {artwork && <Videos artwork={artwork} limits={limits} />}
+      {artwork?.is_object && <ObjectMedia artwork={artwork} limits={limits} />}
 
       <form onSubmit={save} noValidate>
         <fieldset disabled={!editable} className='min-w-0'>

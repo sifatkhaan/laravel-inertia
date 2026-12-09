@@ -10,6 +10,7 @@ use App\Models\Category;
 use App\Models\Material;
 use App\Services\ArtistAgreement;
 use App\Services\ArtworkImages;
+use App\Services\ArtworkModels;
 use App\Services\ArtworkVideos;
 use App\Services\Commission;
 use Closure;
@@ -138,6 +139,13 @@ class ArtworkController extends Controller
                 'earning' => $price !== null ? $commission->forSale($artist, $price) : null,
                 'images' => $this->images($artwork),
                 'videos' => $this->videos($artwork),
+                'kind' => $artwork->kind,
+                'is_object' => $artwork->isObject(),
+                'model' => ($url = ArtworkModels::url($artwork->getFirstMedia('model_3d'))) ? ['url' => $url] : null,
+                'spin' => $artwork->getMedia('spin_360')->values()->map(fn (Media $frame) => [
+                    'id' => $frame->id,
+                    'url' => $frame->hasGeneratedConversion('spin_thumb') ? $frame->getUrl('spin_thumb') : null,
+                ])->all(),
             ],
             'agreementCurrent' => $agreement->isAcceptedBy($artist),
         ]);
@@ -288,6 +296,13 @@ class ArtworkController extends Controller
             if ($states->contains(ArtworkVideos::FAILED)) {
                 return __('Your video could not be prepared. Remove it and upload it again, or send the artwork without it.');
             }
+            $frames = $artwork->getMedia('spin_360');
+            if ($frames->isNotEmpty() && $frames->count() < Artwork::SPIN_MIN) {
+                return __('The 360° view needs at least :min photos. Add more, or remove them all.', ['min' => Artwork::SPIN_MIN]);
+            }
+            if ($frames->contains(fn (Media $frame) => !$frame->hasGeneratedConversion('spin'))) {
+                return __('Your photos are still being prepared. Please try again in a minute.');
+            }
             if (!$artwork->variants()->where('type', 'original')->where('price', '>', 0)->exists()) {
                 return __('Set a price first.');
             }
@@ -347,7 +362,9 @@ class ArtworkController extends Controller
             abort_unless($this->deletable($artwork), 403,
                 __('Only drafts and rejected work can be deleted. Hide it from the shop instead.'));
             $artwork->clearMediaCollection('images');
-            $artwork->clearMediaCollection('video');
+            foreach (['video', 'model_3d', 'spin_360'] as $collection) {
+                $artwork->clearMediaCollection($collection);
+            }
             $artwork->delete();
         });
 
@@ -567,6 +584,11 @@ class ArtworkController extends Controller
             'limits' => [
                 'video_mb' => ArtworkVideos::MAX_MB,
                 'video_kinds' => ArtworkVideos::KINDS,
+                'model_mb' => ArtworkModels::MAX_MB,
+                'spin_min' => Artwork::SPIN_MIN,
+                'spin_max' => Artwork::SPIN_MAX,
+                'spin_min_side' => Artwork::SPIN_MIN_SIDE,
+                'object_kinds' => Artwork::OBJECT_KINDS,
                 'video_minutes' => ArtworkVideos::MAX_SECONDS / 60,
                 'video_seconds' => ArtworkVideos::MAX_SECONDS,
                 'images' => Artwork::MAX_IMAGES,
