@@ -1,12 +1,13 @@
-import { Head, Link, router, usePage } from '@inertiajs/react';
+import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
 import { useState } from 'react';
-import { FiAlertTriangle, FiArrowLeft, FiCheckCircle, FiClock, FiFileText, FiKey, FiMapPin, FiShield, FiXCircle } from 'react-icons/fi';
+import { FiAlertTriangle, FiArrowLeft, FiCheckCircle, FiClock, FiFileText, FiKey, FiMapPin, FiRotateCcw, FiShield, FiXCircle } from 'react-icons/fi';
 import ArtImage from '../components/ArtImage';
 import Badge from '../components/ui/Badge';
 import Button from '../components/ui/Button';
 import Container from '../components/ui/Container';
 import Price from '../components/ui/Price';
 import { useT } from '../lib/i18n';
+import { RETURN_REASONS, RETURN_STATUS } from '../lib/ledger';
 import { ORDER_STATUS, PARCEL_STATUS as PARCEL, PARCEL_STEP } from '../lib/orderStatus';
 
 const WALLETS = { manual_bkash: 'bKash', manual_nagad: 'Nagad' };
@@ -49,6 +50,84 @@ function Secured({ parcel, number, locale }) {
             )}
             {parcel.confirmed_at && <p className='text-xs text-sage-800'>{t('You confirmed it arrived in good condition.')}</p>}
         </div>
+    );
+}
+
+
+const BOX = 'rounded border border-paper-400 bg-white px-3 py-2 text-sm focus:border-sage-600 focus:outline-none';
+const FIELD = `mt-1 block w-full ${BOX}`;
+
+/** Returns (step 4.3): where a return stands, or the form to ask for one while the window is open. */
+function ReturnBox({ item, number, until }) {
+    const { t, taka, date } = useT();
+    const [open, setOpen] = useState(false);
+    const form = useForm({ reason: 'damaged', details: '', refund_to_type: 'bkash', refund_to_number: '', photos: [] });
+    const r = item.return;
+    if (r) {
+        const [label, tone] = RETURN_STATUS[r.status] ?? [r.status, 'neutral'];
+        return (
+            <div className='mt-2 rounded-md bg-paper-100 p-3 text-xs'>
+                <Badge tone={tone}>{t(label)}</Badge>
+                {r.status === 'requested' && <p className='mt-1 text-ink-muted'>{t('Our team will look at it and email you within 2 working days.')}</p>}
+                {r.status === 'approved' && <p className='mt-1'>{t('We will refund :amount to :account.', { amount: taka(r.amount), account: r.to })} {t('Please keep the artwork safe in its packing. Our team will call you to collect it; the money is sent once it is back.')}</p>}
+                {r.status === 'received' && <p className='mt-1'>{t('We will refund :amount to :account.', { amount: taka(r.amount), account: r.to })} {t('The money is sent soon.')}</p>}
+                {r.status === 'refunded' && <p className='mt-1'>{t('We sent :amount to :account.', { amount: taka(r.amount), account: r.to })} {t('Transaction ID: :reference', { reference: r.reference })}</p>}
+                {r.note && <p className='mt-1 text-ink-muted'>{r.status === 'rejected' ? t('Reason: :note', { note: r.note }) : t('Note from our team: :note', { note: r.note })}</p>}
+            </div>
+        );
+    }
+    if (!item.can_return) {
+        return null;
+    }
+    if (!open) {
+        return (
+            <button type='button' onClick={() => setOpen(true)} className='mt-2 inline-flex items-center gap-1 text-xs font-medium text-ink-muted underline-offset-2 hover:text-ink hover:underline'>
+                <FiRotateCcw aria-hidden /> {t('Return this artwork')} · {t('until :date', { date: date(until) })}
+            </button>
+        );
+    }
+    const submit = (e) => {
+        e.preventDefault();
+        form.post(`/orders/${number}/items/${item.id}/return`, { forceFormData: true, preserveScroll: true, onSuccess: () => setOpen(false) });
+    };
+    const err = (k) => form.errors[k] && <p className='mt-1 text-xs text-danger-text'>{form.errors[k]}</p>;
+    const photoErr = Object.entries(form.errors).find(([k]) => k.startsWith('photos'))?.[1];
+
+    return (
+        <form onSubmit={submit} className='mt-3 space-y-3 rounded-md border border-paper-300 bg-paper-50 p-3 text-sm'>
+            <p className='font-semibold'>{t('Return this artwork')}</p>
+            <label className='block'>{t('What is wrong?')}
+                <select className={FIELD} value={form.data.reason} onChange={(e) => form.setData('reason', e.target.value)}>
+                    {Object.entries(RETURN_REASONS).map(([k, v]) => <option key={k} value={k}>{t(v)}</option>)}
+                </select>
+            </label>
+            <label className='block'>{t('Tell us what happened')}
+                <textarea className={FIELD} rows={3} aria-label={t('Tell us what happened')} maxLength={1000} value={form.data.details} onChange={(e) => form.setData('details', e.target.value)} />
+                {err('details')}
+            </label>
+            <label className='block'>{t('Photos that show the problem (1 to 4)')}
+                <input type='file' multiple accept='image/jpeg,image/png,image/webp' className='mt-1 block w-full text-xs'
+                    onChange={(e) => form.setData('photos', Array.from(e.target.files).slice(0, 4))} />
+                {photoErr && <p className='mt-1 text-xs text-danger-text'>{photoErr}</p>}
+            </label>
+            <fieldset className='min-w-0'>
+                <legend>{t('Where should we send the money?')}</legend>
+                <div className='mt-1 flex gap-2'>
+                    <select className={`${BOX} w-28 shrink-0`} value={form.data.refund_to_type} onChange={(e) => form.setData('refund_to_type', e.target.value)} aria-label={t('Wallet')}>
+                        <option value='bkash'>bKash</option><option value='nagad'>Nagad</option>
+                    </select>
+                    <input className={`${BOX} min-w-0 flex-1`} inputMode='numeric' maxLength={11} placeholder='01XXXXXXXXX' autoComplete='off'
+                        value={form.data.refund_to_number} onChange={(e) => form.setData('refund_to_number', e.target.value.replace(/\D/g, ''))} aria-label={t('Mobile number')} />
+                </div>
+                {err('refund_to_number')}
+            </fieldset>
+            {err('return')}
+            <p className='text-xs text-ink-muted'>{t('While we look into it, the artist is not paid for this artwork. If we accept, we may ask you to send it back in its packing.')}</p>
+            <div className='flex flex-wrap gap-2'>
+                <Button type='submit' size='sm' loading={form.processing}>{t('Ask to return it')}</Button>
+                <Button type='button' size='sm' variant='outline' onClick={() => setOpen(false)}>{t('Back')}</Button>
+            </div>
+        </form>
     );
 }
 
@@ -142,13 +221,16 @@ export default function OrderPlaced({ order, placed, number, canCancel }) {
                         )}
                         <ul className='space-y-3'>
                             {parcel.items.map((item, j) => (
-                                <li key={j} className='flex items-center gap-3'>
-                                    <ArtImage src={item.image_url} alt='' className='aspect-[4/5] w-12 shrink-0 rounded object-cover' />
-                                    <span className='min-w-0 flex-1 text-sm'>
-                                        <span className='block truncate font-medium'>{item.title}</span>
-                                        <span className='text-ink-muted'>× {n(item.quantity)}</span>
-                                    </span>
-                                    <Price amount={item.line_total} className='text-sm' />
+                                <li key={j}>
+                                    <div className='flex items-center gap-3'>
+                                        <ArtImage src={item.image_url} alt='' className='aspect-[4/5] w-12 shrink-0 rounded object-cover' />
+                                        <span className='min-w-0 flex-1 text-sm'>
+                                            <span className='block truncate font-medium'>{item.title}</span>
+                                            <span className='text-ink-muted'>× {n(item.quantity)}</span>
+                                        </span>
+                                        <Price amount={item.line_total} className='text-sm' />
+                                    </div>
+                                    <ReturnBox item={item} number={order.number} until={parcel.return_until} />
                                 </li>
                             ))}
                         </ul>

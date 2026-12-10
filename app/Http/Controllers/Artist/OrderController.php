@@ -68,7 +68,7 @@ class OrderController extends Controller
     public function show(Request $request, int $shipment)
     {
         $s = $this->parcel($request, $shipment);
-        $s->load(['order', 'items.variant.artwork.media', 'statusHistory']);
+        $s->load(['order', 'items.variant.artwork.media', 'items.returns', 'statusHistory']);
         $address = $s->order->shipping_address;
         $showAddress = in_array($s->status, [ShipmentStatus::Confirmed, ShipmentStatus::Packed, ShipmentStatus::PickedUp,
             ShipmentStatus::InTransit, ShipmentStatus::OutForDelivery, ShipmentStatus::DeliveryFailed], true);
@@ -103,6 +103,8 @@ class OrderController extends Controller
                     'line_total' => (float) $i->line_total,
                     'commission_amount' => (float) $i->commission_amount,
                     'artist_earning' => (float) $i->artist_earning,
+                    // A return on this artwork (step 4.3): its status and reason only, never the buyer's refund number.
+                    'return' => ($r = $i->returns->first()) ? ['status' => $r->status->value, 'reason' => $r->reason, 'amount' => $r->refund_amount !== null ? (float) $r->refund_amount : null] : null,
                 ]),
                 'value' => (float) $s->items->sum('line_total'),
                 'earning' => (float) $s->items->sum('artist_earning'),

@@ -7,6 +7,7 @@ use App\Models\Order;
 use App\Services\CartService;
 use App\Services\Checkout;
 use App\Services\OrderMail;
+use App\Services\ReturnDesk;
 use App\Support\Bangladesh;
 use App\Support\Phone;
 use App\Support\Seo;
@@ -99,7 +100,7 @@ class CheckoutController extends Controller
     public function order(Request $request, string $number)
     {
         $order = $request->user()->orders()->where('number', $number)
-            ->with(['items.variant.artwork.media', 'shipments.artist', 'shipments.statusHistory', 'payments'])->firstOrFail();
+            ->with(['items.variant.artwork.media', 'items.returns.refunds', 'shipments.artist', 'shipments.statusHistory', 'payments'])->firstOrFail();
         $payment = $order->payments->sortByDesc('id')->first();
         $method = $order->payment_method;
 
@@ -134,7 +135,20 @@ class CheckoutController extends Controller
                     'courier' => $s->tracking_number ? $s->courier : null,
                     'tracking_number' => $s->tracking_number,
                     'charge' => (float) $s->shipping_fee + (float) $s->packaging_fee,
+                    // Returns (step 4.3): until when, and each artwork's return if there is one.
+                    'return_until' => in_array($s->status->value, ['delivered', 'completed'], true) ? ReturnDesk::windowEnds($s)?->toIso8601String() : null,
                     'items' => $order->items->where('shipment_id', $s->id)->map(fn ($i) => [
+                        'id' => $i->id,
+                        'can_return' => ReturnDesk::canReturn($i, $order, $s),
+                        'return' => ($r = $i->returns->first()) ? [
+                            'status' => $r->status->value,
+                            'amount' => $r->refund_amount !== null ? (float) $r->refund_amount : null,
+                            'needs_return' => $r->needs_return,
+                            'note' => $r->decision_note,
+                            'to' => $r->maskedRefundTo(),
+                            'reference' => $r->refunds->last()?->gateway_refund_id,
+                            'at' => $r->created_at?->toIso8601String(),
+                        ] : null,
                         // The name in the page language while the artwork exists; the frozen copy otherwise.
                         'title' => $i->variant?->artwork
                             ? trim($i->variant->artwork->translated('title') . ($i->variant->label ? ' — ' . __($i->variant->label) : ''))

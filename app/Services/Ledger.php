@@ -115,7 +115,9 @@ class Ledger
         return [
             'sales' => $get(TransactionType::Sale),
             'commission' => abs($get(TransactionType::Commission)),
-            'refunds' => abs($get(TransactionType::Refund)),
+            // Only money actually refunded; a return hold and its end cancel out and aren't refunds.
+            'refunds' => abs(round((float) ArtistTransaction::where('artist_profile_id', $artist->id)->where('type', TransactionType::Refund->value)
+                ->where(fn ($q) => $q->whereNull('entry_key')->orWhere('entry_key', 'like', 'refund:%'))->sum('amount'), 2)),
             'payouts' => abs($get(TransactionType::Payout)),
             'adjustments' => $get(TransactionType::Adjustment),
             'balance' => $balance,

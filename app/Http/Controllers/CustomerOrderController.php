@@ -4,8 +4,11 @@ namespace App\Http\Controllers;
 
 use App\Enums\OrderStatus;
 use App\Models\Order;
+use App\Models\ReturnRequest;
 use App\Services\Fulfilment;
 use App\Services\OrderDesk;
+use App\Services\ReturnDesk;
+use Illuminate\Validation\Rule;
 use App\Support\Bangladesh;
 use App\Support\Seo;
 use Illuminate\Http\Request;
@@ -66,6 +69,31 @@ class CustomerOrderController extends Controller
         $fulfilment->received($order->shipments()->findOrFail($shipment), $request->user());
 
         return back()->with('success', __('Thank you! We have noted that it arrived in good condition.'));
+    }
+
+    /** Asks to return one artwork of a delivered order (step 4.3), with photos and the number to refund to. */
+    public function requestReturn(Request $request, string $number, int $item, ReturnDesk $desk)
+    {
+        $order = $request->user()->orders()->where('number', $number)->firstOrFail();
+        $line = $order->items()->findOrFail($item);
+        $data = $request->validate([
+            'reason' => ['required', Rule::in(ReturnRequest::REASONS)],
+            'details' => ['required', 'string', 'min:20', 'max:1000'],
+            'refund_to_type' => ['required', Rule::in(['bkash', 'nagad'])],
+            'refund_to_number' => ['required', 'string', 'regex:' . ReturnDesk::MOBILE],
+            'photos' => ['required', 'array', 'min:1', 'max:' . ReturnDesk::MAX_PHOTOS],
+            'photos.*' => ['file', 'mimes:jpg,jpeg,png,webp', 'max:10240'],
+        ], [
+            'details.min' => __('Tell us a little more (at least 20 letters).'),
+            'refund_to_number.regex' => __('Enter an 11-digit mobile number, like 01712345678.'),
+            'photos.required' => __('Add at least one photo that shows the problem.'),
+        ]);
+        $desk->request($line, $request->user(), [
+            'reason' => $data['reason'], 'details' => strip_tags($data['details']),
+            'refund_to_type' => $data['refund_to_type'], 'refund_to_number' => $data['refund_to_number'],
+        ], $data['photos']);
+
+        return back()->with('success', __('Return asked for. Our team will look at it and email you within 2 working days.'));
     }
 
     /** Only cash-on-delivery orders still waiting for our call: no money has moved, so nothing needs refunding. */

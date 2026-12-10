@@ -6,6 +6,7 @@ import Badge from '../../../components/ui/Badge'
 import Button from '../../../components/ui/Button'
 import Card from '../../../components/ui/Card'
 import { useT } from '../../../lib/i18n'
+import { RETURN_REASONS, RETURN_STATUS } from '../../../lib/ledger'
 import { COURIERS, HAND_CARRIERS, PARCEL_STATUS, TIERS } from './status'
 
 const STEPS = [['pending', 'Confirm'], ['confirmed', 'Pack'], ['packed', 'Send'], ['picked_up', 'On the way'], ['delivered', 'Delivered']]
@@ -297,6 +298,12 @@ export default function ArtistOrder({ parcel, suggestedCourier, maxPhotos, condi
                 <span className='block font-medium'>{item.title}</span>
                 <span className='block text-ink-muted'>× {n(item.quantity)}{item.gift_wrap && ` · ${t('Gift wrap')}`}</span>
                 <span className='block text-xs text-ink-muted'>{t('Price :price · commission :amount', { price: taka(item.line_total), amount: taka(item.commission_amount) })}</span>
+                {item.return && (
+                  <span className='mt-1 flex flex-wrap items-center gap-2 text-xs'>
+                    <Badge tone={RETURN_STATUS[item.return.status]?.[1] ?? 'neutral'}>{t(RETURN_STATUS[item.return.status]?.[0] ?? item.return.status)}</Badge>
+                    <span className='text-ink-muted'>{t(RETURN_REASONS[item.return.reason] ?? item.return.reason)}</span>
+                  </span>
+                )}
               </span>
               <span className='whitespace-nowrap text-sm font-medium text-sage-700'>{taka(item.artist_earning)}</span>
             </li>

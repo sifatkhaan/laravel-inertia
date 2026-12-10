@@ -11,6 +11,7 @@ use App\Http\Controllers\CustomerOrderController;
 use App\Http\Controllers\Admin\MessageReviewController;
 use App\Http\Controllers\Admin\LedgerController;
 use App\Http\Controllers\Admin\PayoutController;
+use App\Http\Controllers\Admin\ReturnController;
 use App\Http\Controllers\Artist\EarningsController as ArtistEarningsController;
 use App\Http\Controllers\MessageController;
 use App\Http\Controllers\OfferController;
@@ -264,6 +265,27 @@ Route::middleware(['auth', 'admin'])->group(function () {
             });
         });
 
+    // Returns and refunds (step 4.3): customers' photos and refund numbers, so password asked again first.
+    // Sending money back also needs `manage payouts`.
+    Route::middleware(['permission:' . Permission::ManageOrders->value, 'password.confirm'])->prefix('/admin/returns')->name('admin.returns.')
+        ->controller(ReturnController::class)->group(function () {
+            Route::get('/', 'index')->name('index');
+            Route::get('/{return}/photos/{media}', 'photo')->whereNumber(['return', 'media'])->middleware('throttle:120,1,admin-return-photo')->name('photo');
+            Route::middleware('throttle:30,1,admin-return')->group(function () {
+                Route::post('/{return}/approve', 'approve')->whereNumber('return')->name('approve');
+                Route::post('/{return}/received', 'received')->whereNumber('return')->name('received');
+                Route::post('/{return}/reject', 'reject')->whereNumber('return')->name('reject');
+            });
+            Route::middleware('permission:' . Permission::ManagePayouts->value)->group(function () {
+                Route::post('/{return}/number', 'number')->whereNumber('return')->middleware('throttle:20,1,admin-refund-number')->name('number');
+                Route::post('/parcels/{shipment}/number', 'parcelNumber')->whereNumber('shipment')->middleware('throttle:20,1,admin-refund-number')->name('parcel-number');
+                Route::middleware('throttle:30,1,admin-refund')->group(function () {
+                    Route::post('/{return}/refund', 'refund')->whereNumber('return')->name('refund');
+                    Route::post('/parcels/{shipment}/refund', 'refundParcel')->whereNumber('shipment')->name('refund-parcel');
+                });
+            });
+        });
+
     // Commission rules move money for every sale: password asked again first.
     Route::middleware(['permission:' . Permission::ManageSettings->value, 'password.confirm'])->group(function () {
         Route::get('/admin/settings/commission', [CommissionSettingsController::class, 'edit'])->name('admin.settings.commission');
@@ -373,6 +395,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
         ->middleware('throttle:10,1,order-cancel')->name('orders.cancel');
     Route::post('/orders/{number}/parcels/{shipment}/received', [CustomerOrderController::class, 'received'])
         ->where('number', 'ART-\d{4}-\d{5,}')->whereNumber('shipment')->middleware('throttle:10,1,order-received')->name('orders.received');
+    // Returns (step 4.3): one per artwork, within the return window.
+    Route::post('/orders/{number}/items/{item}/return', [CustomerOrderController::class, 'requestReturn'])
+        ->where('number', 'ART-\d{4}-\d{5,}')->whereNumber('item')->middleware('throttle:5,1,order-return')->name('orders.return');
 
     // Talking and dealing with artists on the platform (step 3.9). Each customer only reaches their own.
     Route::get('/messages', [MessageController::class, 'index'])->name('messages.index');

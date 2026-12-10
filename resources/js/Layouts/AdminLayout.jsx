@@ -6,6 +6,7 @@ import {
   HistoryOutlined,
   AccountBookOutlined,
   SendOutlined,
+  RollbackOutlined,
   MessageOutlined,
   PercentageOutlined,
   ShoppingOutlined,
@@ -29,6 +30,8 @@ function AdminLayout({ children }) {
     { key: '/admin/dashboard', icon: <DashboardOutlined />, label: <Link href='/admin/dashboard'>{t('Dashboard')}</Link> },
     can(auth?.user, PERMISSIONS.MANAGE_ORDERS) &&
       { key: '/admin/orders', icon: <ShoppingOutlined />, label: <Link href='/admin/orders'>{t('Orders')}</Link> },
+    can(auth?.user, PERMISSIONS.MANAGE_ORDERS) &&
+      { key: '/admin/returns', icon: <RollbackOutlined />, label: <Link href='/admin/returns'>{t('Returns and refunds')}</Link> },
     { key: '/admin/items', icon: <VideoCameraOutlined />, label: <Link href='/admin/items'>{t('Artworks')}</Link> },
     can(auth?.user, PERMISSIONS.REVIEW_ARTWORKS) &&
       { key: '/admin/reviews', icon: <AuditOutlined />, label: <Link href='/admin/reviews'>{t('Artwork reviews')}</Link> },

@@ -4,7 +4,9 @@ export const LEDGER_KIND = {
   commission: 'Commission',
   giftwrap: 'Gift wrap',
   packing: 'Fragile packing',
-  refund: 'Refund',
+  refund: 'Refund to the buyer',
+  returnhold: 'Held for a return',
+  returnback: 'Return hold ended',
   payout: 'Withdrawal',
   payout_back: 'Withdrawal returned',
   adjustment: 'Adjustment',
@@ -20,3 +22,19 @@ export const PAYOUT_STATUS = {
 }
 
 export const PAYOUT_TYPES = { bkash: 'bKash', nagad: 'Nagad', rocket: 'Rocket', bank: 'Bank account' }
+
+/** Returns (step 4.3): status → [label, badge tone]. */
+export const RETURN_STATUS = {
+  requested: ['Return asked for', 'warning'],
+  approved: ['Accepted: coming back', 'sage'],
+  received: ['Accepted: refund on its way', 'sage'],
+  refunded: ['Refunded', 'success'],
+  rejected: ['Return not accepted', 'danger'],
+}
+
+export const RETURN_REASONS = {
+  damaged: 'It arrived damaged',
+  not_as_described: 'It is not as described',
+  wrong_item: 'I got the wrong artwork',
+  other: 'Something else',
+}
