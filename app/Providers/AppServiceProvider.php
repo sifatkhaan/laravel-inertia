@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Listeners\KeepTestDomainMail;
 use App\Listeners\RecordSecurityActivity;
 use App\Services\ArtworkModels;
 use App\Services\ArtworkVideos;
@@ -9,6 +10,7 @@ use Illuminate\Auth\Events\Failed;
 use Illuminate\Auth\Events\Login;
 use Illuminate\Auth\Events\Logout;
 use Illuminate\Auth\Events\PasswordReset;
+use Illuminate\Mail\Events\MessageSending;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\ServiceProvider;
 use Spatie\MediaLibrary\MediaCollections\Models\Media;
@@ -25,6 +27,8 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         // Listeners are registered here (event discovery is off in bootstrap/app.php).
+        // Demo and test accounts (".test" addresses): mail is saved to a file, never sent.
+        Event::listen(MessageSending::class, KeepTestDomainMail::class);
         Event::listen(Login::class, [RecordSecurityActivity::class, 'login']);
         Event::listen(Logout::class, [RecordSecurityActivity::class, 'logout']);
         Event::listen(Failed::class, [RecordSecurityActivity::class, 'failed']);
