@@ -5,6 +5,7 @@ import {
   BgColorsOutlined, CarOutlined,
   HistoryOutlined,
   AccountBookOutlined,
+  SendOutlined,
   MessageOutlined,
   PercentageOutlined,
   ShoppingOutlined,
@@ -37,6 +38,8 @@ function AdminLayout({ children }) {
       { key: '/blogs/create', icon: <FileAddOutlined />, label: <Link href='/blogs/create'>{t('New journal post')}</Link> },
     can(auth?.user, PERMISSIONS.MANAGE_PAYOUTS) &&
       { key: '/admin/ledger', icon: <AccountBookOutlined />, label: <Link href='/admin/ledger'>{t('Artist ledger')}</Link> },
+    can(auth?.user, PERMISSIONS.MANAGE_PAYOUTS) &&
+      { key: '/admin/payouts', icon: <SendOutlined />, label: <Link href='/admin/payouts'>{t('Withdrawals')}</Link> },
     can(auth?.user, PERMISSIONS.MODERATE_MESSAGES) &&
       { key: '/admin/messages', icon: <MessageOutlined />, label: <Link href='/admin/messages'>{t('Flagged messages')}</Link> },
     can(auth?.user, PERMISSIONS.MANAGE_COUPONS) &&

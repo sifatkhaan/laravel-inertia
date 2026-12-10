@@ -5,6 +5,18 @@ export const LEDGER_KIND = {
   giftwrap: 'Gift wrap',
   packing: 'Fragile packing',
   refund: 'Refund',
-  payout: 'Payout',
+  payout: 'Withdrawal',
+  payout_back: 'Withdrawal returned',
   adjustment: 'Adjustment',
 }
+
+/** Withdrawals (step 4.2): status → [label, badge tone]. */
+export const PAYOUT_STATUS = {
+  requested: ['Waiting to be sent', 'warning'],
+  processing: ['Being sent', 'sage'],
+  paid: ['Sent', 'success'],
+  rejected: ['Not sent', 'danger'],
+  cancelled: ['Cancelled', 'neutral'],
+}
+
+export const PAYOUT_TYPES = { bkash: 'bKash', nagad: 'Nagad', rocket: 'Rocket', bank: 'Bank account' }

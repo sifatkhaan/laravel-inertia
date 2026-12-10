@@ -131,7 +131,7 @@ class Ledger
             'id' => $t->id,
             'type' => $t->type->value,
             // sale, commission, giftwrap, packing (from the line's key), or the type for lines without a key.
-            'kind' => $t->entry_key ? explode(':', $t->entry_key)[0] : $t->type->value,
+            'kind' => $t->entry_key ? (substr_count($t->entry_key, ':') === 2 && str_starts_with($t->entry_key, 'payout:') ? 'payout_back' : explode(':', $t->entry_key)[0]) : $t->type->value,
             'amount' => (float) $t->amount,
             'balance' => (float) $t->balance_after,
             'description' => $t->description,

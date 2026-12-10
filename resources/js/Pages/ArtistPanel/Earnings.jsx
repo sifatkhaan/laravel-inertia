@@ -1,7 +1,12 @@
-import { Head } from '@inertiajs/react'
+import { Head, router, useForm, usePage } from '@inertiajs/react'
+import Badge from '../../components/ui/Badge'
+import Button from '../../components/ui/Button'
 import Card from '../../components/ui/Card'
+import InputError from '../../components/InputError'
 import LedgerRows from '../../components/LedgerRows'
+import { inputClass } from '../../components/FormField'
 import { useT } from '../../lib/i18n'
+import { PAYOUT_STATUS, PAYOUT_TYPES } from '../../lib/ledger'
 
 function Stat({ label, value, hint, strong }) {
   return (
@@ -13,8 +18,38 @@ function Stat({ label, value, hint, strong }) {
   )
 }
 
-export default function Earnings({ summary, holdDays, rate, rows }) {
-  const { t, taka, n } = useT()
+/** Ask for free money to be sent to the checked payout account (step 4.2). */
+function Withdraw({ summary, minimum, account, waiting }) {
+  const { t, taka } = useT()
+  const form = useForm({ amount: '' })
+  if (!account?.checked) {
+    return <p className='text-sm text-warning-text'>{t('Your payout account has not been checked yet. Please contact us.')}</p>
+  }
+  if (waiting) {
+    return <p className='text-sm text-ink-muted'>{t('You have a withdrawal waiting. You can ask again once it is sent.')}</p>
+  }
+  if (summary.available < minimum) {
+    return <p className='text-sm text-ink-muted'>{t('You can withdraw once at least :min is free to withdraw.', { min: taka(minimum) })}</p>
+  }
+  return (
+    <form className='space-y-2' onSubmit={(e) => { e.preventDefault(); form.post('/artist/earnings/withdraw', { preserveScroll: true, onSuccess: () => form.reset() }) }}>
+      <label htmlFor='withdraw-amount' className='block text-sm font-medium'>{t('Amount (৳)')}</label>
+      <div className='flex flex-wrap gap-2'>
+        <input id='withdraw-amount' type='number' inputMode='decimal' min={minimum} max={summary.available} step='0.01' required
+          className={`${inputClass} !mt-0 max-w-[12rem]`} value={form.data.amount} onChange={(e) => form.setData('amount', e.target.value)} />
+        <Button type='button' size='sm' variant='outline' onClick={() => form.setData('amount', String(summary.available))}>{t('All of it')}</Button>
+        <Button type='submit' size='sm' loading={form.processing}>{t('Request withdrawal')}</Button>
+      </div>
+      <p className='text-xs text-ink-muted'>{t('From :min to :max, sent to :account. We send it by hand, usually within 2 working days, and email you the transaction ID.', { min: taka(minimum), max: taka(summary.available), account: `${t(PAYOUT_TYPES[account.type] ?? account.type)} ${account.number}` })}</p>
+      <InputError message={form.errors.amount} />
+    </form>
+  )
+}
+
+export default function Earnings({ summary, holdDays, rate, minimum, account, payouts = [], rows }) {
+  const { t, taka, n, date } = useT()
+  const { errors } = usePage().props
+  const waiting = payouts.some((p) => ['requested', 'processing'].includes(p.status))
   return (
     <div className='mx-auto max-w-3xl'>
       <Head title={t('Earnings')} />
@@ -29,6 +64,35 @@ export default function Earnings({ summary, holdDays, rate, rows }) {
         <Stat label={t('Commission')} value={taka(summary.commission)} />
       </div>
       {summary.balance < 0 && <p className='mb-4 rounded-md bg-warning-bg p-3 text-sm text-warning-text'>{t('Your balance is below zero after a correction or refund. It will be taken from your next sales.')}</p>}
+
+      <Card className='mb-6 p-4'>
+        <h2 className='mb-2 font-semibold'>{t('Withdraw money')}</h2>
+        <Withdraw summary={summary} minimum={minimum} account={account} waiting={waiting} />
+        {errors.payout && <InputError message={errors.payout} />}
+        {payouts.length > 0 && (
+          <ul className='mt-4 divide-y divide-paper-200 border-t border-paper-200 text-sm'>
+            {payouts.map((p) => {
+              const [label, tone] = PAYOUT_STATUS[p.status] ?? [p.status, 'neutral']
+              return (
+                <li key={p.id} className='flex flex-wrap items-center justify-between gap-2 py-2'>
+                  <span>
+                    <strong className='tabular-nums'>{taka(p.amount)}</strong> <Badge tone={tone}>{t(label)}</Badge>
+                    <span className='block text-xs text-ink-muted'>
+                      {date(p.at)}
+                      {p.reference && ` · ${t('Transaction ID: :reference', { reference: p.reference })}`}
+                      {p.note && ` · ${p.note}`}
+                    </span>
+                  </span>
+                  {p.status === 'requested' && (
+                    <Button size='sm' variant='ghost' onClick={() => router.post(`/artist/payouts/${p.id}/cancel`, {}, { preserveScroll: true })}>{t('Cancel')}</Button>
+                  )}
+                </li>
+              )
+            })}
+          </ul>
+        )}
+      </Card>
+
       <h2 className='mb-2 font-semibold'>{t('Every entry')}</h2>
       <LedgerRows rows={rows} />
     </div>

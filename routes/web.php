@@ -10,6 +10,7 @@ use App\Http\Controllers\Artist\OrderController as ArtistOrderController;
 use App\Http\Controllers\CustomerOrderController;
 use App\Http\Controllers\Admin\MessageReviewController;
 use App\Http\Controllers\Admin\LedgerController;
+use App\Http\Controllers\Admin\PayoutController;
 use App\Http\Controllers\Artist\EarningsController as ArtistEarningsController;
 use App\Http\Controllers\MessageController;
 use App\Http\Controllers\OfferController;
@@ -177,6 +178,11 @@ Route::middleware(['auth', 'verified', 'artist'])->prefix('artist')->name('artis
 
     // The artist's own money (step 4.1), read only.
     Route::get('/earnings', [ArtistEarningsController::class, 'index'])->name('earnings');
+    // Withdrawals (step 4.2): only free money, one open request at a time.
+    Route::middleware('permission:' . Permission::RequestPayouts->value)->group(function () {
+        Route::post('/earnings/withdraw', [ArtistEarningsController::class, 'withdraw'])->middleware('throttle:5,1,artist-withdraw')->name('earnings.withdraw');
+        Route::post('/payouts/{payout}/cancel', [ArtistEarningsController::class, 'cancel'])->whereNumber('payout')->middleware('throttle:10,1,artist-payout-cancel')->name('payouts.cancel');
+    });
 
     // Talking and dealing on the platform (step 3.9). Every query is scoped to this artist.
     Route::get('/messages', [MessageController::class, 'artistIndex'])->name('messages.index');
@@ -276,6 +282,18 @@ Route::middleware(['auth', 'admin'])->group(function () {
         Route::get('/admin/ledger/{artist}', [LedgerController::class, 'show'])->whereNumber('artist')->name('admin.ledger.show');
         Route::post('/admin/ledger/{artist}/adjust', [LedgerController::class, 'adjust'])->whereNumber('artist')
             ->middleware(['password.confirm', 'throttle:10,1,admin-ledger-adjust'])->name('admin.ledger.adjust');
+    });
+
+    // Sending artists their money (step 4.2): payouts permission and a fresh password for the whole page.
+    Route::middleware(['permission:' . Permission::ManagePayouts->value, 'password.confirm'])->group(function () {
+        Route::get('/admin/payouts', [PayoutController::class, 'index'])->name('admin.payouts.index');
+        Route::post('/admin/payouts/{payout}/number', [PayoutController::class, 'number'])->whereNumber('payout')
+            ->middleware('throttle:20,1,admin-payout-number')->name('admin.payouts.number');
+        Route::middleware('throttle:30,1,admin-payout')->group(function () {
+            Route::post('/admin/payouts/{payout}/start', [PayoutController::class, 'start'])->whereNumber('payout')->name('admin.payouts.start');
+            Route::post('/admin/payouts/{payout}/paid', [PayoutController::class, 'paid'])->whereNumber('payout')->name('admin.payouts.paid');
+            Route::post('/admin/payouts/{payout}/reject', [PayoutController::class, 'reject'])->whereNumber('payout')->name('admin.payouts.reject');
+        });
     });
 
     // Messages where someone tried to share contact details or take payment outside (step 3.9).
