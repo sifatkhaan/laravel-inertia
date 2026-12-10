@@ -12,7 +12,10 @@ use App\Models\Setting;
 use App\Models\User;
 use App\Notifications\PayoutUpdate;
 use App\Support\LocalNumber;
+use App\Notifications\PayoutConfirmCode;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Validation\ValidationException;
 
@@ -21,6 +24,13 @@ use Illuminate\Validation\ValidationException;
  * moment an artist asks, a "payout" line takes it out of their ledger, so it can't be asked for twice; if the
  * team rejects the request or the artist cancels it, a matching line puts it back. The team sends the money by
  * hand (bKash/Nagad/bank) to the artist's checked account and records the transaction ID.
+ *
+ * Automatic withdrawals: once a day, free money (at least the minimum) is set aside for each artist's checked
+ * account without them asking. They get an email with a code: entering it sends the withdrawal to the team at
+ * once; "change account" stops it and turns automatic withdrawals off. Unanswered, it goes to the team after
+ * CONFIRM_HOURS. Safeguards: only a team-checked account, checked at least COOL_DOWN_HOURS ago and not shared
+ * with another artist; only money whose holding time is over; one open withdrawal at a time; the account is
+ * checked again when the time is up. The team still sends the money by hand.
  */
 class PayoutDesk
 {
@@ -28,6 +38,13 @@ class PayoutDesk
     public const REFERENCE = '/^[A-Za-z0-9-]{4,50}$/';
 
     public function __construct(private Ledger $ledger = new Ledger) {}
+
+    public const CONFIRM_HOURS = 48;
+
+    /** A newly checked account waits this long before money is sent to it automatically. */
+    public const COOL_DOWN_HOURS = 72;
+
+    public const CODE_TRIES = 5;
 
     public static function minimum(): int
     {
@@ -72,6 +89,149 @@ class PayoutDesk
         Notification::send($staff, new PayoutUpdate(PayoutUpdate::REQUESTED, $payout));
 
         return $payout;
+    }
+
+    /**
+     * Sets aside free money for every artist who has automatic withdrawals on. Returns how many were set up.
+     * Artists who don't qualify are skipped silently; they can still ask by hand.
+     */
+    public function scheduleAutomatic(): int
+    {
+        $made = 0;
+        $artists = ArtistProfile::where('status', \App\Enums\ArtistStatus::Approved->value)->where('auto_payout', true)
+            ->whereDoesntHave('payouts', fn ($q) => $q->whereIn('status', PayoutStatus::open()))->pluck('id');
+        foreach ($artists as $id) {
+            try {
+                $made += $this->scheduleFor($id) ? 1 : 0;
+            } catch (\Throwable $e) {
+                Log::warning('Automatic withdrawal skipped', ['artist' => $id, 'error' => $e->getMessage()]);
+            }
+        }
+
+        return $made;
+    }
+
+    private function scheduleFor(int $artistId): bool
+    {
+        $code = (string) random_int(100000, 999999);
+        $payout = DB::transaction(function () use ($artistId, $code) {
+            $artist = ArtistProfile::whereKey($artistId)->lockForUpdate()->first();
+            if (!$artist?->isApproved() || !$artist->auto_payout) {
+                return null;
+            }
+            $method = $artist->payoutMethods()->where('is_default', true)->first();
+            if (!$method || !$method->verified_at || $method->verified_at->gt(now()->subHours(self::COOL_DOWN_HOURS)) || $method->duplicates()->exists()) {
+                return null;
+            }
+            if (Payout::where('artist_profile_id', $artist->id)->whereIn('status', PayoutStatus::open())->exists()) {
+                return null;
+            }
+            $amount = floor($this->ledger->summary($artist)['available'] * 100) / 100;
+            if ($amount < self::minimum()) {
+                return null;
+            }
+            $payout = Payout::create([
+                'artist_profile_id' => $artist->id, 'payout_method_id' => $method->id, 'amount' => $amount,
+                'status' => PayoutStatus::Scheduled, 'automatic' => true,
+                'release_at' => now()->addHours(self::CONFIRM_HOURS), 'confirm_code' => Hash::make($code),
+            ]);
+            ArtistTransaction::record($artist, TransactionType::Payout, -$amount, [
+                'entry_key' => "payout:{$payout->id}",
+                'reference_type' => $payout->getMorphClass(), 'reference_id' => $payout->id,
+                'description' => strtoupper($method->type) . ' ' . $method->maskedNumber(),
+            ]);
+
+            return $payout;
+        });
+        if (!$payout) {
+            return false;
+        }
+        // Sent now, not through the queue, so the code is never stored anywhere but in the email.
+        $payout->artist->user?->notifyNow(new PayoutConfirmCode($payout, $code));
+
+        return true;
+    }
+
+    /** The artist enters the emailed code: the withdrawal goes to the team now instead of waiting. */
+    public function confirm(Payout $payout, User $by, string $code): void
+    {
+        $code = preg_replace('/\D/', '', $code);
+        $ok = false;
+        DB::transaction(function () use ($payout, $by, $code, &$ok) {
+            $p = Payout::whereKey($payout->id)->lockForUpdate()->firstOrFail();
+            abort_unless((int) $p->artist->user_id === (int) $by->id, 404);
+            if ($p->status !== PayoutStatus::Scheduled) {
+                throw ValidationException::withMessages(['code' => __('This withdrawal has already moved on. Reload the page.')]);
+            }
+            if ($p->confirm_attempts >= self::CODE_TRIES || !$p->confirm_code) {
+                throw ValidationException::withMessages(['code' => __('Too many wrong codes. The withdrawal will go ahead by itself at the time shown, or you can stop it.')]);
+            }
+            if (!Hash::check($code, $p->confirm_code)) {
+                $p->increment('confirm_attempts');
+
+                return; // the failed try is saved; the error is raised after the transaction commits
+            }
+            $ok = true;
+            $p->update(['status' => PayoutStatus::Requested, 'confirmed_at' => now(), 'confirm_code' => null]);
+        });
+        if (!$ok) {
+            throw ValidationException::withMessages(['code' => __('That code is not right. Check the latest email from us.')]);
+        }
+        $this->tellTeam($payout->fresh());
+    }
+
+    /**
+     * The artist does not want it sent to this account: the money goes back to their balance and automatic
+     * withdrawals are turned off until they turn them on again.
+     */
+    public function stopAutomatic(Payout $payout, User $by): void
+    {
+        $this->settle($payout, [PayoutStatus::Scheduled], function (Payout $p) use ($by) {
+            abort_unless((int) $p->artist->user_id === (int) $by->id, 404);
+            $p->update(['status' => PayoutStatus::Cancelled, 'confirm_code' => null, 'note' => 'Stopped by the artist']);
+            $this->giveBack($p, 'cancelled');
+            ArtistProfile::whereKey($p->artist_profile_id)->update(['auto_payout' => false]);
+        });
+    }
+
+    /**
+     * Automatic withdrawals the artist did not answer go to the team once their time is up, if the account
+     * is still the checked one they were set up for; otherwise they are stopped and the money goes back.
+     */
+    public function releaseDue(): int
+    {
+        $released = 0;
+        foreach (Payout::where('status', PayoutStatus::Scheduled)->where('release_at', '<=', now())->pluck('id') as $id) {
+            $sent = false;
+            DB::transaction(function () use ($id, &$sent) {
+                $p = Payout::whereKey($id)->lockForUpdate()->first();
+                if ($p?->status !== PayoutStatus::Scheduled) {
+                    return;
+                }
+                $method = $p->method;
+                $stillGood = $method && $method->verified_at && $method->is_default && !$method->duplicates()->exists() && $p->artist?->isApproved();
+                if (!$stillGood) {
+                    $p->update(['status' => PayoutStatus::Cancelled, 'confirm_code' => null, 'note' => 'Payout account changed or not checked']);
+                    $this->giveBack($p, 'cancelled');
+
+                    return;
+                }
+                $p->update(['status' => PayoutStatus::Requested, 'confirm_code' => null]);
+                $sent = true;
+            });
+            if ($sent) {
+                $released++;
+                $this->tellTeam(Payout::find($id));
+            }
+        }
+
+        return $released;
+    }
+
+    private function tellTeam(Payout $payout): void
+    {
+        $staff = User::permission(Permission::ManagePayouts->value)->where('status', 'active')->whereKeyNot($payout->artist->user_id)->get();
+        Notification::send($staff, new PayoutUpdate(PayoutUpdate::REQUESTED, $payout));
     }
 
     /** The artist takes back a request the team hasn't started on. */
@@ -127,7 +287,7 @@ class PayoutDesk
      */
     public function revealNumber(Payout $payout, User $by): string
     {
-        abort_unless($payout->isOpen() && $payout->method, 404);
+        abort_unless(in_array($payout->status, [PayoutStatus::Requested, PayoutStatus::Processing], true) && $payout->method, 404);
         activity()->performedOn($payout)->causedBy($by)->event('payout-number-viewed')->log('Payout account number viewed');
 
         return (string) $payout->method->account_number;

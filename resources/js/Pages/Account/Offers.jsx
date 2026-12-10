@@ -44,10 +44,21 @@ export default function Offers({ offers }) {
                                                 <s className='text-xs text-ink-muted'><Price amount={o.list_price} className='font-normal' /></s>
                                             </p>
                                             {o.status === 'pending' && <p className='mt-1 text-xs text-ink-muted'>{t('The artist answers by :time.', { time: when(locale, o.expires_at) })}</p>}
+                                            {o.counter_amount && <p className='mt-1 text-sm'>{t('Artist\'s final price')} <strong><Price amount={o.counter_amount} /></strong></p>}
+                                            {o.status === 'countered' && o.note && <p className='mt-1 text-xs text-ink-muted'>{t('The artist wrote: :note', { note: o.note })}</p>}
+                                            {o.status === 'countered' && (
+                                                <Alert tone='warning' className='mt-2 text-xs'>{t('This is the artist\'s only final price. Accept or decline it by :time; you can\'t make another offer on this artwork.', { time: when(locale, o.expires_at) })}</Alert>
+                                            )}
                                             {o.status === 'accepted' && <p className='mt-1 text-xs text-success-text'>{t('Buy it at this price by :time.', { time: when(locale, o.expires_at) })}</p>}
                                             {o.status === 'rejected' && o.note && <p className='mt-1 text-xs text-ink-muted'>{t('The artist wrote: :note', { note: o.note })}</p>}
                                         </div>
                                     </div>
+                                    {o.status === 'countered' && (
+                                        <div className='mt-3 flex flex-wrap gap-2'>
+                                            <Button size='sm' onClick={() => post(`/offers/${o.id}/counter/accept`)}>{t('Accept the final price')}</Button>
+                                            <Button size='sm' variant='ghost' onClick={() => post(`/offers/${o.id}/counter/decline`)}>{t('Decline')}</Button>
+                                        </div>
+                                    )}
                                     {['pending', 'accepted'].includes(o.status) && (
                                         <div className='mt-3 flex flex-wrap gap-2'>
                                             {o.status === 'accepted' && <Button size='sm' onClick={() => post(`/offers/${o.id}/cart`)}>{t('Buy at this price')}</Button>}

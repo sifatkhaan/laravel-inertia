@@ -14,6 +14,7 @@ export const LEDGER_KIND = {
 
 /** Withdrawals (step 4.2): status → [label, badge tone]. */
 export const PAYOUT_STATUS = {
+  scheduled: ['Set up automatically', 'warning'],
   requested: ['Waiting to be sent', 'warning'],
   processing: ['Being sent', 'sage'],
   paid: ['Sent', 'success'],

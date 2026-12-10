@@ -32,7 +32,14 @@ class MessageController extends Controller
 
     public function show(Request $request, int $conversation)
     {
-        $c = Conversation::where('user_id', $request->user()->id)->findOrFail($conversation);
+        $c = Conversation::where('user_id', $request->user()->id)->find($conversation);
+        if (!$c) {
+            // A conversation about this person's own artwork (they are the artist in it): open it where artists read.
+            $artistId = $request->user()->artistProfile?->id;
+            abort_unless($artistId && Conversation::where('artist_profile_id', $artistId)->whereKey($conversation)->exists(), 404);
+
+            return redirect()->route('artist.messages.show', $conversation);
+        }
 
         return inertia('Messages/Thread', $this->thread($request, $c, false))
             ->withViewData('seo', Seo::make(['title' => __('Messages'), 'noindex' => true]));

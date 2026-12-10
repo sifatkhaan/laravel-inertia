@@ -18,7 +18,7 @@ import PanelLayout from './PanelLayout';
 
 /** Artist panel. Sections that later steps build are listed but greyed out, so artists see what is coming. */
 export default function ArtistLayout({ children }) {
-  const { auth, flash, unreadMessages } = usePage().props
+  const { auth, flash, artistAlerts } = usePage().props
   const { url } = usePage()
   const { t, n } = useT()
   const slug = auth?.user?.artist?.slug
@@ -29,13 +29,16 @@ export default function ArtistLayout({ children }) {
     label: <span className='flex items-center justify-between gap-2'>{t(label)}<span className='text-[0.65rem] uppercase tracking-wider opacity-70'>{t('Soon')}</span></span>,
   })
 
+  const badge = (count) => count > 0 && <span className='rounded-full bg-clay-600 px-1.5 text-[0.7rem] leading-5 text-white'>{n(count)}</span>
+  const counted = (href, label, count) => <Link href={href} className='flex items-center justify-between gap-2'>{t(label)}{badge(count)}</Link>
+
   const navItems = [
     { key: '/artist', icon: <DashboardOutlined />, label: <Link href='/artist'>{t('Overview')}</Link> },
     { key: '/artist/artworks', icon: <PictureOutlined />, label: <Link href='/artist/artworks'>{t('My artworks')}</Link> },
     { key: '/artist/orders', icon: <ShoppingOutlined />, label: <Link href='/artist/orders'>{t('Orders')}</Link> },
-    { key: '/artist/messages', icon: <MessageOutlined />, label: <Link href='/artist/messages' className='flex items-center justify-between gap-2'>{t('Messages')}{unreadMessages > 0 && <span className='rounded-full bg-clay-600 px-1.5 text-[0.7rem] leading-5 text-white'>{n(unreadMessages)}</span>}</Link> },
-    { key: '/artist/offers', icon: <TagOutlined />, label: <Link href='/artist/offers'>{t('Offers')}</Link> },
-    { key: '/artist/viewings', icon: <CalendarOutlined />, label: <Link href='/artist/viewings'>{t('Viewings')}</Link> },
+    { key: '/artist/messages', icon: <MessageOutlined />, label: counted('/artist/messages', 'Messages', artistAlerts?.messages) },
+    { key: '/artist/offers', icon: <TagOutlined />, label: counted('/artist/offers', 'Offers', artistAlerts?.offers) },
+    { key: '/artist/viewings', icon: <CalendarOutlined />, label: counted('/artist/viewings', 'Viewings', artistAlerts?.viewings) },
     { key: '/artist/earnings', icon: <WalletOutlined />, label: <Link href='/artist/earnings'>{t('Earnings')}</Link> },
     soon('reviews', <StarOutlined />, 'Reviews'),
     slug && { key: 'public', icon: <UserOutlined />, label: <a href={`/artists/${slug}`} target='_blank' rel='noopener'>{t('My public page')}</a> },

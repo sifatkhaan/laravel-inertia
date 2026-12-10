@@ -105,7 +105,7 @@ class Checkout
                     if (!$offer || !$offer->usableBy($user) || (int) $offer->artwork_variant_id !== (int) $variant->id || (int) $item->quantity !== 1) {
                         throw ValidationException::withMessages(['cart' => __('A price offer in your cart has ended. Please check your cart.')]);
                     }
-                    $price = (float) $offer->amount;
+                    $price = $offer->agreedPrice();
                 }
                 $lines[] = compact('item', 'variant', 'artwork', 'price', 'offer');
             }

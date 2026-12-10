@@ -33,12 +33,20 @@ export function LanguageSwitch({ className = '' }) {
 
 export default function Layout({ children }) {
   const [menuOpen, setMenuOpen] = useState(false);
-  const { props: { categories = [], auth, errors, flash, cartCount = 0, unreadMessages: unread = 0 }, url } = usePage()
+  const { props: { categories = [], auth, errors, flash, cartCount = 0, unreadMessages: unread = 0, artistAlerts }, url } = usePage()
   const { t, n } = useT()
   const user = auth?.user
   const isAdmin = can(user, PERMISSIONS.ACCESS_ADMIN_PANEL)
   const canCreateBlog = can(user, PERMISSIONS.MANAGE_CONTENT)
   const isArtist = user?.artist?.status === 'approved'
+  // Messages, offers and viewing requests about the artist's own work are answered in the artist dashboard.
+  const forArtist = isArtist ? [
+    { href: '/artist/messages', label: t('Messages about my art'), count: artistAlerts?.messages ?? 0, icon: FiMessageCircle },
+    { href: '/artist/offers', label: t('Offers on my art'), count: artistAlerts?.offers ?? 0, icon: FiTag },
+    { href: '/artist/viewings', label: t('Viewing requests'), count: artistAlerts?.viewings ?? 0, icon: FiCalendar },
+  ] : []
+  const artistWaiting = forArtist.reduce((sum, a) => sum + a.count, 0)
+  const counted = (label, count) => count > 0 ? `${label} (${n(count)})` : label
   const isActive = (href) => href !== '#' && (href === '/' ? url === '/' : url.startsWith(href))
 
   const nav = [
@@ -81,7 +89,9 @@ export default function Layout({ children }) {
   const userMenu = user && {
     items: [
       ...(isAdmin ? [{ key: 'admin', label: <Link href='/admin/dashboard'>{t('Admin')}</Link> }] : []),
-      ...(isArtist ? [{ key: 'artist', label: <Link href='/artist'>{t('Artist dashboard')}</Link> }] : []),
+      ...(isArtist ? [{ key: 'artist', label: <Link href='/artist'>{counted(t('Artist dashboard'), artistWaiting)}</Link> }] : []),
+      ...forArtist.map((a) => ({ key: a.href, label: <Link href={a.href}>{counted(a.label, a.count)}</Link> })),
+      ...(isArtist ? [{ type: 'divider' }] : []),
       { key: 'orders', label: <Link href='/orders'>{t('My orders')}</Link> },
       { key: 'messages', label: <Link href='/messages'>{t('Messages')}{unread > 0 && ` (${n(unread)})`}</Link> },
       { key: 'offers', label: <Link href='/offers'>{t('My offers')}</Link> },
@@ -124,7 +134,8 @@ export default function Layout({ children }) {
   const accountActions = user ? (
     <>
       {isAdmin && <Button href="/admin/dashboard" variant="ghost" size="sm">{t('Admin')}</Button>}
-      {isArtist && <Button href="/artist" variant="ghost" size="sm">{t('Artist dashboard')}</Button>}
+      {isArtist && <Button href="/artist" variant="ghost" size="sm">{counted(t('Artist dashboard'), artistWaiting)}</Button>}
+      {forArtist.map((a) => <Button key={a.href} href={a.href} variant="ghost" size="sm"><a.icon aria-hidden /> {counted(a.label, a.count)}</Button>)}
       <Button href="/orders" variant="ghost" size="sm"><FiPackage aria-hidden /> {t('My orders')}</Button>
       <Button href="/messages" variant="ghost" size="sm"><FiMessageCircle aria-hidden /> {t('Messages')}{unread > 0 && ` (${n(unread)})`}</Button>
       <Button href="/offers" variant="ghost" size="sm"><FiTag aria-hidden /> {t('My offers')}</Button>

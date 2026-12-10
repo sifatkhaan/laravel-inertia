@@ -55,6 +55,9 @@ class HandleInertiaRequests extends Middleware
             'saved' => fn () => $request->user()?->wishlist()->pluck('artworks.id') ?? [],
             // Conversations with a message not read yet (step 3.9), for the menus.
             'unreadMessages' => fn () => $request->user() ? \App\Services\Messenger::unreadCount($request->user()) : 0,
+            // What waits for an approved artist in their dashboard: unread messages, offers and viewing requests
+            // to answer. Shown on the shop's menu too, with links to the dashboard pages (not the customer ones).
+            'artistAlerts' => fn () => $this->artistAlerts($request),
             'flash' => [
                 'message' => fn () => $request->session()->get('message'),
                 'success' => fn () => $request->session()->get('success'),
@@ -71,5 +74,19 @@ class HandleInertiaRequests extends Middleware
                     ]),
                 ]),
         ]);
+    }
+
+    private function artistAlerts(Request $request): ?array
+    {
+        $artist = $request->user()?->artistProfile;
+        if (!$artist?->isApproved()) {
+            return null;
+        }
+
+        return [
+            'messages' => \App\Services\Messenger::artistUnreadCount($artist->id),
+            'offers' => \App\Models\Offer::where('artist_profile_id', $artist->id)->where('status', \App\Models\Offer::PENDING)->where('expires_at', '>', now())->count(),
+            'viewings' => \App\Models\ViewingAppointment::where('artist_profile_id', $artist->id)->where('status', 'requested')->count(),
+        ];
     }
 }

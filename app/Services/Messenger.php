@@ -90,15 +90,22 @@ class Messenger
         $conversation->forceFill([$column => now()])->save();
     }
 
-    /** Unread conversations for the header badge. */
+    /**
+     * Unread conversations where this person is the customer (the shop's "Messages" link). Messages about an
+     * artist's own work are counted apart (artistUnreadCount) and read in the artist dashboard.
+     */
     public static function unreadCount(User $user): int
     {
-        $artistId = $user->artistProfile?->id;
+        return Conversation::query()->whereNotNull('last_message_at')->where('user_id', $user->id)
+            ->where(fn ($q) => $q->whereNull('customer_read_at')->orWhereColumn('customer_read_at', '<', 'last_message_at'))
+            ->count();
+    }
 
-        return Conversation::query()->whereNotNull('last_message_at')->where(fn ($q) => $q
-            ->where(fn ($q) => $q->where('user_id', $user->id)->where(fn ($q) => $q->whereNull('customer_read_at')->orWhereColumn('customer_read_at', '<', 'last_message_at')))
-            ->when($artistId, fn ($q) => $q->orWhere(fn ($q) => $q->where('artist_profile_id', $artistId)
-                ->where(fn ($q) => $q->whereNull('artist_read_at')->orWhereColumn('artist_read_at', '<', 'last_message_at')))))
+    /** Unread conversations about this artist's work. */
+    public static function artistUnreadCount(int $artistId): int
+    {
+        return Conversation::query()->whereNotNull('last_message_at')->where('artist_profile_id', $artistId)
+            ->where(fn ($q) => $q->whereNull('artist_read_at')->orWhereColumn('artist_read_at', '<', 'last_message_at'))
             ->count();
     }
 }

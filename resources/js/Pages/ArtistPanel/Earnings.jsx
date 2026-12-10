@@ -1,4 +1,5 @@
 import { Head, router, useForm, usePage } from '@inertiajs/react'
+import { useState } from 'react'
 import Badge from '../../components/ui/Badge'
 import Button from '../../components/ui/Button'
 import Card from '../../components/ui/Card'
@@ -7,6 +8,7 @@ import LedgerRows from '../../components/LedgerRows'
 import { inputClass } from '../../components/FormField'
 import { useT } from '../../lib/i18n'
 import { PAYOUT_STATUS, PAYOUT_TYPES } from '../../lib/ledger'
+import { when } from '../../lib/dealStatus'
 
 function Stat({ label, value, hint, strong }) {
   return (
@@ -46,10 +48,53 @@ function Withdraw({ summary, minimum, account, waiting }) {
   )
 }
 
-export default function Earnings({ summary, holdDays, rate, minimum, account, payouts = [], rows }) {
+/** A withdrawal set up automatically: send it now with the emailed code, or stop it to use another account. */
+function Scheduled({ payout }) {
+  const { t, taka, locale } = useT()
+  const form = useForm({ code: '' })
+  const [stopping, setStopping] = useState(false)
+  return (
+    <div className='mb-4 rounded-md border border-warning-text/30 bg-warning-bg p-3 text-sm'>
+      <p>{t(':amount has been set aside to send to :account. It goes ahead on :time.', { amount: taka(payout.amount), account: payout.account, time: when(locale, payout.release_at) })}</p>
+      <form className='mt-2 flex flex-wrap items-center gap-2' onSubmit={(e) => { e.preventDefault(); form.post(`/artist/payouts/${payout.id}/confirm`, { preserveScroll: true }) }}>
+        <label htmlFor='payout-code' className='w-full text-xs text-ink-muted'>{t('To have it sent sooner, enter the 6-digit code we emailed you.')}</label>
+        <input id='payout-code' type='text' inputMode='numeric' autoComplete='one-time-code' maxLength={6} required className={`${inputClass} !mt-0 w-32 tracking-widest`}
+          value={form.data.code} onChange={(e) => form.setData('code', e.target.value.replace(/\D/g, ''))} />
+        <Button type='submit' size='sm' loading={form.processing}>{t('Send now')}</Button>
+        {stopping ? (
+          <span className='flex flex-wrap items-center gap-2'>
+            <Button size='sm' variant='danger' onClick={() => router.post(`/artist/payouts/${payout.id}/stop`, {}, { preserveScroll: true })}>{t('Yes, stop it')}</Button>
+            <Button size='sm' variant='ghost' onClick={() => setStopping(false)}>{t('Back')}</Button>
+          </span>
+        ) : <Button size='sm' variant='ghost' onClick={() => setStopping(true)}>{t('Change account')}</Button>}
+      </form>
+      {stopping && <p className='mt-2 text-xs'>{t('The money goes back to your balance and automatic withdrawals are turned off. To use a different account, contact us: it is checked before any money is sent to it.')}</p>}
+      <InputError message={form.errors.code} />
+    </div>
+  )
+}
+
+/** Turn automatic withdrawals on or off. */
+function Automatic({ on, minimum, confirmHours }) {
+  const { t, taka, n } = useT()
+  const [busy, setBusy] = useState(false)
+  const flip = (e) => router.post('/artist/earnings/automatic', { on: e.target.checked }, { preserveScroll: true, onStart: () => setBusy(true), onFinish: () => setBusy(false) })
+  return (
+    <label className='mb-4 flex items-start gap-3 rounded-md bg-paper-100 p-3 text-sm'>
+      <input type='checkbox' className='mt-1 h-4 w-4 shrink-0' checked={on} disabled={busy} onChange={flip} />
+      <span>
+        <span className='font-medium'>{t('Withdraw automatically')}</span>
+        <span className='block text-xs text-ink-muted'>{t('Once a day, if at least :min is free to withdraw, we set it aside for your checked account and email you a code. You have :hours hours to send it sooner or stop it; then it goes ahead.', { min: taka(minimum), hours: n(confirmHours) })}</span>
+      </span>
+    </label>
+  )
+}
+
+export default function Earnings({ summary, holdDays, rate, minimum, account, automatic, confirmHours, payouts = [], rows }) {
   const { t, taka, n, date } = useT()
   const { errors } = usePage().props
-  const waiting = payouts.some((p) => ['requested', 'processing'].includes(p.status))
+  const waiting = payouts.some((p) => ['scheduled', 'requested', 'processing'].includes(p.status))
+  const scheduled = payouts.find((p) => p.status === 'scheduled')
   return (
     <div className='mx-auto max-w-3xl'>
       <Head title={t('Earnings')} />
@@ -67,6 +112,8 @@ export default function Earnings({ summary, holdDays, rate, minimum, account, pa
 
       <Card className='mb-6 p-4'>
         <h2 className='mb-2 font-semibold'>{t('Withdraw money')}</h2>
+        {account?.checked && <Automatic on={automatic} minimum={minimum} confirmHours={confirmHours} />}
+        {scheduled && <Scheduled payout={scheduled} />}
         <Withdraw summary={summary} minimum={minimum} account={account} waiting={waiting} />
         {errors.payout && <InputError message={errors.payout} />}
         {payouts.length > 0 && (
@@ -77,6 +124,7 @@ export default function Earnings({ summary, holdDays, rate, minimum, account, pa
                 <li key={p.id} className='flex flex-wrap items-center justify-between gap-2 py-2'>
                   <span>
                     <strong className='tabular-nums'>{taka(p.amount)}</strong> <Badge tone={tone}>{t(label)}</Badge>
+                    {p.automatic && p.status !== 'scheduled' && <span className='ml-1 text-xs text-ink-muted'>{t('automatic')}</span>}
                     <span className='block text-xs text-ink-muted'>
                       {date(p.at)}
                       {p.reference && ` · ${t('Transaction ID: :reference', { reference: p.reference })}`}

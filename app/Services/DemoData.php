@@ -101,7 +101,7 @@ class DemoData
                 'artist_profile_id' => $artist->id, 'type' => 'bkash', 'account_name' => 'Demo Artist',
                 'account_number' => '01900000002', 'is_default' => true,
             ]);
-            $method->forceFill(['verified_at' => now()])->save();
+            $method->forceFill(['verified_at' => now()->subDays(14)])->save(); // past the cool-down for automatic withdrawals
 
             return compact('admin', 'artistUser', 'customer', 'artist');
         });

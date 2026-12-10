@@ -31,7 +31,7 @@ class ArtistProfile extends Model implements HasMedia
     /** Fields whose changes are written to the activity log. */
     protected function activityAttributes(): array
     {
-        return ['display_name', 'status', 'commission_rate', 'is_featured', 'rejection_reason', 'suspension_reason'];
+        return ['display_name', 'status', 'commission_rate', 'is_featured', 'auto_payout', 'rejection_reason', 'suspension_reason'];
     }
 
     // Only the artist's own text fields can be mass assigned; status, owner, review and money fields cannot.
@@ -45,6 +45,7 @@ class ArtistProfile extends Model implements HasMedia
             'status' => ArtistStatus::class,
             'social_links' => 'array',
             'commission_rate' => 'decimal:2',
+            'auto_payout' => 'boolean',
             'rating_avg' => 'decimal:2',
             'is_featured' => 'boolean',
             'reviewed_at' => 'datetime',

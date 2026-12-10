@@ -29,7 +29,7 @@ class PayoutController extends Controller
 
         return inertia('Admin/Payouts/Index', [
             'tab' => $tab,
-            'open' => Payout::whereIn('status', PayoutStatus::open())->count(),
+            'open' => Payout::whereIn('status', [PayoutStatus::Requested->value, PayoutStatus::Processing->value])->count(),
             'me' => $request->user()->id,
             'payouts' => $payouts->through(fn (Payout $p) => [
                 'id' => $p->id,
@@ -44,6 +44,8 @@ class PayoutController extends Controller
                 'reference' => $p->external_reference,
                 'note' => $p->note,
                 'by' => $p->processor ? ['id' => $p->processor->id, 'name' => $p->processor->name] : null,
+                'automatic' => $p->automatic,
+                'release_at' => $p->status === PayoutStatus::Scheduled ? $p->release_at?->toIso8601String() : null,
                 'at' => $p->created_at->toIso8601String(),
                 'done_at' => $p->processed_at?->toIso8601String(),
             ]),

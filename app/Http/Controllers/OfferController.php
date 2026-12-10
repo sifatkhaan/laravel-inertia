@@ -77,6 +77,32 @@ class OfferController extends Controller
         return back()->with('success', __('Offer declined.'));
     }
 
+    /** The artist's one final price. */
+    public function counter(Request $request, Offer $offer)
+    {
+        $data = $request->validate([
+            'counter_amount' => ['required', 'integer', 'min:1', 'max:100000000'],
+            'note' => ['nullable', 'string', 'max:300'],
+        ]);
+        $this->desk->counter($offer, $request->user(), (int) $data['counter_amount'], $data['note'] ?? null);
+
+        return back()->with('success', __('Final price sent. The customer has two days to accept or decline it. You can\'t send another price for this piece.'));
+    }
+
+    public function acceptCounter(Request $request, Offer $offer)
+    {
+        $this->desk->acceptCounter($offer, $request->user());
+
+        return back()->with('success', __('You accepted the artist\'s final price. Buy it within two days.'));
+    }
+
+    public function declineCounter(Request $request, Offer $offer)
+    {
+        $this->desk->declineCounter($offer, $request->user());
+
+        return back()->with('success', __('You declined the final price. You can still buy the artwork at its price.'));
+    }
+
     private function row(Offer $o, bool $forArtist): array
     {
         $artwork = $o->variant?->artwork;
@@ -85,6 +111,8 @@ class OfferController extends Controller
             'id' => $o->id,
             'status' => $o->currentStatus(),
             'amount' => (float) $o->amount,
+            'counter_amount' => $o->counter_amount !== null ? (float) $o->counter_amount : null,
+            'agreed' => $o->agreedPrice(),
             'list_price' => (float) $o->list_price,
             'note' => $o->note,
             'expires_at' => $o->expires_at->toIso8601String(),

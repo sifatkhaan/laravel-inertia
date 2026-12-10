@@ -183,6 +183,10 @@ Route::middleware(['auth', 'verified', 'artist'])->prefix('artist')->name('artis
     Route::middleware('permission:' . Permission::RequestPayouts->value)->group(function () {
         Route::post('/earnings/withdraw', [ArtistEarningsController::class, 'withdraw'])->middleware('throttle:5,1,artist-withdraw')->name('earnings.withdraw');
         Route::post('/payouts/{payout}/cancel', [ArtistEarningsController::class, 'cancel'])->whereNumber('payout')->middleware('throttle:10,1,artist-payout-cancel')->name('payouts.cancel');
+        // Automatic withdrawals: send now with the emailed code, or stop it; turn them on or off.
+        Route::post('/payouts/{payout}/confirm', [ArtistEarningsController::class, 'confirm'])->whereNumber('payout')->middleware('throttle:5,1,artist-payout-confirm')->name('payouts.confirm');
+        Route::post('/payouts/{payout}/stop', [ArtistEarningsController::class, 'stop'])->whereNumber('payout')->middleware('throttle:10,1,artist-payout-cancel')->name('payouts.stop');
+        Route::post('/earnings/automatic', [ArtistEarningsController::class, 'automatic'])->middleware('throttle:10,1,artist-payout-auto')->name('earnings.automatic');
     });
 
     // Talking and dealing on the platform (step 3.9). Every query is scoped to this artist.
@@ -193,6 +197,7 @@ Route::middleware(['auth', 'verified', 'artist'])->prefix('artist')->name('artis
     Route::middleware('throttle:30,1,artist-offer')->group(function () {
         Route::post('/offers/{offer}/accept', [OfferController::class, 'accept'])->whereNumber('offer')->name('offers.accept');
         Route::post('/offers/{offer}/reject', [OfferController::class, 'reject'])->whereNumber('offer')->name('offers.reject');
+        Route::post('/offers/{offer}/counter', [OfferController::class, 'counter'])->whereNumber('offer')->name('offers.counter');
     });
     Route::get('/viewings', [ViewingController::class, 'artistIndex'])->name('viewings.index');
     Route::middleware('throttle:30,1,artist-viewing')->group(function () {
@@ -409,6 +414,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::middleware('throttle:30,1,offer-change')->group(function () {
         Route::post('/offers/{offer}/withdraw', [OfferController::class, 'withdraw'])->whereNumber('offer')->name('offers.withdraw');
         Route::post('/offers/{offer}/cart', [OfferController::class, 'cart'])->whereNumber('offer')->name('offers.cart');
+        Route::post('/offers/{offer}/counter/accept', [OfferController::class, 'acceptCounter'])->whereNumber('offer')->name('offers.counter.accept');
+        Route::post('/offers/{offer}/counter/decline', [OfferController::class, 'declineCounter'])->whereNumber('offer')->name('offers.counter.decline');
     });
     Route::get('/viewings', [ViewingController::class, 'index'])->name('viewings.index');
     Route::post('/viewings', [ViewingController::class, 'store'])->middleware('throttle:10,60,viewing-request')->name('viewings.store');

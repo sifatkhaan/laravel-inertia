@@ -146,6 +146,86 @@ class DealsTest extends TestCase
         $this->post("/offers/{$offer->id}/cart")->assertSessionHasErrors('offer');
     }
 
+    public function test_the_artist_answers_once_with_a_final_price_that_the_customer_accepts_or_declines(): void
+    {
+        $me = $this->artist->user;
+        $this->actingAs($this->buyer)->post('/offers', ['variant_id' => $this->variant->id, 'amount' => 8000])->assertSessionHasNoErrors();
+        $offer = Offer::sole();
+
+        // The final price must be above the offer and below the price; only this artist can send it.
+        $this->actingAs($me)->post("/artist/offers/{$offer->id}/counter", ['counter_amount' => 8000])->assertSessionHasErrors('counter_amount');
+        $this->post("/artist/offers/{$offer->id}/counter", ['counter_amount' => 10000])->assertSessionHasErrors('counter_amount');
+        $this->actingAs($this->approvedArtist()->user)->post("/artist/offers/{$offer->id}/counter", ['counter_amount' => 9000])->assertNotFound();
+        $this->actingAs($me)->post("/artist/offers/{$offer->id}/counter", ['counter_amount' => 9000, 'note' => 'Lowest I can do'])->assertSessionHasNoErrors();
+        $offer->refresh();
+        $this->assertSame(Offer::COUNTERED, $offer->status);
+        $this->assertEquals(9000, $offer->counter_amount);
+        Notification::assertSentTo($this->buyer, DealUpdate::class, fn ($n) => $n->event === DealUpdate::OFFER_COUNTERED);
+
+        // Only once: no second final price, no accept/decline after it, and the customer can't offer again.
+        $this->post("/artist/offers/{$offer->id}/counter", ['counter_amount' => 8500])->assertSessionHasErrors('offer');
+        $this->post("/artist/offers/{$offer->id}/accept")->assertSessionHasErrors('offer');
+        $this->actingAs($this->buyer)->post('/offers', ['variant_id' => $this->variant->id, 'amount' => 8500])->assertSessionHasErrors('amount');
+        $this->post("/offers/{$offer->id}/cart")->assertSessionHasErrors('offer'); // not accepted yet
+
+        // Private: someone else can't answer it, and the artwork page shows it only to this customer.
+        $stranger = User::factory()->create();
+        $this->actingAs($stranger)->post("/offers/{$offer->id}/counter/accept")->assertNotFound();
+        $this->actingAs($stranger)->get($this->artwork->publicUrl(false))->assertOk()->assertDontSee('9,000')
+            ->assertInertia(fn ($page) => $page->where('deal.offer', null));
+        $this->actingAs($this->buyer)->get($this->artwork->publicUrl(false))
+            ->assertInertia(fn ($page) => $page->where('deal.offer.status', Offer::COUNTERED)->where('deal.min_offer', null));
+
+        // The customer accepts: it is bought at the final price, and the commission is worked on that price.
+        $this->post("/offers/{$offer->id}/counter/accept")->assertSessionHasNoErrors();
+        $this->assertSame(Offer::ACCEPTED, $offer->fresh()->status);
+        Notification::assertSentTo($me, DealUpdate::class, fn ($n) => $n->event === DealUpdate::OFFER_COUNTER_ACCEPTED);
+        $this->post("/offers/{$offer->id}/counter/decline")->assertSessionHasErrors('offer');
+        $this->post("/offers/{$offer->id}/cart")->assertRedirect('/cart');
+        $this->assertEquals(9000, $this->get('/checkout')->viewData('page')['props']['cart']['subtotal']);
+        $this->post('/checkout', ['address_id' => $this->buyer->addresses()->value('id'), 'method' => 'cod', 'expected_total' => 9070])->assertSessionHasNoErrors();
+        $item = Order::sole()->items()->sole();
+        $this->assertEquals(9000, $item->unit_price);
+        $this->assertEquals(9000 - $item->commission_amount, $item->artist_earning);
+    }
+
+    public function test_a_declined_final_price_ends_the_bargaining_on_that_piece(): void
+    {
+        $this->actingAs($this->buyer)->post('/offers', ['variant_id' => $this->variant->id, 'amount' => 7500]);
+        $offer = Offer::sole();
+        $this->actingAs($this->artist->user)->post("/artist/offers/{$offer->id}/counter", ['counter_amount' => 9500]);
+        $this->actingAs($this->buyer)->post("/offers/{$offer->id}/counter/decline")->assertSessionHasNoErrors();
+        $this->assertSame(Offer::COUNTER_DECLINED, $offer->fresh()->status);
+        Notification::assertSentTo($this->artist->user, DealUpdate::class, fn ($n) => $n->event === DealUpdate::OFFER_COUNTER_DECLINED);
+        $this->post("/offers/{$offer->id}/counter/accept")->assertSessionHasErrors('offer');
+        $this->post('/offers', ['variant_id' => $this->variant->id, 'amount' => 9000])->assertSessionHasErrors('amount');
+        // An unanswered final price ends with the others.
+        $this->actingAs(User::factory()->create(['name' => 'Other Buyer']))->post('/offers', ['variant_id' => $this->variant->id, 'amount' => 8000]);
+        $second = Offer::latest('id')->first();
+        $this->actingAs($this->artist->user)->post("/artist/offers/{$second->id}/counter", ['counter_amount' => 9000]);
+        $this->travel(49)->hours();
+        $this->artisan('offers:expire')->assertSuccessful();
+        $this->assertSame(Offer::EXPIRED, $second->fresh()->status);
+    }
+
+    public function test_artists_find_their_own_messages_and_offers_from_the_shop_menu(): void
+    {
+        $c = Conversation::create(['user_id' => $this->buyer->id, 'artist_profile_id' => $this->artist->id, 'artwork_id' => $this->artwork->id, 'last_message_at' => now()]);
+        $c->messages()->create(['sender_id' => $this->buyer->id, 'body' => 'Hello', 'masked_body' => 'Hello']);
+        Offer::create(['artwork_variant_id' => $this->variant->id, 'user_id' => $this->buyer->id, 'artist_profile_id' => $this->artist->id,
+            'list_price' => 10000, 'amount' => 8000, 'status' => 'pending', 'expires_at' => now()->addDay()]);
+        $me = $this->artist->user;
+        // The artist's messages are counted apart from their own as a customer, with links to the dashboard.
+        $this->actingAs($me)->get('/')->assertInertia(fn ($page) => $page->where('unreadMessages', 0)
+            ->where('artistAlerts.messages', 1)->where('artistAlerts.offers', 1)->where('artistAlerts.viewings', 0));
+        $this->actingAs($this->buyer)->get('/')->assertInertia(fn ($page) => $page->where('unreadMessages', 1)->where('artistAlerts', null));
+        // A conversation about their own work opened at the customer address goes to the artist page, not "Not Found".
+        $this->actingAs($me)->get("/messages/{$c->id}")->assertRedirect(route('artist.messages.show', $c->id));
+        $this->get(route('artist.messages.show', $c->id))->assertOk();
+        // Someone else's conversation is still not found.
+        $this->actingAs($this->approvedArtist()->user)->get("/messages/{$c->id}")->assertNotFound();
+    }
+
     public function test_an_offer_that_ends_goes_back_to_the_normal_price(): void
     {
         $this->actingAs($this->buyer)->post('/offers', ['variant_id' => $this->variant->id, 'amount' => 9000]);
@@ -193,12 +273,12 @@ class DealsTest extends TestCase
         $c = Conversation::create(['user_id' => $this->buyer->id, 'artist_profile_id' => $this->artist->id, 'artwork_id' => $this->artwork->id, 'last_message_at' => now()]);
         $c->messages()->create(['sender_id' => $this->buyer->id, 'body' => 'secret 01712345678', 'masked_body' => 'secret 017********']);
         $offer = Offer::create(['artwork_variant_id' => $this->variant->id, 'user_id' => $this->buyer->id, 'artist_profile_id' => $this->artist->id,
-            'list_price' => 10000, 'amount' => 8000, 'status' => 'accepted', 'expires_at' => now()->addDay(), 'note' => 'sorry']);
+            'list_price' => 10000, 'amount' => 8000, 'counter_amount' => 9000, 'status' => 'accepted', 'expires_at' => now()->addDay(), 'note' => 'sorry']);
         $v = ViewingAppointment::create(['artwork_id' => $this->artwork->id, 'artist_profile_id' => $this->artist->id, 'user_id' => $this->buyer->id,
             'preferred_at' => now()->addDays(2), 'scheduled_at' => now()->addDays(2), 'place' => 'Studio 3', 'status' => 'confirmed', 'reply' => 'busy']);
         app()->setLocale('bn');
         $cases = [[DealUpdate::MESSAGE, $c, $this->artist->user], [DealUpdate::MESSAGE, $c, $this->buyer]];
-        foreach ([DealUpdate::OFFER_NEW, DealUpdate::OFFER_ACCEPTED, DealUpdate::OFFER_REJECTED] as $e) {
+        foreach ([DealUpdate::OFFER_NEW, DealUpdate::OFFER_ACCEPTED, DealUpdate::OFFER_REJECTED, DealUpdate::OFFER_COUNTERED, DealUpdate::OFFER_COUNTER_ACCEPTED, DealUpdate::OFFER_COUNTER_DECLINED] as $e) {
             $cases[] = [$e, $offer, $this->buyer];
         }
         foreach ([DealUpdate::VIEWING_NEW, DealUpdate::VIEWING_CONFIRMED, DealUpdate::VIEWING_DECLINED, DealUpdate::VIEWING_CANCELLED] as $e) {

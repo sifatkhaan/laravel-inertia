@@ -106,6 +106,7 @@ export default function Payouts({ tab, open, me, payouts }) {
             )}
             {p.reference && <p className='mt-2 text-sm'>{t('Transaction ID: :reference', { reference: p.reference })}{p.by && ` · ${t('by :name', { name: p.by.name })}`}{p.done_at && ` · ${date(p.done_at)}`}</p>}
             {p.note && <p className='mt-2 text-sm text-ink-muted'>{t('Reason: :note', { note: p.note })}</p>}
+            {p.status === 'scheduled' && <p className='mt-2 text-sm text-ink-muted'>{t('Set up automatically. Waiting for the artist to confirm, or until :time; then it can be sent.', { time: date(p.release_at) })}</p>}
             {['requested', 'processing'].includes(p.status) && <div className='mt-3'><Actions payout={p} me={me} /></div>}
           </Card>
         )

@@ -5,16 +5,44 @@ import Alert from '../../components/ui/Alert'
 import Badge from '../../components/ui/Badge'
 import Button from '../../components/ui/Button'
 import Card from '../../components/ui/Card'
+import InputError from '../../components/InputError'
 import Pagination from '../../components/ui/Pagination'
 import { inputClass } from '../../components/FormField'
 import { useT } from '../../lib/i18n'
 import { OFFER_STATUS, when } from '../../lib/dealStatus'
 
+/** The artist's one final price: above the customer's offer, below the artwork's price. */
+function Counter({ offer, onBack }) {
+  const { t, taka } = useT()
+  const form = useForm({ counter_amount: '', note: '' })
+  const min = Math.floor(offer.amount) + 1
+  const max = Math.ceil(offer.list_price) - 1
+  return (
+    <form className='mt-3 space-y-2' onSubmit={(e) => { e.preventDefault(); form.post(`/artist/offers/${offer.id}/counter`, { preserveScroll: true }) }}>
+      <Alert tone='warning'>{t('You can send only one final price for this piece. The customer can then only accept or decline it, and can\'t make another offer on it.')}</Alert>
+      <label className='block text-sm font-medium' htmlFor={`counter-${offer.id}`}>{t('Your final price (:min to :max)', { min: taka(min), max: taka(max) })}</label>
+      <input id={`counter-${offer.id}`} type='number' inputMode='numeric' min={min} max={max} step={1} required className={inputClass}
+        value={form.data.counter_amount} onChange={(e) => form.setData('counter_amount', e.target.value)} />
+      <InputError message={form.errors.counter_amount} />
+      <input type='text' maxLength={300} className={inputClass} aria-label={t('A short note (optional)')} placeholder={t('A short note (optional)')}
+        value={form.data.note} onChange={(e) => form.setData('note', e.target.value)} />
+      <div className='flex flex-wrap gap-2'>
+        <Button type='submit' size='sm' loading={form.processing}><FiTag aria-hidden /> {t('Send final price')}</Button>
+        <Button size='sm' variant='ghost' onClick={onBack}>{t('Back')}</Button>
+      </div>
+    </form>
+  )
+}
+
 function Answer({ offer }) {
   const { t } = useT()
   const [declining, setDeclining] = useState(false)
+  const [countering, setCountering] = useState(false)
   const accept = useForm({})
   const decline = useForm({ note: '' })
+  if (countering) {
+    return <Counter offer={offer} onBack={() => setCountering(false)} />
+  }
   if (declining) {
     return (
       <form className='mt-3 space-y-2' onSubmit={(e) => { e.preventDefault(); decline.post(`/artist/offers/${offer.id}/reject`, { preserveScroll: true }) }}>
@@ -32,7 +60,8 @@ function Answer({ offer }) {
       <Button size='sm' variant='secondary' loading={accept.processing} onClick={() => accept.post(`/artist/offers/${offer.id}/accept`, { preserveScroll: true })}>
         <FiCheck aria-hidden /> {t('Accept')}
       </Button>
-      <Button size='sm' variant='outline' onClick={() => setDeclining(true)}>{t('Decline')}</Button>
+      {offer.amount + 1 < offer.list_price && <Button size='sm' variant='outline' onClick={() => setCountering(true)}><FiTag aria-hidden /> {t('Send a final price')}</Button>}
+      <Button size='sm' variant='ghost' onClick={() => setDeclining(true)}>{t('Decline')}</Button>
     </div>
   )
 }
@@ -52,7 +81,7 @@ export default function ArtistOffers({ offers, minPercent }) {
       ) : (
         <ul className='space-y-3'>
           {items.map((o) => {
-            const [label, tone] = o.status === 'pending' ? ['Needs your answer', 'warning'] : OFFER_STATUS[o.status] ?? [o.status, 'neutral']
+            const [label, tone] = o.status === 'pending' ? ['Needs your answer', 'warning'] : o.status === 'countered' ? ['Waiting for the customer', 'warning'] : OFFER_STATUS[o.status] ?? [o.status, 'neutral']
             const off = Math.round((1 - o.amount / o.list_price) * 100)
             return (
               <li key={o.id}>
@@ -67,7 +96,9 @@ export default function ArtistOffers({ offers, minPercent }) {
                         <strong>{taka(o.amount)}</strong>
                         <span className='text-xs text-ink-muted'>{t('your price :price (:percent% less)', { price: taka(o.list_price), percent: n(off) })}</span>
                       </p>
+                      {o.counter_amount && <p className='mt-1 text-sm'>{t('Your final price')}: <strong>{taka(o.counter_amount)}</strong></p>}
                       {o.note && <p className='mt-1 rounded bg-paper-100 p-2 text-xs'>{o.note}</p>}
+                      {o.status === 'countered' && <p className='mt-1 text-xs text-ink-muted'>{t('The customer answers by :time. You can\'t send another price for this piece.', { time: when(locale, o.expires_at) })}</p>}
                       {o.status === 'pending' && <p className='mt-1 text-xs text-warning-text'>{t('Answer by :time, or it ends.', { time: when(locale, o.expires_at) })}</p>}
                     </div>
                   </div>

@@ -85,12 +85,15 @@ class ArtworkController extends Controller
         $variant = $artwork->mainVariant;
         $canOffer = $variant && $variant->is_active && $variant->stock > 0 && $artwork->artist?->isApproved();
         $offer = $user && $variant ? \App\Models\Offer::where('user_id', $user->id)->where('artwork_variant_id', $variant->id)
-            ->whereIn('status', [\App\Models\Offer::PENDING, \App\Models\Offer::ACCEPTED])->where('expires_at', '>', now())->latest('id')->first() : null;
+            ->whereIn('status', \App\Models\Offer::OPEN)->where('expires_at', '>', now())->latest('id')->first() : null;
+        // After the artist's final price, this customer can't offer again on this piece.
+        $bargained = $user && $variant && \App\Models\Offer::where('user_id', $user->id)->where('artwork_variant_id', $variant->id)->whereNotNull('countered_at')->exists();
 
         return [
             'can_message' => (bool) $artwork->artist?->isApproved(),
-            'min_offer' => $canOffer ? \App\Services\OfferDesk::minFor((float) $variant->price) : null,
-            'offer' => $offer ? ['id' => $offer->id, 'status' => $offer->status, 'amount' => (float) $offer->amount, 'expires_at' => $offer->expires_at->toIso8601String()] : null,
+            'min_offer' => $canOffer && !$bargained ? \App\Services\OfferDesk::minFor((float) $variant->price) : null,
+            'offer' => $offer ? ['id' => $offer->id, 'status' => $offer->status, 'amount' => $offer->agreedPrice(),
+                'counter_amount' => $offer->counter_amount !== null ? (float) $offer->counter_amount : null, 'expires_at' => $offer->expires_at->toIso8601String()] : null,
             'conversation_id' => $user ? \App\Models\Conversation::where('user_id', $user->id)->where('artist_profile_id', $artwork->artist_profile_id)->value('id') : null,
             'viewing' => $user ? \App\Models\ViewingAppointment::where('user_id', $user->id)->where('artwork_id', $artwork->id)
                 ->whereIn('status', ['requested', 'confirmed'])->latest('id')->value('status') : null,

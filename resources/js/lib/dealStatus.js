@@ -1,6 +1,8 @@
 /** Price offers and viewings (step 3.9): status → [label, badge tone]. */
 export const OFFER_STATUS = {
   pending: ['Waiting for the artist', 'warning'],
+  countered: ['Final price from the artist', 'warning'],
+  counter_declined: ['Final price declined', 'neutral'],
   accepted: ['Accepted', 'success'],
   rejected: ['Declined', 'danger'],
   withdrawn: ['Withdrawn', 'neutral'],

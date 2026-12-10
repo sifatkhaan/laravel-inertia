@@ -68,3 +68,14 @@ Artisan::command('offers:expire', function () {
     $this->info(\App\Services\OfferDesk::expire() . ' offer(s) expired.');
 })->purpose('Mark price offers past their time as expired');
 Schedule::command('offers:expire')->hourly();
+
+// Automatic withdrawals: free money is set aside once a day for artists' checked accounts; ones the artist
+// didn't answer go to the team when their time is up (checked every hour).
+Artisan::command('payouts:auto {--release-only : Only pass on withdrawals whose time is up}', function (\App\Services\PayoutDesk $desk) {
+    $this->info($desk->releaseDue() . ' automatic withdrawal(s) passed to the team.');
+    if (!$this->option('release-only')) {
+        $this->info($desk->scheduleAutomatic() . ' automatic withdrawal(s) set up.');
+    }
+})->purpose('Set up automatic withdrawals and pass on the ones whose time is up');
+Schedule::command('payouts:auto')->dailyAt('10:00')->timezone('Asia/Dhaka');
+Schedule::command('payouts:auto --release-only')->hourly();

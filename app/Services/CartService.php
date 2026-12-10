@@ -139,7 +139,7 @@ class CartService
             if ($offer && $item->quantity !== 1) {
                 $item->update(['quantity' => 1]);
             }
-            $price = $offer ? (float) $offer->amount : $variant?->price;
+            $price = $offer ? $offer->agreedPrice() : $variant?->price;
             if ($available && $item->quantity > $variant->stock) {
                 $item->update(['quantity' => $variant->stock]);
                 $note = 'lowered';
@@ -151,7 +151,7 @@ class CartService
                 'note' => $available ? $note : 'unavailable',
                 'quantity' => $item->quantity,
                 'max' => $available ? ($offer ? 1 : min($variant->stock, self::MAX_QUANTITY)) : 0,
-                'offer' => $offer ? ['amount' => (float) $offer->amount, 'list_price' => (float) $offer->list_price, 'expires_at' => $offer->expires_at->toIso8601String()] : null,
+                'offer' => $offer ? ['amount' => $offer->agreedPrice(), 'list_price' => (float) $offer->list_price, 'expires_at' => $offer->expires_at->toIso8601String()] : null,
                 'gift_wrap' => $item->gift_wrap,
                 'price' => $price,
                 'line_total' => $available ? round($price * $item->quantity, 2) : 0,
@@ -179,7 +179,7 @@ class CartService
                 'count' => (int) $group->sum('quantity'),
                 'weight' => round($group->sum(fn (CartItem $i) => ((float) $i->variant->artwork->weight_kg ?: $defaultWeight) * $i->quantity), 2),
                 'fragile' => $group->contains(fn (CartItem $i) => (bool) $i->variant->artwork->is_fragile),
-                'value' => round($group->sum(fn (CartItem $i) => (float) ($i->offer_id ? $i->offer->amount : $i->variant->price) * $i->quantity), 2),
+                'value' => round($group->sum(fn (CartItem $i) => ($i->offer_id ? $i->offer->agreedPrice() : (float) $i->variant->price) * $i->quantity), 2),
             ])->values()->all();
         $delivery = $district && $parcels ? app(Shipping::class)->quote($parcels, $district) : null;
 

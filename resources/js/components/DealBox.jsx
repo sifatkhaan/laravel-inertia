@@ -42,6 +42,8 @@ export default function DealBox({ item, deal, artist }) {
                 <p className='mt-3 rounded-md bg-sage-50 p-3 text-sm text-sage-900'>
                     {deal.offer.status === 'accepted'
                         ? <>{t('Your offer of :amount was accepted.', { amount: taka(deal.offer.amount) })} <Link href='/offers' className='font-semibold underline'>{t('Buy at this price')}</Link></>
+                        : deal.offer.status === 'countered'
+                        ? <>{t('The artist offers a final price of :amount.', { amount: taka(deal.offer.counter_amount) })} <Link href='/offers' className='font-semibold underline'>{t('Accept or decline')}</Link></>
                         : <>{t('You offered :amount. Waiting for the artist.', { amount: taka(deal.offer.amount) })} <Link href='/offers' className='underline'>{t('My offers')}</Link></>}
                 </p>
             )}

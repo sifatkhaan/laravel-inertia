@@ -14,14 +14,18 @@ class Payout extends Model
 
     protected $guarded = ['id'];
 
+    // The confirmation code is stored only as a hash, and never leaves the server.
+    protected $hidden = ['confirm_code'];
+
     protected function casts(): array
     {
-        return ['status' => PayoutStatus::class, 'amount' => 'decimal:2', 'processed_at' => 'datetime'];
+        return ['status' => PayoutStatus::class, 'amount' => 'decimal:2', 'processed_at' => 'datetime', 'automatic' => 'boolean',
+            'release_at' => 'datetime', 'confirmed_at' => 'datetime'];
     }
 
     protected function activityAttributes(): array
     {
-        return ['amount', 'status', 'external_reference', 'processed_by', 'note'];
+        return ['amount', 'status', 'automatic', 'release_at', 'confirmed_at', 'external_reference', 'processed_by', 'note'];
     }
 
     public function artist(): BelongsTo

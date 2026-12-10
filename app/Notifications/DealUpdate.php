@@ -29,6 +29,14 @@ class DealUpdate extends Notification implements ShouldQueue
 
     public const OFFER_REJECTED = 'offer_rejected';
 
+    /** To the customer: the artist answered with one final price. */
+    public const OFFER_COUNTERED = 'offer_countered';
+
+    /** To the artist: the customer took the final price, or turned it down. */
+    public const OFFER_COUNTER_ACCEPTED = 'offer_counter_accepted';
+
+    public const OFFER_COUNTER_DECLINED = 'offer_counter_declined';
+
     public const VIEWING_NEW = 'viewing_new';
 
     public const VIEWING_CONFIRMED = 'viewing_confirmed';
@@ -78,6 +86,18 @@ class DealUpdate extends Notification implements ShouldQueue
             self::OFFER_NEW => $mail->subject(__('New offer of :amount for :title', ['amount' => $amount, 'title' => $title]))
                 ->line(__('A customer offered :amount for “:title” (your price is :price).', ['amount' => $amount, 'title' => $title, 'price' => LocalNumber::taka($o->list_price)]))
                 ->line(__('Please accept or decline it by :time.', ['time' => LocalNumber::date($o->expires_at, 'j F, g:i A')]))
+                ->action(__('See the offer'), route('artist.offers.index')),
+            self::OFFER_COUNTERED => $mail->subject(__('The artist\'s final price for :title', ['title' => $title]))
+                ->line(__('You offered :amount for “:title”. The artist can\'t go that low, but offers a final price of :final.', [
+                    'amount' => $amount, 'title' => $title, 'final' => LocalNumber::taka($o->counter_amount)]))
+                ->when($o->note, fn ($m) => $m->line(__('The artist wrote: :note', ['note' => $o->note])))
+                ->line(__('Accept or decline it by :time. This is the artist\'s only final price, and you can\'t make another offer on this artwork.', ['time' => LocalNumber::date($o->expires_at, 'j F, g:i A')]))
+                ->action(__('Answer the final price'), route('offers.index')),
+            self::OFFER_COUNTER_ACCEPTED => $mail->subject(__('Your final price for :title was accepted', ['title' => $title]))
+                ->line(__('The customer accepted your final price of :final for “:title”. They have two days to buy it.', ['final' => LocalNumber::taka($o->counter_amount), 'title' => $title]))
+                ->action(__('See the offer'), route('artist.offers.index')),
+            self::OFFER_COUNTER_DECLINED => $mail->subject(__('Your final price for :title was declined', ['title' => $title]))
+                ->line(__('The customer declined your final price of :final for “:title”. The bargaining on this piece has ended; it stays in the shop at its price.', ['final' => LocalNumber::taka($o->counter_amount), 'title' => $title]))
                 ->action(__('See the offer'), route('artist.offers.index')),
             self::OFFER_ACCEPTED => $mail->subject(__('Your offer for :title was accepted', ['title' => $title]))
                 ->line(__('Good news! The artist accepted your offer of :amount for “:title”.', ['amount' => $amount, 'title' => $title]))

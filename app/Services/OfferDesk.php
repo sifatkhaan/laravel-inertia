@@ -17,6 +17,10 @@ use Illuminate\Validation\ValidationException;
  * Price offers (step 3.9, "Make an offer"): bargaining stays on the platform. A customer offers a price;
  * the artist has two days to accept or decline; an accepted offer can be bought once, at that price, by
  * that customer, within two days. Nothing is reserved: if someone else buys the piece first, it's gone.
+ *
+ * Instead of accepting or declining, the artist may answer once with a final price. The customer then accepts
+ * it (and buys at that price) or declines it, and that ends the bargaining on that piece for that customer:
+ * no further offers from them, no second final price from the artist. Offers are private to the two of them.
  */
 class OfferDesk
 {
@@ -55,7 +59,10 @@ class OfferDesk
                     'min' => number_format(self::minFor($price)), 'max' => number_format(ceil($price) - 1)])]);
             }
             $mine = Offer::where('user_id', $customer->id)->where('artwork_variant_id', $v->id);
-            if ((clone $mine)->whereIn('status', [Offer::PENDING, Offer::ACCEPTED])->where('expires_at', '>', now())->exists()) {
+            if ((clone $mine)->whereNotNull('countered_at')->exists()) {
+                throw ValidationException::withMessages(['amount' => __('The artist has already given you a final price for this artwork, so you can\'t make another offer on it.')]);
+            }
+            if ((clone $mine)->whereIn('status', Offer::OPEN)->where('expires_at', '>', now())->exists()) {
                 throw ValidationException::withMessages(['amount' => __('You already have an open offer on this artwork.')]);
             }
             if ((clone $mine)->where('created_at', '>', now()->subDays(30))->count() >= self::PER_PIECE) {
@@ -106,6 +113,55 @@ class OfferDesk
         $offer->user->notify(new DealUpdate(DealUpdate::OFFER_REJECTED, $offer));
     }
 
+    /**
+     * The artist's one final price, instead of accepting or declining. It must be above the customer's offer and
+     * below the artwork's price. The customer has the usual two days to accept or decline it.
+     */
+    public function counter(Offer $offer, User $artistUser, int $amount, ?string $note): void
+    {
+        $this->answer($offer, $artistUser, function (Offer $o) use ($amount, $note, $artistUser) {
+            $v = ArtworkVariant::whereKey($o->artwork_variant_id)->lockForUpdate()->first();
+            if (!$v || !$v->is_active || $v->stock < 1) {
+                throw ValidationException::withMessages(['offer' => __('This artwork is not available any more.')]);
+            }
+            $price = (float) $v->price;
+            $lowest = (int) floor((float) $o->amount) + 1;
+            if ($amount < $lowest || $amount >= $price) {
+                throw ValidationException::withMessages(['counter_amount' => __('Your final price must be between :min and :max.', [
+                    'min' => number_format($lowest), 'max' => number_format(ceil($price) - 1)])]);
+            }
+            $clean = filled($note) ? ContactMask::apply(trim($note)) : null;
+            if ($clean['flagged'] ?? false) {
+                User::whereKey($artistUser->id)->increment('contact_flags');
+            }
+            $o->update([
+                'status' => Offer::COUNTERED, 'counter_amount' => $amount, 'countered_at' => now(), 'responded_at' => now(),
+                'note' => $clean['text'] ?? null, 'expires_at' => now()->addHours(self::RESPOND_HOURS),
+            ]);
+        });
+        $offer->user->notify(new DealUpdate(DealUpdate::OFFER_COUNTERED, $offer));
+    }
+
+    /** The customer takes the artist's final price: they can buy the piece at it for two days. */
+    public function acceptCounter(Offer $offer, User $customer): void
+    {
+        $this->answerCounter($offer, $customer, function (Offer $o) {
+            $v = ArtworkVariant::whereKey($o->artwork_variant_id)->lockForUpdate()->first();
+            if (!$v || !$v->is_active || $v->stock < 1) {
+                throw ValidationException::withMessages(['offer' => __('This artwork is not available any more.')]);
+            }
+            $o->update(['status' => Offer::ACCEPTED, 'expires_at' => now()->addHours(self::BUY_HOURS)]);
+        });
+        $offer->artist->user?->notify(new DealUpdate(DealUpdate::OFFER_COUNTER_ACCEPTED, $offer));
+    }
+
+    /** The customer turns down the artist's final price. This ends the bargaining on this piece. */
+    public function declineCounter(Offer $offer, User $customer): void
+    {
+        $this->answerCounter($offer, $customer, fn (Offer $o) => $o->update(['status' => Offer::COUNTER_DECLINED]));
+        $offer->artist->user?->notify(new DealUpdate(DealUpdate::OFFER_COUNTER_DECLINED, $offer));
+    }
+
     public function withdraw(Offer $offer, User $customer): void
     {
         abort_unless((int) $offer->user_id === (int) $customer->id, 404);
@@ -138,7 +194,20 @@ class OfferDesk
     /** Marks offers past their time as expired (the scheduler runs it; pages also treat them as expired). */
     public static function expire(): int
     {
-        return Offer::whereIn('status', [Offer::PENDING, Offer::ACCEPTED])->where('expires_at', '<=', now())->update(['status' => Offer::EXPIRED]);
+        return Offer::whereIn('status', Offer::OPEN)->where('expires_at', '<=', now())->update(['status' => Offer::EXPIRED]);
+    }
+
+    private function answerCounter(Offer $offer, User $customer, callable $change): void
+    {
+        DB::transaction(function () use ($offer, $customer, $change) {
+            $o = Offer::whereKey($offer->id)->lockForUpdate()->firstOrFail();
+            abort_unless((int) $o->user_id === (int) $customer->id, 404);
+            if ($o->currentStatus() !== Offer::COUNTERED) {
+                throw ValidationException::withMessages(['offer' => __('This offer has already moved on. Reload the page.')]);
+            }
+            $change($o);
+        });
+        $offer->refresh();
     }
 
     private function answer(Offer $offer, User $artistUser, callable $change): void
