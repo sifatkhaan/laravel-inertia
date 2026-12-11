@@ -87,6 +87,7 @@ class HandleInertiaRequests extends Middleware
             'messages' => \App\Services\Messenger::artistUnreadCount($artist->id),
             'offers' => \App\Models\Offer::where('artist_profile_id', $artist->id)->where('status', \App\Models\Offer::PENDING)->where('expires_at', '>', now())->count(),
             'viewings' => \App\Models\ViewingAppointment::where('artist_profile_id', $artist->id)->where('status', 'requested')->count(),
+            'commissions' => \App\Models\CommissionRequest::where('artist_profile_id', $artist->id)->where('status', \App\Models\CommissionRequest::REQUESTED)->count(),
             'questions' => \App\Models\ArtworkQuestion::where('status', \App\Models\ArtworkQuestion::PENDING)
                 ->whereHas('artwork', fn ($q) => $q->where('artist_profile_id', $artist->id))->count(),
         ];

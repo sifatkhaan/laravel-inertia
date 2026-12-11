@@ -84,6 +84,10 @@ class CartService
                 throw ValidationException::withMessages(['quantity' => __('This artwork is already in your cart at your offer price.')]);
             }
             $wanted = ($item->exists ? $item->quantity : 0) + $quantity;
+            // A numbered print is sold one copy at a time, so each order gets its own number.
+            if ($variant->edition_size && $wanted > 1) {
+                throw ValidationException::withMessages(['quantity' => __('Numbered prints are sold one copy per order.')]);
+            }
             if ($wanted > $variant->stock) {
                 throw ValidationException::withMessages(['quantity' => $variant->stock <= ($item->quantity ?? 0)
                     ? __('All available copies are already in your cart.')
@@ -120,7 +124,7 @@ class CartService
     public function summary(?Cart $cart, ?string $district = null): array
     {
         $items = $cart ? $cart->items()->with(['offer', 'variant.artwork' => fn ($q) => $q->with(['media', 'artist'])])->oldest('id')->get() : collect();
-        $publishedIds = Artwork::published()->whereIn('id', $items->pluck('variant.artwork_id')->filter())->pluck('id')->all();
+        $publishedIds = Artwork::publishedFor($cart?->user_id)->whereIn('id', $items->pluck('variant.artwork_id')->filter())->pluck('id')->all();
         $giftFee = (float) Setting::get('order.gift_wrap_fee', 0);
 
         $lines = $items->map(function (CartItem $item) use ($publishedIds, $cart) {
@@ -136,7 +140,7 @@ class CartService
                 $offer = null;
                 $note = 'offer_ended';
             }
-            if ($offer && $item->quantity !== 1) {
+            if (($offer || $variant?->edition_size) && $item->quantity !== 1) {
                 $item->update(['quantity' => 1]);
             }
             $price = $offer ? $offer->agreedPrice() : $variant?->price;
@@ -150,7 +154,7 @@ class CartService
                 'available' => $available,
                 'note' => $available ? $note : 'unavailable',
                 'quantity' => $item->quantity,
-                'max' => $available ? ($offer ? 1 : min($variant->stock, self::MAX_QUANTITY)) : 0,
+                'max' => $available ? ($offer || $variant->edition_size ? 1 : min($variant->stock, self::MAX_QUANTITY)) : 0,
                 'offer' => $offer ? ['amount' => $offer->agreedPrice(), 'list_price' => (float) $offer->list_price, 'expires_at' => $offer->expires_at->toIso8601String()] : null,
                 'gift_wrap' => $item->gift_wrap,
                 'price' => $price,
@@ -202,7 +206,7 @@ class CartService
     private function assertBuyable(?ArtworkVariant $variant, ?User $user): void
     {
         $artwork = $variant?->artwork;
-        $published = $artwork && Artwork::published()->whereKey($artwork->id)->exists();
+        $published = $artwork && Artwork::publishedFor($user?->id)->whereKey($artwork->id)->exists();
         if (!$published || !$variant->is_active || $variant->stock < 1) {
             throw ValidationException::withMessages(['cart' => __('This artwork is not available any more.')]);
         }

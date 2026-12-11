@@ -45,11 +45,12 @@ class ArtworkController extends Controller
 
     public function show(Request $request, string $slug)
     {
-        $artwork = Artwork::published()
+        $user = $request->user();
+        // A custom piece (step 5.5) opens only for the customer it was made for.
+        $artwork = Artwork::publishedFor($user?->id)
             ->with(['category.parent', 'materials', 'tags', 'artist.media', 'artist.user.media', 'mainVariant', 'media'])
             ->where('slug', $slug)->firstOrFail();
         $artist = $artwork->artist;
-        $user = $request->user();
 
         $this->countView($request, $artwork);
         $this->remember($request, $artwork);
@@ -73,6 +74,9 @@ class ArtworkController extends Controller
                 'is_self' => $user?->id === $artist->user_id,
             ],
             'delivery' => self::DELIVERY_DAYS,
+            // The original and any prints (step 5.5).
+            'editions' => \App\Services\Editions::choices($artwork),
+            'madeForYou' => $artwork->isReserved(),
             // Talking and dealing on the platform (step 3.9).
             'deal' => $this->deal($artwork, $user),
             'reviews' => $this->reviews($artwork),

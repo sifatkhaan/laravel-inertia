@@ -454,6 +454,62 @@ function ObjectMedia({ artwork, limits }) {
 }
 
 /** "You get" at the typed price, worked out by the server (the same sums as a real sale). */
+/** One print: add it, or change its price, copies and whether it is on sale (step 5.5). */
+function PrintRow({ artworkId, print, onDone }) {
+  const { t, n } = useT()
+  const { data, setData, post, put, transform, processing, errors } = useForm({
+    label: print?.label ?? '', price: print?.price ?? '', limited: print ? !!print.edition_size : false,
+    edition_size: print?.edition_size ?? '', stock: print?.edition_size ? '' : (print?.stock ?? ''), is_active: print ? print.is_active : true,
+  })
+  const locked = print && print.sold > 0
+  const submit = (e) => {
+    e.preventDefault()
+    const payload = { ...data, edition_size: data.limited ? Number(data.edition_size) || null : null, stock: data.limited ? null : Number(data.stock) || 0 }
+    const opts = { preserveScroll: true, onSuccess: () => onDone?.() }
+    transform(() => payload)
+    print ? put(`/artist/artworks/${artworkId}/prints/${print.id}`, opts) : post(`/artist/artworks/${artworkId}/prints`, opts)
+  }
+  return (
+    <form onSubmit={submit} className='rounded-md border border-paper-200 p-3' noValidate>
+      <div className='grid gap-3 sm:grid-cols-2'>
+        <FormField id={`label-${print?.id ?? 'new'}`} label={t('What it is')} hint={t('For example: A3 print on art paper')} value={data.label} onChange={(e) => setData('label', e.target.value)} error={errors.label} maxLength={60} />
+        <FormField id={`price-${print?.id ?? 'new'}`} label={t('Price (৳)')} type='number' min='100' value={data.price} onChange={(e) => setData('price', e.target.value)} error={errors.price} />
+      </div>
+      <div className='mt-3 flex flex-wrap gap-4 text-sm'>
+        <label className='flex items-center gap-2'><input type='radio' checked={!data.limited} disabled={locked} onChange={() => setData('limited', false)} /> {t('Open edition')}</label>
+        <label className='flex items-center gap-2'><input type='radio' checked={data.limited} disabled={locked} onChange={() => setData('limited', true)} /> {t('Numbered (limited) edition')}</label>
+      </div>
+      <div className='mt-3 grid gap-3 sm:grid-cols-2'>
+        {data.limited
+          ? <FormField id={`size-${print?.id ?? 'new'}`} label={t('Copies in the edition')} hint={locked ? t('Fixed once a copy is sold.') : t('2 to 500. Each copy gets its own number.')} type='number' min='2' max='500' disabled={locked} value={data.edition_size} onChange={(e) => setData('edition_size', e.target.value)} error={errors.edition_size} />
+          : <FormField id={`stock-${print?.id ?? 'new'}`} label={t('Copies you can send now')} type='number' min='0' max='1000' value={data.stock} onChange={(e) => setData('stock', e.target.value)} error={errors.stock} />}
+        {print && <label className='flex items-center gap-2 self-end pb-2 text-sm'><input type='checkbox' checked={data.is_active} onChange={(e) => setData('is_active', e.target.checked)} /> {t('On sale')}</label>}
+      </div>
+      {print?.edition_size && <p className='mt-2 text-xs text-ink-muted'>{t(':sold of :size sold', { sold: n(print.sold), size: n(print.edition_size) })}</p>}
+      <InputError message={errors.print} className='mt-2' />
+      <Button type='submit' size='sm' className='mt-3' loading={processing}>{print ? t('Save') : t('Add print')}</Button>
+    </form>
+  )
+}
+
+function Prints({ artwork }) {
+  const { t } = useT()
+  const [adding, setAdding] = useState(false)
+  if (!artwork.can_have_prints) return null
+  return (
+    <Card className='mb-6'>
+      <h2 className='text-xl font-semibold'>{t('Prints')}</h2>
+      <p className='mt-1 mb-4 text-sm text-ink-muted'>{t('Sell printed copies of this artwork for less than the original. You print, pack and send them like any order; our commission is the same. A numbered edition gets a certificate with its copy number.')}</p>
+      <div className='space-y-3'>
+        {artwork.prints.map((p) => <PrintRow key={p.id} artworkId={artwork.id} print={p} />)}
+        {adding
+          ? <PrintRow artworkId={artwork.id} onDone={() => setAdding(false)} />
+          : artwork.prints.length < artwork.max_prints && <Button variant='outline' size='sm' onClick={() => setAdding(true)}>{t('Add a print')}</Button>}
+      </div>
+    </Card>
+  )
+}
+
 function Earning({ price }) {
   const { t, n, taka } = useT()
   const [result, setResult] = useState(null)
@@ -585,9 +641,11 @@ export default function ArtworkForm({ artwork, categories, materials, styles = [
 
       {isNew && <Alert tone='info' className='mb-6'>{t('First the details. After saving you can add photos, then send it for review.')}</Alert>}
 
+      {artwork?.made_for_customer && <Alert tone='info' className='mb-6'>{t('Made for a customer’s custom request: only they can buy it, at the price you agreed. The price can’t be changed here.')}</Alert>}
       {artwork && <Photos artwork={artwork} limits={limits} />}
       {artwork && <Videos artwork={artwork} limits={limits} />}
       {artwork?.is_object && <ObjectMedia artwork={artwork} limits={limits} />}
+      {artwork && <Prints artwork={artwork} />}
 
       <form onSubmit={save} noValidate>
         <fieldset disabled={!editable} className='min-w-0'>

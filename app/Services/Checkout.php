@@ -80,7 +80,7 @@ class Checkout
             }
 
             $variants = ArtworkVariant::whereIn('id', $items->pluck('artwork_variant_id'))->lockForUpdate()->get()->keyBy('id');
-            $artworks = Artwork::published()->with('artist')->whereIn('id', $variants->pluck('artwork_id'))->get()->keyBy('id');
+            $artworks = Artwork::publishedFor($user->id)->with('artist')->whereIn('id', $variants->pluck('artwork_id'))->get()->keyBy('id');
             $giftFee = (float) Setting::get('order.gift_wrap_fee', 0);
             $defaultWeight = Shipping::defaultWeight();
 
@@ -90,6 +90,9 @@ class Checkout
                 $artwork = $variant ? $artworks->get($variant->artwork_id) : null;
                 if (!$artwork || !$variant->is_active || $variant->stock < 1 || !$artwork->artist?->isApproved()) {
                     throw ValidationException::withMessages(['cart' => __('Something in your cart is no longer available. Please check your cart.')]);
+                }
+                if ($variant->edition_size && $item->quantity > 1) {
+                    throw ValidationException::withMessages(['cart' => __('Numbered prints are sold one copy per order.')]);
                 }
                 if ($item->quantity > $variant->stock) {
                     throw ValidationException::withMessages(['cart' => __('Only :count left of “:title”. Please check your cart.', ['count' => $variant->stock, 'title' => $artwork->title])]);
@@ -186,12 +189,15 @@ class Checkout
                     $cut = $this->commission->forSale($l['artwork']->artist, $l['price']);
                     $lineTotal = round($l['price'] * $qty, 2);
                     $commission = round((float) $cut['commission'] * $qty, 2);
+                    $edition = $l['variant']->edition_size ? Editions::nextNumber($l['variant']) : null;
                     $order->items()->create([
                         'shipment_id' => $shipment->id,
                         'artwork_variant_id' => $l['variant']->id,
                         'offer_id' => $l['offer']?->id,
                         'artist_profile_id' => $artistId,
-                        'title' => trim($l['artwork']->title . ($l['variant']->label ? ' — ' . $l['variant']->label : '')),
+                        'title' => mb_substr(trim($l['artwork']->title . ($l['variant']->label ? ' — ' . $l['variant']->label : '')
+                            . ($edition ? " ({$edition}/{$l['variant']->edition_size})" : '')), 0, 255),
+                        'edition_number' => $edition,
                         'unit_price' => $l['price'],
                         'quantity' => $qty,
                         'line_total' => $lineTotal,

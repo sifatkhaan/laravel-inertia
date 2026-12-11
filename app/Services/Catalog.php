@@ -116,6 +116,8 @@ class Catalog
             ->when($f['rating'] ?? null, fn ($q, $v) => $q->where('rating_count', '>', 0)->where('rating_avg', '>=', $v))
             ->when($f['ship'] ?? null, fn ($q, $v) => $q->where('ready_to_ship_days', '<=', $v))
             ->whereHas('variants', $buyable)
+            // The cheapest print still for sale, so a sold original with prints doesn't look sold out (step 5.5).
+            ->withMin(['variants as prints_from' => fn ($v) => $v->where('type', 'print')->where('is_active', true)->where('stock', '>', 0)], 'price')
             ->when(isset($f['price_min']) || isset($f['price_max']), fn ($q) => $q->whereHas('variants', fn ($v) => $buyable($v)
                 ->when(isset($f['price_min']), fn ($v) => $v->where('price', '>=', $f['price_min']))
                 ->when(isset($f['price_max']), fn ($v) => $v->where('price', '<=', $f['price_max']))))

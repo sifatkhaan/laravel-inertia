@@ -269,15 +269,54 @@ function Row({ title, href, linkText, items }) {
     );
 }
 
-export default function ItemShow({ item, artistCard, delivery, deal, reviews = [], questions, moreByArtist = [], similar = [] }) {
+/** The original and its prints (step 5.5): one button each, with price and copies left. */
+function EditionPicker({ editions, value, onChange }) {
+    const { t, n, taka } = useT();
+    if (editions.length < 2) return null;
+    return (
+        <fieldset className='mt-5'>
+            <legend className='mb-2 text-sm font-medium'>{t('Choose')}</legend>
+            <div className='grid gap-2'>
+                {editions.map((e) => {
+                    const active = e.id === value;
+                    return (
+                        <button key={e.id} type='button' onClick={() => onChange(e.id)} aria-pressed={active}
+                            className={`flex items-center justify-between gap-3 rounded-md border px-3 py-2 text-left text-sm ${active ? 'border-sage-600 bg-sage-50' : 'border-paper-300 hover:border-sage-600'}`}>
+                            <span>
+                                <span className='block font-medium'>{e.label}</span>
+                                <span className='block text-xs text-ink-muted'>
+                                    {e.type === 'original' ? t('One of a kind, painted by the artist')
+                                        : e.edition_size ? t('Numbered edition of :size · :left left', { size: n(e.edition_size), left: n(e.stock) })
+                                        : t('Open edition print')}
+                                </span>
+                            </span>
+                            <span className='shrink-0 font-semibold tabular-nums'>{e.stock > 0 ? taka(e.price) : t('Sold out')}</span>
+                        </button>
+                    );
+                })}
+            </div>
+        </fieldset>
+    );
+}
+
+export default function ItemShow({ item: listed, artistCard, delivery, deal, editions = [], madeForYou = false, reviews = [], questions, moreByArtist = [], similar = [] }) {
     const { t, n, date } = useT();
+    const [choiceId, setChoiceId] = useState(() => (editions.find((e) => e.stock > 0) ?? editions[0])?.id ?? null);
+    const choice = editions.find((e) => e.id === choiceId);
+    const item = choice ? { ...listed, variant_id: choice.id, price: choice.price, compare_at_price: choice.compare_at_price, stock: choice.stock } : listed;
+    const isPrint = choice?.type === 'print';
     const [tab, setTab] = useState('description');
     const [adding, setAdding] = useState(false);
     const [added, setAdded] = useState(false);
     const { props: { auth } } = usePage();
     const ownWork = auth?.user && artistCard?.slug && auth.user.artist?.slug === artistCard.slug;
-    const addToCart = () => router.post('/cart/items', { variant_id: item.variant_id, quantity: 1 }, {
-        preserveScroll: true, onStart: () => setAdding(true), onFinish: () => setAdding(false), onSuccess: (page) => setAdded(!page.props.errors?.cart && !page.props.errors?.quantity),
+    const addToCart = (thenCheckout = false) => router.post('/cart/items', { variant_id: item.variant_id, quantity: 1 }, {
+        preserveScroll: true, onStart: () => setAdding(true), onFinish: () => setAdding(false),
+        onSuccess: (page) => {
+            const ok = !page.props.errors?.cart && !page.props.errors?.quantity;
+            setAdded(ok);
+            if (ok && thenCheckout) router.visit('/checkout');
+        },
     });
     const canBuy = item?.stock > 0;
     const artist = item?.artist?.display_name;
@@ -366,17 +405,19 @@ export default function ItemShow({ item, artistCard, delivery, deal, reviews = [
                         )}
                         <Availability stock={item?.stock} />
                     </div>
+                    {madeForYou && <p className='mt-3 rounded-md bg-sage-50 p-3 text-sm'>{t('Made for you on your request. Only you can see and buy it.')}</p>}
+                    <EditionPicker editions={editions} value={choiceId} onChange={(id) => { setChoiceId(id); setAdded(false); }} />
 
                     {canBuy && !ownWork ? (
                         <div className='mt-6 space-y-3'>
-                            <Button size="lg" block loading={adding} onClick={addToCart}>{t('Add to cart')}</Button>
+                            <Button size="lg" block loading={adding} onClick={() => addToCart()}>{t('Add to cart')}</Button>
                             {added && (
                                 <p role='status' className='flex items-center justify-center gap-2 text-sm text-success-text'>
                                     {t('Added to your cart.')} <Link href='/cart' className='font-semibold underline'>{t('View cart')}</Link>
                                 </p>
                             )}
                             <div className='grid grid-cols-2 gap-3'>
-                                <Button size="lg" variant='outline' onClick={() => router.get(`/sell-item/${item.id}`)}>{t('Buy now')}</Button>
+                                <Button size="lg" variant='outline' onClick={() => (isPrint || madeForYou ? addToCart(true) : router.get(`/sell-item/${item.id}`))}>{t('Buy now')}</Button>
                                 <SaveButton artworkId={item.id} />
                             </div>
                         </div>
@@ -387,7 +428,7 @@ export default function ItemShow({ item, artistCard, delivery, deal, reviews = [
                         </div>
                     )}
 
-                    {!ownWork && <DealBox item={item} deal={deal} artist={artist} />}
+                    {!ownWork && !isPrint && !madeForYou && <DealBox item={item} deal={deal} artist={artist} />}
 
                     {canBuy && (
                         <div className='mt-4 flex gap-3 rounded-md bg-paper-100 p-4 text-sm'>

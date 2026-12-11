@@ -8,7 +8,7 @@ import Container from '../../components/ui/Container'
 import Pagination from '../../components/ui/Pagination'
 import { useT } from '../../lib/i18n'
 
-export default function ArtistShow({ artist, artworks, following, isOwn, auth }) {
+export default function ArtistShow({ artist, artworks, following, isOwn, auth, commissions = null }) {
   const { t, n } = useT()
   const [busy, setBusy] = useState(false)
   const [storyOpen, setStoryOpen] = useState(false)
@@ -54,7 +54,7 @@ export default function ArtistShow({ artist, artworks, following, isOwn, auth })
               {artist.place && <p className='mt-1 flex items-center gap-1 text-ink-muted'><FiMapPin aria-hidden /> {artist.place}</p>}
             </div>
           </div>
-          <div className='flex flex-wrap items-center gap-2'>{followButton}</div>
+          <div className='flex flex-wrap items-center gap-2'>{followButton}{commissions && !isOwn && <Button href={`/artists/${artist.slug}/custom`} variant='outline'>{t('Ask for a custom artwork')}</Button>}</div>
         </div>
 
         <dl className='mt-6 flex flex-wrap gap-x-8 gap-y-2 border-y border-paper-300 py-4 text-sm'>

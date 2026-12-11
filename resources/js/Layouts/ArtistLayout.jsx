@@ -2,6 +2,7 @@ import React from 'react'
 import {
   AppstoreOutlined,
   CalendarOutlined,
+  EditOutlined,
   MessageOutlined,
   TagOutlined,
   DashboardOutlined,
@@ -39,13 +40,14 @@ export default function ArtistLayout({ children }) {
     { key: '/artist/messages', icon: <MessageOutlined />, label: counted('/artist/messages', 'Messages', artistAlerts?.messages) },
     { key: '/artist/offers', icon: <TagOutlined />, label: counted('/artist/offers', 'Offers', artistAlerts?.offers) },
     { key: '/artist/viewings', icon: <CalendarOutlined />, label: counted('/artist/viewings', 'Viewings', artistAlerts?.viewings) },
+    { key: '/artist/commissions', icon: <EditOutlined />, label: counted('/artist/commissions', 'Custom requests', artistAlerts?.commissions) },
     { key: '/artist/earnings', icon: <WalletOutlined />, label: <Link href='/artist/earnings'>{t('Earnings')}</Link> },
     { key: '/artist/feedback', icon: <StarOutlined />, label: counted('/artist/feedback', 'Reviews and questions', artistAlerts?.questions) },
     slug && { key: 'public', icon: <UserOutlined />, label: <a href={`/artists/${slug}`} target='_blank' rel='noopener'>{t('My public page')}</a> },
   ].filter(Boolean)
 
   return (
-    <PanelLayout homeHref='/artist' label={t('Artist')} items={navItems} selectedKey={['/artist/artworks', '/artist/orders', '/artist/earnings', '/artist/messages', '/artist/offers', '/artist/viewings', '/artist/feedback'].find((k) => path.startsWith(k)) ?? (path === '/artist' ? '/artist' : '')}
+    <PanelLayout homeHref='/artist' label={t('Artist')} items={navItems} selectedKey={['/artist/artworks', '/artist/orders', '/artist/earnings', '/artist/messages', '/artist/offers', '/artist/viewings', '/artist/commissions', '/artist/feedback'].find((k) => path.startsWith(k)) ?? (path === '/artist' ? '/artist' : '')}
       userMenuItems={[{ key: 'shop', icon: <AppstoreOutlined />, label: <Link href='/profile'>{t('My account')}</Link> }]}>
       {flash?.success && <Alert tone='success' className='mb-5'>{flash.success}</Alert>}
       {children}

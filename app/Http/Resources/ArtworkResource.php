@@ -67,6 +67,7 @@ class ArtworkResource extends JsonResource
             // Shown struck through when it is higher ("on sale").
             'compare_at_price' => $variant && $variant->compare_at_price > $variant->price ? $variant->compare_at_price : null,
             'stock' => $variant?->stock,
+            'prints_from' => $this->prints_from !== null ? (float) $this->prints_from : null,
             'variant_id' => $variant?->id,
             'category' => $this->whenLoaded('category', fn () => $this->category ? ['id' => $this->category->id, 'name' => $this->category->translated('name'), 'slug' => $this->category->slug, 'parent_id' => $this->category->parent_id,
                 'parent' => $this->category->relationLoaded('parent') && $this->category->parent ? ['id' => $this->category->parent->id, 'name' => $this->category->parent->translated('name')] : null] : null),

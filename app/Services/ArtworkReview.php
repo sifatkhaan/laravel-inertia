@@ -81,7 +81,8 @@ class ArtworkReview
 
         $fresh->artist?->user?->notify(new ArtworkReviewed($fresh, $event, $message));
         if ($event === self::APPROVED) {
-            Followers::announce($fresh); // followers hear about new work once (step 5.3)
+            // A custom piece goes to its customer only (step 5.5); other new work to followers, once (step 5.3).
+            $fresh->isReserved() ? CommissionDesk::approved($fresh) : Followers::announce($fresh);
         }
 
         return $fresh;

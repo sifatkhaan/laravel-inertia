@@ -12,7 +12,7 @@ use Illuminate\Database\UniqueConstraintViolationException;
 
 /**
  * Certificates of Authenticity (step 5.2): one per original artwork that reached its buyer and was paid for.
- * Prints have none. Issued when the parcel is delivered (and, for older orders, the first time the buyer
+ * Open-edition prints have none; numbered prints do. Issued when the parcel is delivered (and, for older orders, the first time the buyer
  * opens the order).
  */
 class Certificates
@@ -23,7 +23,9 @@ class Certificates
     public static function eligible(OrderItem $item): bool
     {
         $item->loadMissing('order', 'shipment', 'variant');
-        if ($item->variant?->type !== 'original' || !$item->variant->artwork_id) {
+        // Originals, and numbered prints (step 5.5); open-edition prints have none.
+        $numbered = $item->variant?->type === 'print' && $item->variant->edition_size && $item->edition_number;
+        if (($item->variant?->type !== 'original' && !$numbered) || !$item->variant->artwork_id) {
             return false;
         }
         if (!in_array($item->shipment?->status, [ShipmentStatus::Delivered, ShipmentStatus::Completed], true)) {

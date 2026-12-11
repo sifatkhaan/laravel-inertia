@@ -149,6 +149,14 @@ class ArtworkController extends Controller
                 'videos' => $this->videos($artwork),
                 'kind' => $artwork->kind,
                 'is_object' => $artwork->isObject(),
+                // Prints of this artwork (step 5.5).
+                'made_for_customer' => $artwork->isReserved(),
+                'can_have_prints' => \App\Services\Editions::canHavePrints($artwork),
+                'max_prints' => \App\Services\Editions::MAX_PRINTS,
+                'prints' => $artwork->variants()->where('type', 'print')->oldest('id')->get()->map(fn (\App\Models\ArtworkVariant $v) => [
+                    'id' => $v->id, 'label' => $v->label, 'price' => (int) $v->price, 'stock' => (int) $v->stock,
+                    'edition_size' => $v->edition_size ? (int) $v->edition_size : null, 'sold' => (int) $v->editions_sold, 'is_active' => $v->is_active,
+                ])->all(),
                 'model' => ($url = ArtworkModels::url($artwork->getFirstMedia('model_3d'))) ? ['url' => $url] : null,
                 'spin' => $artwork->getMedia('spin_360')->values()->map(fn (Media $frame) => [
                     'id' => $frame->id,
@@ -184,7 +192,10 @@ class ArtworkController extends Controller
 
             $variant = $artwork->variants()->where('type', 'original')->lockForUpdate()->first()
                 ?? $artwork->variants()->make(['type' => 'original', 'label' => 'Original', 'stock' => 1]);
-            $variant->fill(['price' => $validated['price'], 'compare_at_price' => $validated['compare_at_price'] ?? null])->save();
+            // A custom piece keeps the price agreed with its customer (step 5.5).
+            if (!$artwork->isReserved()) {
+                $variant->fill(['price' => $validated['price'], 'compare_at_price' => $validated['compare_at_price'] ?? null])->save();
+            }
         });
 
         return back()->with('success', __('Changes saved.'));

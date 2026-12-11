@@ -319,8 +319,26 @@ class Artwork extends Model implements HasMedia
     /** Only artworks customers may see. */
     public function scopePublished(Builder $query): void
     {
+        // A custom piece made for one customer (step 5.5) is never listed in the shop.
+        $query->onSale()->whereNull('artworks.reserved_for_user_id');
+    }
+
+    /** On sale and open to this visitor: everything listed, plus a custom piece made for them. */
+    public function scopePublishedFor(Builder $query, ?int $userId): void
+    {
+        $query->onSale()->where(fn (Builder $q) => $q->whereNull('artworks.reserved_for_user_id')
+            ->when($userId, fn ($q) => $q->orWhere('artworks.reserved_for_user_id', $userId)));
+    }
+
+    public function scopeOnSale(Builder $query): void
+    {
         // A suspended artist's work leaves the shop with them (step 1.6).
-        $query->where('status', ArtworkStatus::Approved)->whereNotNull('published_at')
+        $query->where('artworks.status', ArtworkStatus::Approved)->whereNotNull('artworks.published_at')
             ->whereHas('artist', fn (Builder $artist) => $artist->where('status', \App\Enums\ArtistStatus::Approved));
+    }
+
+    public function isReserved(): bool
+    {
+        return $this->reserved_for_user_id !== null;
     }
 }

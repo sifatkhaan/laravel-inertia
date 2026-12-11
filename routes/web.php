@@ -25,6 +25,9 @@ use App\Http\Controllers\Admin\ArtworkReviewController as AdminArtworkReviewCont
 use App\Http\Controllers\Artist\ApplicationController as ArtistApplicationController;
 use App\Http\Controllers\Artist\AgreementController as ArtistAgreementController;
 use App\Http\Controllers\Artist\ArtworkController as ArtistArtworkController;
+use App\Http\Controllers\Artist\ArtworkPrintController as ArtistArtworkPrintController;
+use App\Http\Controllers\Artist\CommissionController as ArtistCommissionController;
+use App\Http\Controllers\CommissionController;
 use App\Http\Controllers\Artist\ArtworkVideoController as ArtistArtworkVideoController;
 use App\Http\Controllers\Artist\ArtworkObjectController as ArtistArtworkObjectController;
 use App\Http\Controllers\Artist\DashboardController as ArtistDashboardController;
@@ -150,6 +153,25 @@ Route::middleware(['auth', 'verified', 'artist'])->prefix('artist')->name('artis
         Route::post('/{artwork}/archive', 'archive')->whereNumber('artwork')->middleware('throttle:10,1,artist-artwork-status')->name('archive');
         Route::post('/{artwork}/restore', 'restore')->whereNumber('artwork')->middleware('throttle:10,1,artist-artwork-status')->name('restore');
     });
+
+    // Custom artworks asked for by customers (step 5.5).
+    Route::controller(ArtistCommissionController::class)->prefix('commissions')->name('commissions.')->group(function () {
+        Route::get('/', 'index')->name('index');
+        Route::middleware('throttle:30,1,artist-commission')->group(function () {
+            Route::put('/settings', 'settings')->name('settings');
+            Route::post('/{commission}/quote', 'quote')->whereNumber('commission')->name('quote');
+            Route::post('/{commission}/decline', 'decline')->whereNumber('commission')->name('decline');
+            Route::post('/{commission}/attach', 'attach')->whereNumber('commission')->name('attach');
+            Route::post('/{commission}/withdraw', 'withdraw')->whereNumber('commission')->name('withdraw');
+        });
+    });
+
+    // Prints of an artwork (step 5.5): open or numbered editions, sold and sent by the artist.
+    Route::controller(ArtistArtworkPrintController::class)->prefix('artworks/{artwork}/prints')->whereNumber('artwork')->name('artworks.prints.')
+        ->middleware('throttle:30,1,artist-print')->group(function () {
+            Route::post('/', 'store')->name('store');
+            Route::put('/{print}', 'update')->whereNumber('print')->name('update');
+        });
 
     // The artwork's video (step 2.3): sent in pieces, then made into a marked 720p copy by the queue.
     Route::controller(ArtistArtworkVideoController::class)->prefix('artworks/{artwork}/video')->whereNumber('artwork')->name('artworks.video.')->group(function () {
@@ -487,6 +509,18 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('/viewings', [ViewingController::class, 'store'])->middleware('throttle:10,60,viewing-request')->name('viewings.store');
     Route::post('/viewings/{viewing}/cancel', [ViewingController::class, 'cancel'])->whereNumber('viewing')->middleware('throttle:30,1,viewing-cancel')->name('viewings.cancel');
 });
+// Custom artworks (step 5.5): a signed-in, verified customer asks an artist who takes them.
+Route::middleware(['auth', 'verified'])->group(function () {
+    Route::get('/artists/{slug}/custom', [CommissionController::class, 'create'])->where('slug', '[a-z0-9]+(?:-[a-z0-9]+)*')->name('commissions.create');
+    Route::post('/artists/{slug}/custom', [CommissionController::class, 'store'])->where('slug', '[a-z0-9]+(?:-[a-z0-9]+)*')
+        ->middleware('throttle:5,10,commission-request')->name('commissions.store');
+    Route::get('/custom-requests', [CommissionController::class, 'index'])->name('commissions.index');
+    Route::middleware('throttle:20,1,commission-answer')->group(function () {
+        Route::post('/custom-requests/{commission}/accept', [CommissionController::class, 'accept'])->whereNumber('commission')->name('commissions.accept');
+        Route::post('/custom-requests/{commission}/cancel', [CommissionController::class, 'cancel'])->whereNumber('commission')->name('commissions.cancel');
+    });
+});
+
 // Saved artworks (step 3.1): signed-in visitors only.
 Route::middleware('auth')->group(function () {
     // Artists someone follows (step 5.3).

@@ -65,6 +65,7 @@ class CertificateController extends Controller
             'valid' => $certificate->isValid(),
             'title' => $artwork?->translated('title') ?? $item?->title,
             'artist' => $artist?->display_name,
+            'edition' => \App\Services\Editions::describe($item?->variant, $item?->edition_number),
             'year' => $artwork?->year_created,
             'kind' => $artwork?->kind,
             'surface' => $artwork?->surface,

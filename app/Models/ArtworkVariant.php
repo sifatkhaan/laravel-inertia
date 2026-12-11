@@ -14,7 +14,7 @@ class ArtworkVariant extends Model
     /** Fields whose changes are written to the activity log. */
     protected function activityAttributes(): array
     {
-        return ['price', 'stock', 'is_active'];
+        return ['label', 'price', 'stock', 'edition_size', 'is_active'];
     }
 
     protected $guarded = ['id', 'editions_sold'];

@@ -49,6 +49,8 @@ class ArtistPageController extends Controller
             'artworks' => ArtworkResource::collection($artworks)->response()->getData(true),
             'following' => $user ? $artist->followers()->whereKey($user->id)->exists() : false,
             'isOwn' => $user?->id === $artist->user_id,
+            // Custom artworks (step 5.5).
+            'commissions' => $artist->accepts_commissions ? ['min_price' => $artist->commission_min_price, 'note' => $artist->commission_note] : null,
         ])->withViewData('seo', Seo::make([
             'title' => $artist->display_name,
             'description' => Seo::text($artist->bio) ?: __(':name: original art by artists from Bangladesh, delivered to your door.', ['name' => $artist->display_name]),

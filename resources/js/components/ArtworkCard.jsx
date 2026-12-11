@@ -21,7 +21,7 @@ export default function ArtworkCard({ artwork, saveButton = true }) {
                     className="aspect-[4/5] w-full object-cover transition duration-400 group-hover:scale-[1.03]"
                 />
                 {artwork.compare_at_price && !soldOut && <Badge tone="clay" className="absolute left-3 top-3">{t('On discount')}</Badge>}
-                {soldOut && <Badge tone="neutral" className="absolute left-3 top-3 bg-white/90">{t('Sold out')}</Badge>}
+                {soldOut && <Badge tone="neutral" className="absolute left-3 top-3 bg-white/90">{artwork.prints_from ? t('Original sold · prints') : t('Sold out')}</Badge>}
             </div>
             <div className="mt-3 flex items-start justify-between gap-3">
                 <div className="min-w-0">
@@ -29,7 +29,9 @@ export default function ArtworkCard({ artwork, saveButton = true }) {
                     {artist && <p className="truncate text-sm text-ink-muted">{artist}</p>}
                 </div>
                 <div className="shrink-0 text-right">
-                    <Price amount={artwork.price} className="text-lg" />
+                    {soldOut && artwork.prints_from
+                        ? <span className="text-sm">{t('Prints from')} <Price amount={artwork.prints_from} className="text-lg" /></span>
+                        : <Price amount={artwork.price} className="text-lg" />}
                     {artwork.compare_at_price && <s className="block text-xs text-ink-muted"><span className="sr-only">{t('Earlier price')} </span>{taka(artwork.compare_at_price)}</s>}
                 </div>
             </div>

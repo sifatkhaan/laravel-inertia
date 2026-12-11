@@ -47,10 +47,11 @@ export default function Show({ certificate: c, owner, printable, back }) {
                     {c.image_url && <img src={c.image_url} alt={c.title} className='mx-auto max-h-72 w-full rounded object-contain' />}
                     <dl>
                         <Row label={t('Artwork')} value={c.title} />
+                        {c.edition && <Row label={t('Edition')} value={c.edition} />}
                         <Row label={t('Artist')} value={c.artist} />
                         <Row label={t('Year')} value={c.year} />
                         <Row label={t('Type')} value={c.kind ? t(KIND[c.kind] ?? c.kind) : null} />
-                        <Row label={t('Size')} value={c.size} />
+                        {!c.edition && <Row label={t('Size')} value={c.size} />}
                         {owner && <Row label={t('Owner')} value={owner} />}
                         <Row label={t('Issued')} value={date(c.issued_at)} />
                         <Row label={t('Certificate number')} value={<span className='font-mono'>{c.code}</span>} />

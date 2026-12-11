@@ -16,7 +16,7 @@ class Followers
     /** Called after an approval. Only the first time the artwork reaches the shop; safe to call twice. */
     public static function announce(Artwork $artwork): void
     {
-        $claimed = Artwork::whereKey($artwork->id)->whereNull('followers_told_at')->whereNotNull('published_at')
+        $claimed = Artwork::whereKey($artwork->id)->whereNull('followers_told_at')->whereNull('reserved_for_user_id')->whereNotNull('published_at')
             ->update(['followers_told_at' => now()]);
         if ($claimed === 0) {
             return;
