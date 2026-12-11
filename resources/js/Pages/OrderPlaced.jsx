@@ -1,6 +1,7 @@
 import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
 import { useState } from 'react';
-import { FiAlertTriangle, FiArrowLeft, FiCheckCircle, FiClock, FiFileText, FiKey, FiMapPin, FiRotateCcw, FiShield, FiXCircle } from 'react-icons/fi';
+import { Rate } from 'antd';
+import { FiAlertTriangle, FiArrowLeft, FiCheckCircle, FiClock, FiFileText, FiKey, FiMapPin, FiRotateCcw, FiShield, FiStar, FiXCircle } from 'react-icons/fi';
 import ArtImage from '../components/ArtImage';
 import Badge from '../components/ui/Badge';
 import Button from '../components/ui/Button';
@@ -131,6 +132,73 @@ function ReturnBox({ item, number, until }) {
     );
 }
 
+const REVIEW_STATUS = { pending: ['Waiting for our check', 'warning'], approved: ['Shown on the artwork page', 'success'], hidden: ['Not shown', 'danger'] };
+
+/** Reviews (step 5.1): once the artwork has arrived, the buyer rates it, with words and up to 3 photos. */
+function ReviewBox({ item, number }) {
+    const { t } = useT();
+    const [open, setOpen] = useState(false);
+    const form = useForm({ rating: 0, title: '', body: '', photos: [] });
+    const r = item.review;
+    if (r) {
+        const [label, tone] = REVIEW_STATUS[r.status] ?? [r.status, 'neutral'];
+        return (
+            <div className='mt-2 flex flex-wrap items-center gap-2 text-xs'>
+                <span className='text-ink-muted'>{t('Your review')}</span>
+                <Rate disabled value={r.rating} className='text-xs' />
+                <Badge tone={tone}>{t(label)}</Badge>
+                {r.status === 'hidden' && r.reason && <span className='w-full text-ink-muted'>{t('Reason: :note', { note: r.reason })}</span>}
+            </div>
+        );
+    }
+    if (!item.can_review) {
+        return null;
+    }
+    if (!open) {
+        return (
+            <button type='button' onClick={() => setOpen(true)} className='mt-2 mr-4 inline-flex items-center gap-1 text-xs font-medium text-sage-700 underline-offset-2 hover:underline'>
+                <FiStar aria-hidden /> {t('Write a review')}
+            </button>
+        );
+    }
+    const submit = (e) => {
+        e.preventDefault();
+        form.post(`/orders/${number}/items/${item.id}/review`, { forceFormData: true, preserveScroll: true, onSuccess: () => setOpen(false) });
+    };
+    const err = (k) => form.errors[k] && <p className='mt-1 text-xs text-danger-text'>{form.errors[k]}</p>;
+    const photoErr = Object.entries(form.errors).find(([k]) => k.startsWith('photos'))?.[1];
+
+    return (
+        <form onSubmit={submit} className='mt-3 space-y-3 rounded-md border border-paper-300 bg-paper-50 p-3 text-sm'>
+            <p className='font-semibold'>{t('Write a review')}</p>
+            <div>
+                <span id={`rate-${item.id}`}>{t('Your rating')}</span>
+                <div><Rate value={form.data.rating} onChange={(v) => form.setData('rating', v)} aria-labelledby={`rate-${item.id}`} /></div>
+                {err('rating')}
+            </div>
+            <label className='block'>{t('Title (optional)')}
+                <input className={FIELD} maxLength={120} value={form.data.title} onChange={(e) => form.setData('title', e.target.value)} />
+            </label>
+            <label className='block'>{t('Your review')}
+                <textarea className={FIELD} rows={4} maxLength={2000} placeholder={t('How does it look in person? How was the packing?')}
+                    value={form.data.body} onChange={(e) => form.setData('body', e.target.value)} />
+                {err('body')}
+            </label>
+            <label className='block'>{t('Photos (optional, up to 3)')}
+                <input type='file' multiple accept='image/jpeg,image/png,image/webp' className='mt-1 block w-full text-xs'
+                    onChange={(e) => form.setData('photos', Array.from(e.target.files).slice(0, 3))} />
+                {photoErr && <p className='mt-1 text-xs text-danger-text'>{photoErr}</p>}
+            </label>
+            {err('review')}
+            <p className='text-xs text-ink-muted'>{t('Our team checks every review before it shows. Phone numbers and links are hidden, and only your first name and initial are shown.')}</p>
+            <div className='flex flex-wrap gap-2'>
+                <Button type='submit' size='sm' loading={form.processing} disabled={!form.data.rating}>{t('Send review')}</Button>
+                <Button type='button' size='sm' variant='outline' onClick={() => setOpen(false)}>{t('Back')}</Button>
+            </div>
+        </form>
+    );
+}
+
 function when(locale, value) {
     return new Date(value).toLocaleString(locale === 'bn' ? 'bn-BD' : 'en-GB', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
 }
@@ -230,6 +298,7 @@ export default function OrderPlaced({ order, placed, number, canCancel }) {
                                         </span>
                                         <Price amount={item.line_total} className='text-sm' />
                                     </div>
+                                    <ReviewBox item={item} number={order.number} />
                                     <ReturnBox item={item} number={order.number} until={parcel.return_until} />
                                 </li>
                             ))}

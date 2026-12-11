@@ -2,7 +2,7 @@ import React from 'react'
 import {
   DashboardOutlined,
   AuditOutlined,
-  BgColorsOutlined, CarOutlined,
+  BgColorsOutlined, CarOutlined, StarOutlined,
   HistoryOutlined,
   AccountBookOutlined,
   SendOutlined,
@@ -43,6 +43,8 @@ function AdminLayout({ children }) {
       { key: '/admin/ledger', icon: <AccountBookOutlined />, label: <Link href='/admin/ledger'>{t('Artist ledger')}</Link> },
     can(auth?.user, PERMISSIONS.MANAGE_PAYOUTS) &&
       { key: '/admin/payouts', icon: <SendOutlined />, label: <Link href='/admin/payouts'>{t('Withdrawals')}</Link> },
+    can(auth?.user, PERMISSIONS.MODERATE_REVIEWS) &&
+      { key: '/admin/feedback', icon: <StarOutlined />, label: <Link href='/admin/feedback'>{t('Reviews and questions')}</Link> },
     can(auth?.user, PERMISSIONS.MODERATE_MESSAGES) &&
       { key: '/admin/messages', icon: <MessageOutlined />, label: <Link href='/admin/messages'>{t('Flagged messages')}</Link> },
     can(auth?.user, PERMISSIONS.MANAGE_COUPONS) &&

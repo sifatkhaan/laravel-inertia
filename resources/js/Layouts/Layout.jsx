@@ -1,7 +1,7 @@
 import { Link, router, usePage } from '@inertiajs/react'
 import { Drawer, Dropdown } from 'antd';
 import { useState } from 'react'
-import { FiCalendar, FiChevronDown, FiGlobe, FiHeart, FiMapPin, FiMenu, FiMessageCircle, FiPackage, FiShoppingBag, FiTag, FiUser, FiX } from 'react-icons/fi';
+import { FiCalendar, FiChevronDown, FiHelpCircle, FiGlobe, FiHeart, FiMapPin, FiMenu, FiMessageCircle, FiPackage, FiShoppingBag, FiTag, FiUser, FiX } from 'react-icons/fi';
 import { can, PERMISSIONS } from '../lib/permissions'
 import { switchLocale, useT } from '../lib/i18n';
 import Button from '../components/ui/Button';
@@ -44,6 +44,7 @@ export default function Layout({ children }) {
     { href: '/artist/messages', label: t('Messages about my art'), count: artistAlerts?.messages ?? 0, icon: FiMessageCircle },
     { href: '/artist/offers', label: t('Offers on my art'), count: artistAlerts?.offers ?? 0, icon: FiTag },
     { href: '/artist/viewings', label: t('Viewing requests'), count: artistAlerts?.viewings ?? 0, icon: FiCalendar },
+    { href: '/artist/feedback?tab=questions', label: t('Questions about my art'), count: artistAlerts?.questions ?? 0, icon: FiHelpCircle },
   ] : []
   const artistWaiting = forArtist.reduce((sum, a) => sum + a.count, 0)
   const counted = (label, count) => count > 0 ? `${label} (${n(count)})` : label

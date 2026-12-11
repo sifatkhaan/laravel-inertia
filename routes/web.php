@@ -42,6 +42,9 @@ use App\Http\Controllers\SellController;
 use App\Http\Controllers\AddressController;
 use App\Http\Controllers\CartController;
 use App\Http\Controllers\CheckoutController;
+use App\Http\Controllers\FeedbackController;
+use App\Http\Controllers\Admin\FeedbackController as AdminFeedbackController;
+use App\Http\Controllers\Artist\FeedbackController as ArtistFeedbackController;
 use App\Http\Controllers\SearchController;
 use App\Http\Controllers\ShopController;
 use App\Http\Controllers\WishlistController;
@@ -189,6 +192,14 @@ Route::middleware(['auth', 'verified', 'artist'])->prefix('artist')->name('artis
         Route::post('/earnings/automatic', [ArtistEarningsController::class, 'automatic'])->middleware('throttle:10,1,artist-payout-auto')->name('earnings.automatic');
     });
 
+    // Reviews and questions about this artist's work (step 5.1).
+    Route::get('/feedback', [ArtistFeedbackController::class, 'index'])->name('feedback.index');
+    Route::middleware('throttle:30,1,artist-feedback')->group(function () {
+        Route::post('/reviews/{review}/reply', [ArtistFeedbackController::class, 'reply'])->whereNumber('review')->name('reviews.reply');
+        Route::post('/questions/{question}/answer', [ArtistFeedbackController::class, 'answer'])->whereNumber('question')->name('questions.answer');
+        Route::post('/questions/{question}/set-aside', [ArtistFeedbackController::class, 'setAside'])->whereNumber('question')->name('questions.setAside');
+    });
+
     // Talking and dealing on the platform (step 3.9). Every query is scoped to this artist.
     Route::get('/messages', [MessageController::class, 'artistIndex'])->name('messages.index');
     Route::get('/messages/{conversation}', [MessageController::class, 'artistShow'])->whereNumber('conversation')->name('messages.show');
@@ -219,6 +230,16 @@ Route::middleware(['auth', 'admin'])->group(function () {
         Route::get('/admin/item/create', [AdminArtworkController::class, 'create'])->name('admin.item.create');
         Route::post('/admin/item/store', [AdminArtworkController::class, 'store'])->name('admin.item.store');
         Route::post('/admin/item/upload-video', [AdminArtworkController::class, 'uploadVideo'])->name('admin.item.uploadVideo');
+    });
+
+    // Buyers' reviews and questions about artworks (step 5.1): check reviews before they show, hide what breaks the rules.
+    Route::middleware('permission:' . Permission::ModerateReviews->value)->group(function () {
+        Route::get('/admin/feedback', [AdminFeedbackController::class, 'index'])->name('admin.feedback.index');
+        Route::middleware('throttle:60,1,admin-feedback')->group(function () {
+            Route::post('/admin/feedback/reviews/{review}/approve', [AdminFeedbackController::class, 'approve'])->whereNumber('review')->name('admin.feedback.approve');
+            Route::post('/admin/feedback/reviews/{review}/hide', [AdminFeedbackController::class, 'hide'])->whereNumber('review')->name('admin.feedback.hide');
+            Route::post('/admin/feedback/questions/{question}/hide', [AdminFeedbackController::class, 'hideQuestion'])->whereNumber('question')->name('admin.feedback.hideQuestion');
+        });
     });
 
     // Artwork review queue (step 2.5): approve, ask for changes, or reject what artists send.
@@ -352,6 +373,9 @@ Route::middleware(['auth', 'throttle:30,1,follow'])->group(function () {
     Route::delete('/artists/{slug}/follow', [ArtistPageController::class, 'unfollow'])->where('slug', '[a-z0-9-]+')->name('artists.unfollow');
 });
 // Artwork pages live at /art/{slug} (step 2.8); old /items/{id} links move there for good (301).
+// Review photos (step 5.1): public once the review is shown; before that only its writer and the team.
+Route::get('/review-photos/{review}/{media}', [FeedbackController::class, 'photo'])->whereNumber(['review', 'media'])
+    ->middleware('throttle:120,1,review-photo')->name('reviews.photo');
 Route::get('/art/{slug}', [ArtworkController::class, 'show'])->where('slug', '[a-z0-9]+(?:-[a-z0-9]+)*')->name('artworks.show');
 Route::get('/items/{artwork}', [ArtworkController::class, 'legacy'])->whereNumber('artwork')->name('items.show');
 // For search engines (step 2.8).
@@ -403,6 +427,11 @@ Route::middleware(['auth', 'verified'])->group(function () {
     // Returns (step 4.3): one per artwork, within the return window.
     Route::post('/orders/{number}/items/{item}/return', [CustomerOrderController::class, 'requestReturn'])
         ->where('number', 'ART-\d{4}-\d{5,}')->whereNumber('item')->middleware('throttle:5,1,order-return')->name('orders.return');
+    // Reviews and questions (step 5.1): one review per artwork received; questions about any published artwork.
+    Route::post('/orders/{number}/items/{item}/review', [FeedbackController::class, 'review'])
+        ->where('number', 'ART-\d{4}-\d{5,}')->whereNumber('item')->middleware('throttle:5,1,review-write')->name('orders.review');
+    Route::post('/artworks/{artwork}/questions', [FeedbackController::class, 'ask'])->whereNumber('artwork')
+        ->middleware('throttle:5,10,question-ask')->name('questions.store');
 
     // Talking and dealing with artists on the platform (step 3.9). Each customer only reaches their own.
     Route::get('/messages', [MessageController::class, 'index'])->name('messages.index');

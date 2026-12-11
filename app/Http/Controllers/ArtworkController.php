@@ -24,6 +24,8 @@ class ArtworkController extends Controller
 
     private const REVIEWS = 10;
 
+    private const QUESTIONS = 20;
+
     /** Rough delivery time inside Bangladesh after the artwork is sent (days). */
     public const DELIVERY_DAYS = [2, 5];
 
@@ -74,6 +76,7 @@ class ArtworkController extends Controller
             // Talking and dealing on the platform (step 3.9).
             'deal' => $this->deal($artwork, $user),
             'reviews' => $this->reviews($artwork),
+            'questions' => $this->questions($artwork, $user),
             'moreByArtist' => ArtworkResource::collection($more)->resolve(),
             'similar' => ArtworkResource::collection($this->similar($artwork))->resolve(),
         ])->withViewData('seo', Seo::artwork($artwork));
@@ -103,7 +106,7 @@ class ArtworkController extends Controller
     /** Published reviews; the buyer's name is shortened ("Nila R.") so nobody's full name is shown. */
     private function reviews(Artwork $artwork): array
     {
-        return $artwork->reviews()->where('status', 'approved')->with('user:id,name')->latest()->limit(self::REVIEWS)->get()
+        return $artwork->reviews()->where('status', 'approved')->with(['user:id,name', 'media'])->latest()->limit(self::REVIEWS)->get()
             ->map(fn (Review $review) => [
                 'id' => $review->id,
                 'name' => self::shortName($review->user?->name),
@@ -112,8 +115,32 @@ class ArtworkController extends Controller
                 'body' => $review->body,
                 'verified' => $review->isVerifiedPurchase(),
                 'reply' => $review->artist_reply,
+                'photos' => $review->photoUrls(),
                 'at' => $review->created_at?->toIso8601String(),
             ])->all();
+    }
+
+    /**
+     * Questions about this artwork (step 5.1): the answered ones for everybody, and the visitor's own questions
+     * still waiting for the artist. Askers' names are shortened.
+     */
+    private function questions(Artwork $artwork, ?\App\Models\User $user): array
+    {
+        $row = fn (\App\Models\ArtworkQuestion $q) => [
+            'id' => $q->id,
+            'name' => self::shortName($q->user?->name),
+            'question' => $q->question,
+            'answer' => $q->status === \App\Models\ArtworkQuestion::PUBLISHED ? $q->answer : null,
+            'at' => $q->created_at?->toIso8601String(),
+        ];
+
+        return [
+            'answered' => $artwork->questions()->where('status', \App\Models\ArtworkQuestion::PUBLISHED)->with('user:id,name')
+                ->latest('answered_at')->limit(self::QUESTIONS)->get()->map($row)->all(),
+            'mine' => $user ? $artwork->questions()->where('user_id', $user->id)->where('status', \App\Models\ArtworkQuestion::PENDING)
+                ->with('user:id,name')->latest('id')->get()->map($row)->all() : [],
+            'can_ask' => (bool) $artwork->artist?->isApproved() && (int) $artwork->artist?->user_id !== (int) $user?->id,
+        ];
     }
 
     public static function shortName(?string $name): string

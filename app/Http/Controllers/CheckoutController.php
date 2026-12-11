@@ -100,7 +100,7 @@ class CheckoutController extends Controller
     public function order(Request $request, string $number)
     {
         $order = $request->user()->orders()->where('number', $number)
-            ->with(['items.variant.artwork.media', 'items.returns.refunds', 'shipments.artist', 'shipments.statusHistory', 'payments'])->firstOrFail();
+            ->with(['items.variant.artwork.media', 'items.returns.refunds', 'items.review', 'shipments.artist', 'shipments.statusHistory', 'payments'])->firstOrFail();
         $payment = $order->payments->sortByDesc('id')->first();
         $method = $order->payment_method;
 
@@ -140,6 +140,9 @@ class CheckoutController extends Controller
                     'items' => $order->items->where('shipment_id', $s->id)->map(fn ($i) => [
                         'id' => $i->id,
                         'can_return' => ReturnDesk::canReturn($i, $order, $s),
+                        // Reviews (step 5.1): the buyer's own review and where it stands.
+                        'can_review' => \App\Services\FeedbackDesk::canReview($i, $order, $s),
+                        'review' => $i->review ? ['status' => $i->review->status, 'rating' => $i->review->rating, 'reason' => $i->review->hidden_reason] : null,
                         'return' => ($r = $i->returns->first()) ? [
                             'status' => $r->status->value,
                             'amount' => $r->refund_amount !== null ? (float) $r->refund_amount : null,

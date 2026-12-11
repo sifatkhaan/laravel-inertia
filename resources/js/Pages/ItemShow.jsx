@@ -1,4 +1,4 @@
-import { Head, Link, router, usePage } from '@inertiajs/react';
+import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
 import { Image, Rate } from 'antd';
 import { useState } from 'react'
 import { FiChevronLeft, FiChevronRight, FiHeart, FiPhone, FiTruck, FiZoomIn } from 'react-icons/fi';
@@ -12,6 +12,7 @@ import Container from '../components/ui/Container';
 import Price from '../components/ui/Price';
 import SaveButton from '../components/SaveButton';
 import DealBox from '../components/DealBox';
+import { inputClass } from '../components/FormField';
 import { useT } from '../lib/i18n';
 
 // Database values -> English labels (translated with t()).
@@ -179,6 +180,13 @@ function Reviews({ item, reviews }) {
                             </div>
                             {r.title && <p className='mt-2 font-semibold'>{r.title}</p>}
                             {r.body && <p className='mt-1 whitespace-pre-line leading-relaxed'>{r.body}</p>}
+                            {r.photos?.length > 0 && (
+                                <div className='mt-3 flex flex-wrap gap-2'>
+                                    <Image.PreviewGroup>
+                                        {r.photos.map((src, k) => <Image key={k} src={src} width={72} height={72} className='rounded object-cover' alt={t('Photo from the buyer')} />)}
+                                    </Image.PreviewGroup>
+                                </div>
+                            )}
                             {r.reply && (
                                 <div className='mt-3 rounded-md bg-paper-100 p-3 text-sm'>
                                     <p className='font-medium'>{t('The artist replied')}</p>
@@ -191,6 +199,57 @@ function Reviews({ item, reviews }) {
             ) : (
                 <p className='mt-4 text-ink-muted'>{t('No reviews yet. Only people who bought and received this artwork can review it.')}</p>
             )}
+        </section>
+    );
+}
+
+/** Questions about this artwork (step 5.1): answered ones for everybody, and the visitor's own while waiting. */
+function Questions({ item, questions }) {
+    const { t, date } = useT();
+    const { auth } = usePage().props;
+    const form = useForm({ question: '' });
+    if (!questions) return null;
+    const { answered = [], mine = [], can_ask: canAsk } = questions;
+    const submit = (e) => {
+        e.preventDefault();
+        form.post(`/artworks/${item.id}/questions`, { preserveScroll: true, onSuccess: () => form.reset() });
+    };
+    return (
+        <section className='mt-16 max-w-3xl' aria-labelledby='questions'>
+            <h2 id='questions' className='text-2xl font-semibold md:text-3xl'>{t('Questions and answers')}</h2>
+            {answered.length > 0 ? (
+                <ul className='mt-6 divide-y divide-paper-300'>
+                    {answered.map((q) => (
+                        <li key={q.id} className='py-4'>
+                            <p className='font-medium'><span className='text-ink-muted'>{t('Q:')}</span> {q.question}</p>
+                            <p className='mt-1 whitespace-pre-line'><span className='font-medium text-sage-700'>{t('A:')}</span> {q.answer}</p>
+                            <p className='mt-1 text-xs text-ink-muted'>{q.name} · {date(q.at)}</p>
+                        </li>
+                    ))}
+                </ul>
+            ) : <p className='mt-4 text-ink-muted'>{t('No questions yet.')}</p>}
+            {mine.length > 0 && (
+                <ul className='mt-4 space-y-2'>
+                    {mine.map((q) => (
+                        <li key={q.id} className='rounded-md bg-paper-100 p-3 text-sm'>
+                            <p>{q.question}</p>
+                            <p className='mt-1 text-xs text-ink-muted'>{t('Waiting for the artist. We will email you when it is answered.')}</p>
+                        </li>
+                    ))}
+                </ul>
+            )}
+            {canAsk && (auth?.user ? (
+                <form onSubmit={submit} className='mt-6 space-y-2'>
+                    <label htmlFor='ask-question' className='block text-sm font-medium'>{t('Ask the artist about this artwork')}</label>
+                    <textarea id='ask-question' rows={3} maxLength={500} required className={inputClass} value={form.data.question}
+                        onChange={(e) => form.setData('question', e.target.value)} placeholder={t('For example: is it signed? Is the frame included?')} />
+                    {form.errors.question && <p className='text-sm text-danger-text'>{form.errors.question}</p>}
+                    <p className='text-xs text-ink-muted'>{t('The question and the answer are shown here for everyone, with your first name. Phone numbers and links are hidden.')}</p>
+                    <Button type='submit' size='sm' loading={form.processing}>{t('Ask')}</Button>
+                </form>
+            ) : (
+                <p className='mt-6 text-sm'><Link href='/login' className='font-semibold underline'>{t('Log in')}</Link> {t('to ask the artist a question.')}</p>
+            ))}
         </section>
     );
 }
@@ -210,7 +269,7 @@ function Row({ title, href, linkText, items }) {
     );
 }
 
-export default function ItemShow({ item, artistCard, delivery, deal, reviews = [], moreByArtist = [], similar = [] }) {
+export default function ItemShow({ item, artistCard, delivery, deal, reviews = [], questions, moreByArtist = [], similar = [] }) {
     const { t, n, date } = useT();
     const [tab, setTab] = useState('description');
     const [adding, setAdding] = useState(false);
@@ -392,6 +451,7 @@ export default function ItemShow({ item, artistCard, delivery, deal, reviews = [
             </div>
 
             <Reviews item={item} reviews={reviews} />
+            <Questions item={item} questions={questions} />
             <Row title={t('More by :artist', { artist })} href={artistCard?.url} linkText={t('See all work')} items={moreByArtist} />
             <Row title={t('You may also like')} href={category ? `/category/${category.parent?.id ?? category.id}` : '/shop'} linkText={t('See more')} items={similar} />
         </Container>
