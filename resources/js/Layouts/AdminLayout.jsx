@@ -1,5 +1,7 @@
 import React from 'react'
 import {
+  FileTextOutlined,
+  PictureOutlined,
   DashboardOutlined,
   AuditOutlined,
   BgColorsOutlined, CarOutlined, SafetyCertificateOutlined, StarOutlined,
@@ -39,7 +41,11 @@ function AdminLayout({ children }) {
     can(auth?.user, PERMISSIONS.MANAGE_ARTISTS) &&
       { key: '/admin/artists', icon: <TeamOutlined />, label: <Link href='/admin/artists'>{t('Artists')}</Link> },
     can(auth?.user, PERMISSIONS.MANAGE_CONTENT) &&
-      { key: '/blogs/create', icon: <FileAddOutlined />, label: <Link href='/blogs/create'>{t('New journal post')}</Link> },
+      { key: '/admin/journal', icon: <FileAddOutlined />, label: <Link href='/admin/journal'>{t('Journal')}</Link> },
+    can(auth?.user, PERMISSIONS.MANAGE_CONTENT) &&
+      { key: '/admin/pages', icon: <FileTextOutlined />, label: <Link href='/admin/pages'>{t('Site pages')}</Link> },
+    can(auth?.user, PERMISSIONS.MANAGE_CONTENT) &&
+      { key: '/admin/banners', icon: <PictureOutlined />, label: <Link href='/admin/banners'>{t('Home banners')}</Link> },
     can(auth?.user, PERMISSIONS.VIEW_REPORTS) &&
       { key: '/admin/reports', icon: <BarChartOutlined />, label: <Link href='/admin/reports'>{t('Reports')}</Link> },
     can(auth?.user, PERMISSIONS.MANAGE_PAYOUTS) &&

@@ -17,6 +17,11 @@ class HomeController extends Controller
             ->get();
 
         return inertia('Home', [
+            // Banners the team put at the top of the page (step 6.1).
+            'banners' => \App\Models\Banner::showing()->limit(\App\Models\Banner::MAX)->get()->map(fn (\App\Models\Banner $b) => [
+                'id' => $b->id, 'title' => $b->translated('title'), 'subtitle' => $b->translated('subtitle'),
+                'button' => $b->translated('button_text'), 'url' => $b->link_url, 'image_url' => $b->imageUrl(),
+            ]),
             // The newest artwork with a large image leads the page; the rest fill the grid.
             'hero' => ($hero = $artworks->first(fn ($a) => $a->imageUrl('large')))
                 ? (new ArtworkResource($hero))->withImageSize('large')->resolve()

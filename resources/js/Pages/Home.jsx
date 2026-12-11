@@ -2,12 +2,13 @@ import { Head, Link, usePage } from '@inertiajs/react'
 import { FiArrowRight } from 'react-icons/fi';
 import ArtImage from '../components/ArtImage';
 import ArtworkCard from '../components/ArtworkCard';
+import HomeBanners from '../components/HomeBanners';
 import Button from '../components/ui/Button';
 import Container from '../components/ui/Container';
 import Price from '../components/ui/Price';
 import { useT } from '../lib/i18n';
 
-export default function Home({ hero, artworks = [] }) {
+export default function Home({ hero, artworks = [], banners = [] }) {
   const { categories = [] } = usePage().props
   const { t } = useT()
 
@@ -21,8 +22,10 @@ export default function Home({ hero, artworks = [] }) {
     <>
       <Head title={t('Original art from Bangladesh')} />
 
-      {/* Hero: the newest artwork, shown large. */}
-      <section className='border-b border-paper-300 bg-paper-50'>
+      {banners.length > 0 && <HomeBanners banners={banners} />}
+
+      {/* Hero: the newest artwork, shown large (when the team has no banners). */}
+      {banners.length === 0 && <section className='border-b border-paper-300 bg-paper-50'>
         <Container className='grid items-center gap-10 py-12 md:grid-cols-2 md:py-20'>
           <div>
             <p className='eyebrow mb-4'>{t('Original art · Bangladesh')}</p>
@@ -49,7 +52,7 @@ export default function Home({ hero, artworks = [] }) {
             </Link>
           )}
         </Container>
-      </section>
+      </section>}
 
       {/* Collections */}
       {categories.length > 0 && (

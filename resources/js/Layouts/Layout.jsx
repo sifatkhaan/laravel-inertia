@@ -33,7 +33,7 @@ export function LanguageSwitch({ className = '' }) {
 
 export default function Layout({ children }) {
   const [menuOpen, setMenuOpen] = useState(false);
-  const { props: { categories = [], auth, errors, flash, cartCount = 0, unreadMessages: unread = 0, artistAlerts }, url } = usePage()
+  const { props: { categories = [], sitePages = [], auth, errors, flash, cartCount = 0, unreadMessages: unread = 0, artistAlerts }, url } = usePage()
   const { t, n } = useT()
   const user = auth?.user
   const isAdmin = can(user, PERMISSIONS.ACCESS_ADMIN_PANEL)
@@ -56,8 +56,8 @@ export default function Layout({ children }) {
     { href: '/shop', label: t('Shop') },
     { href: '/blog-list', label: t('Journal') },
     { href: '/artists/join', label: t('Sell your art') },
-    { href: '#', label: t('About') },
-    { href: '#', label: t('Contact') },
+    // About and Contact appear once the team publishes those pages (step 6.1).
+    ...sitePages.filter((p) => p.slug === 'about' || p.slug === 'contact').map((p) => ({ href: `/p/${p.slug}`, label: p.title })),
   ]
   const writeLink = { href: '/blogs/create', label: t('Write') }
 
@@ -235,7 +235,7 @@ export default function Layout({ children }) {
       </main>
 
       <footer className="mt-16 bg-ink-900 text-paper-300">
-        <Container className='grid gap-10 py-12 md:grid-cols-[2fr_1fr_1fr]'>
+        <Container className='grid gap-10 py-12 sm:grid-cols-2 md:grid-cols-[2fr_1fr_1fr_1fr]'>
           <div>
             <Logo light />
             <p className='mt-4 max-w-sm text-sm leading-relaxed text-paper-400'>
@@ -256,11 +256,21 @@ export default function Layout({ children }) {
             <ul className='space-y-2 text-sm'>
               <li><Link href="/artists/join" className='hover:text-white'>{t('Sell your art')}</Link></li>
               <li><Link href="/certificates" className='hover:text-white'>{t('Check a certificate')}</Link></li>
-              <li><Link href="#" className='hover:text-white'>{t('Contact us')}</Link></li>
-              <li><Link href="#" className='hover:text-white'>{t('Privacy policy')}</Link></li>
-              <li><Link href="#" className='hover:text-white'>{t('Terms of service')}</Link></li>
+              {sitePages.filter((p) => p.group === 'help').map((p) => (
+                <li key={p.slug}><Link href={`/p/${p.slug}`} className='hover:text-white'>{p.title}</Link></li>
+              ))}
             </ul>
           </div>
+          {sitePages.some((p) => p.group === 'legal') && (
+            <div>
+              <p className='eyebrow mb-3 !text-white'>{t('Policies')}</p>
+              <ul className='space-y-2 text-sm'>
+                {sitePages.filter((p) => p.group === 'legal').map((p) => (
+                  <li key={p.slug}><Link href={`/p/${p.slug}`} className='hover:text-white'>{p.title}</Link></li>
+                ))}
+              </ul>
+            </div>
+          )}
         </Container>
         <div className='border-t border-white/10'>
           <Container className='py-5 text-xs text-paper-400'>

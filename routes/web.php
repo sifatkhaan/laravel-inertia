@@ -11,6 +11,9 @@ use App\Http\Controllers\CustomerOrderController;
 use App\Http\Controllers\Admin\MessageReviewController;
 use App\Http\Controllers\Admin\LedgerController;
 use App\Http\Controllers\Admin\ReportController;
+use App\Http\Controllers\Admin\PageController as AdminPageController;
+use App\Http\Controllers\Admin\BannerController;
+use App\Http\Controllers\PageController;
 use App\Http\Controllers\Admin\PayoutController;
 use App\Http\Controllers\Admin\ReturnController;
 use App\Http\Controllers\Artist\EarningsController as ArtistEarningsController;
@@ -404,11 +407,34 @@ Route::middleware(['auth', 'admin'])->group(function () {
 
     Route::middleware('permission:' . Permission::ManageContent->value)->group(function () {
         Route::get('/blogs/create', [BlogController::class, 'create'])->name('blogs.create');
-        Route::post('/blogs', [BlogController::class, 'store'])->name('blogs.store');
+        Route::middleware('throttle:20,1,admin-content')->group(function () {
+            Route::post('/blogs', [BlogController::class, 'store'])->name('blogs.store');
+            Route::put('/blogs/{blog}', [BlogController::class, 'update'])->whereNumber('blog')->name('blogs.update');
+            Route::delete('/blogs/{blog}', [BlogController::class, 'destroy'])->whereNumber('blog')->name('blogs.destroy');
+        });
+        Route::get('/blogs/{blog}/edit', [BlogController::class, 'edit'])->whereNumber('blog')->name('blogs.edit');
+        Route::get('/admin/journal', [BlogController::class, 'manage'])->name('admin.blogs.index');
+
+        // Site pages and home banners (step 6.1). Saving a page needs the password again: these are legal texts.
+        Route::get('/admin/pages', [AdminPageController::class, 'index'])->name('admin.pages.index');
+        Route::get('/admin/pages/create', [AdminPageController::class, 'create'])->name('admin.pages.create');
+        Route::get('/admin/pages/{page}/edit', [AdminPageController::class, 'edit'])->whereNumber('page')->name('admin.pages.edit');
+        Route::post('/admin/pages/preview', [AdminPageController::class, 'preview'])->middleware('throttle:60,1,admin-page-preview')->name('admin.pages.preview');
+        Route::middleware(['password.confirm', 'throttle:20,1,admin-content'])->group(function () {
+            Route::post('/admin/pages', [AdminPageController::class, 'store'])->name('admin.pages.store');
+            Route::put('/admin/pages/{page}', [AdminPageController::class, 'update'])->whereNumber('page')->name('admin.pages.update');
+        });
+        Route::get('/admin/banners', [BannerController::class, 'index'])->name('admin.banners.index');
+        Route::middleware('throttle:20,1,admin-content')->group(function () {
+            Route::post('/admin/banners', [BannerController::class, 'store'])->name('admin.banners.store');
+            Route::put('/admin/banners/{banner}', [BannerController::class, 'update'])->whereNumber('banner')->name('admin.banners.update');
+            Route::delete('/admin/banners/{banner}', [BannerController::class, 'destroy'])->whereNumber('banner')->name('admin.banners.destroy');
+        });
     });
 });
 
 // Public pages
+Route::get('/p/{slug}', [PageController::class, 'show'])->where('slug', '[a-z0-9]+(?:-[a-z0-9]+)*')->name('pages.show');
 Route::get('/blog-list', [BlogController::class, 'blogs'])->name('blogs.list');
 Route::get('/blogs/{blog}', [BlogController::class, 'show'])->name('blogs.show');
 // Public artist page (after /artists/join, which is also a reserved slug).

@@ -64,6 +64,8 @@ class HandleInertiaRequests extends Middleware
             ],
             // Lazy so partial reloads don't run this query.
             // Names come in the visitor's language (Bangla falls back to English when missing).
+            // Published pages for the footer (step 6.1).
+            'sitePages' => fn () => \App\Services\SitePages::footer(),
             'categories' => fn () => Category::topLevel()->with('children:id,name,name_bn,slug,parent_id')->get(['id', 'name', 'name_bn', 'slug'])
                 ->map(fn (Category $category) => [
                     'id' => $category->id,
