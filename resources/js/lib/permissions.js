@@ -13,6 +13,7 @@ export const PERMISSIONS = {
   MANAGE_SETTINGS: 'manage settings',
   REVIEW_ARTWORKS: 'review artworks',
   VERIFY_PAYMENTS: 'verify payments',
+  VIEW_REPORTS: 'view reports',
   VIEW_ACTIVITY_LOG: 'view activity log',
 }
 

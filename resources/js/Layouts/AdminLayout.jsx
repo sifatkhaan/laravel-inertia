@@ -5,6 +5,7 @@ import {
   BgColorsOutlined, CarOutlined, SafetyCertificateOutlined, StarOutlined,
   HistoryOutlined,
   AccountBookOutlined,
+  BarChartOutlined,
   SendOutlined,
   RollbackOutlined,
   MessageOutlined,
@@ -39,6 +40,8 @@ function AdminLayout({ children }) {
       { key: '/admin/artists', icon: <TeamOutlined />, label: <Link href='/admin/artists'>{t('Artists')}</Link> },
     can(auth?.user, PERMISSIONS.MANAGE_CONTENT) &&
       { key: '/blogs/create', icon: <FileAddOutlined />, label: <Link href='/blogs/create'>{t('New journal post')}</Link> },
+    can(auth?.user, PERMISSIONS.VIEW_REPORTS) &&
+      { key: '/admin/reports', icon: <BarChartOutlined />, label: <Link href='/admin/reports'>{t('Reports')}</Link> },
     can(auth?.user, PERMISSIONS.MANAGE_PAYOUTS) &&
       { key: '/admin/ledger', icon: <AccountBookOutlined />, label: <Link href='/admin/ledger'>{t('Artist ledger')}</Link> },
     can(auth?.user, PERMISSIONS.MANAGE_PAYOUTS) &&

@@ -90,7 +90,30 @@ function Automatic({ on, minimum, confirmHours }) {
   )
 }
 
-export default function Earnings({ summary, holdDays, rate, minimum, account, automatic, confirmHours, payouts = [], rows }) {
+/** The artist's own sales or ledger lines for some days, as CSV (step 5.4). */
+function Download({ from, to, maxDays }) {
+  const { t, n } = useT()
+  const [range, setRange] = useState({ from, to })
+  const q = `from=${encodeURIComponent(range.from)}&to=${encodeURIComponent(range.to)}`
+  return (
+    <Card className='mb-6 p-4'>
+      <h2 className='mb-1 font-semibold'>{t('Download (CSV)')}</h2>
+      <p className='mb-3 text-sm text-ink-muted'>{t('Your sales or money lines for the days you pick, to open in Excel or Google Sheets. At most :days days at a time.', { days: n(maxDays) })}</p>
+      <div className='mb-3 flex flex-wrap gap-3 text-sm'>
+        <label><span className='mb-1 block text-ink-muted'>{t('From')}</span>
+          <input type='date' value={range.from} max={range.to} onChange={(e) => setRange({ ...range, from: e.target.value })} className={inputClass} /></label>
+        <label><span className='mb-1 block text-ink-muted'>{t('To')}</span>
+          <input type='date' value={range.to} min={range.from} onChange={(e) => setRange({ ...range, to: e.target.value })} className={inputClass} /></label>
+      </div>
+      <div className='flex flex-wrap gap-2'>
+        <a href={`/artist/earnings/export/sales?${q}`} className='rounded-md border border-paper-300 px-3 py-1.5 text-sm hover:border-sage-600'>{t('Delivered artworks')}</a>
+        <a href={`/artist/earnings/export/ledger?${q}`} className='rounded-md border border-paper-300 px-3 py-1.5 text-sm hover:border-sage-600'>{t('Money lines')}</a>
+      </div>
+    </Card>
+  )
+}
+
+export default function Earnings({ summary, holdDays, rate, minimum, account, automatic, confirmHours, payouts = [], rows, reportFrom, reportTo, maxDays }) {
   const { t, taka, n, date } = useT()
   const { errors } = usePage().props
   const waiting = payouts.some((p) => ['scheduled', 'requested', 'processing'].includes(p.status))
@@ -140,6 +163,8 @@ export default function Earnings({ summary, holdDays, rate, minimum, account, au
           </ul>
         )}
       </Card>
+
+      <Download from={reportFrom} to={reportTo} maxDays={maxDays} />
 
       <h2 className='mb-2 font-semibold'>{t('Every entry')}</h2>
       <LedgerRows rows={rows} />

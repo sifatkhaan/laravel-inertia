@@ -10,6 +10,7 @@ use App\Http\Controllers\Artist\OrderController as ArtistOrderController;
 use App\Http\Controllers\CustomerOrderController;
 use App\Http\Controllers\Admin\MessageReviewController;
 use App\Http\Controllers\Admin\LedgerController;
+use App\Http\Controllers\Admin\ReportController;
 use App\Http\Controllers\Admin\PayoutController;
 use App\Http\Controllers\Admin\ReturnController;
 use App\Http\Controllers\Artist\EarningsController as ArtistEarningsController;
@@ -185,6 +186,8 @@ Route::middleware(['auth', 'verified', 'artist'])->prefix('artist')->name('artis
 
     // The artist's own money (step 4.1), read only.
     Route::get('/earnings', [ArtistEarningsController::class, 'index'])->name('earnings');
+    Route::get('/earnings/export/{kind}', [ArtistEarningsController::class, 'export'])->whereIn('kind', ['sales', 'ledger'])
+        ->middleware('throttle:10,1,artist-report')->name('earnings.export');
     // Withdrawals (step 4.2): only free money, one open request at a time.
     Route::middleware('permission:' . Permission::RequestPayouts->value)->group(function () {
         Route::post('/earnings/withdraw', [ArtistEarningsController::class, 'withdraw'])->middleware('throttle:5,1,artist-withdraw')->name('earnings.withdraw');
@@ -335,6 +338,13 @@ Route::middleware(['auth', 'admin'])->group(function () {
         // Where customers send bKash/Nagad, and the cash-on-delivery limit (step 3.3).
         Route::get('/admin/settings/payments', [PaymentSettingsController::class, 'edit'])->name('admin.settings.payments');
         Route::put('/admin/settings/payments', [PaymentSettingsController::class, 'update'])->middleware('throttle:10,1,admin-payments')->name('admin.settings.payments.update');
+    });
+
+    // Money reports (step 5.4). Downloads need the password again, are limited, and are logged.
+    Route::middleware('permission:' . Permission::ViewReports->value)->group(function () {
+        Route::get('/admin/reports', [ReportController::class, 'index'])->name('admin.reports.index');
+        Route::get('/admin/reports/export/{kind}', [ReportController::class, 'export'])->whereIn('kind', ReportController::EXPORTS)
+            ->middleware(['password.confirm', 'throttle:10,1,admin-report'])->name('admin.reports.export');
     });
 
     // Artists' money (step 4.1). Corrections need the password again and are logged with a reason.
