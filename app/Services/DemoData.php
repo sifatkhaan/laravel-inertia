@@ -351,6 +351,8 @@ class DemoData
         $variants = DB::table('artwork_variants')->whereIn('artwork_id', $artworks)->pluck('id')->all();
         $reviews = \App\Models\Review::whereIn('user_id', $users)->orWhereIn('artwork_id', $artworks)->pluck('id')->all();
         $questions = \App\Models\ArtworkQuestion::whereIn('user_id', $users)->orWhereIn('artwork_id', $artworks)->pluck('id')->all();
+        $reports = \App\Models\CopyrightReport::whereIn('reporter_user_id', $users)->orWhereIn('artwork_id', $artworks)
+            ->orWhere('reporter_email', 'like', '%@' . self::DOMAIN)->pluck('id')->all();
         // Real artworks the demo customer reviewed: their ratings are worked out again afterwards.
         $rated = \App\Models\Review::whereIn('id', $reviews)->whereNotIn('artwork_id', $artworks)->pluck('artwork_id')->unique()->all();
         $counts = [];
@@ -381,7 +383,7 @@ class DemoData
         }
 
         DB::transaction(function () use (&$counts, $since, $users, $artists, $artworks, $orderIds, $shipments, $items, $returns, $registrations,
-            $payments, $refunds, $payouts, $methods, $verifications, $conversations, $offers, $viewings, $variants, $reviews, $questions) {
+            $payments, $refunds, $payouts, $methods, $verifications, $conversations, $offers, $viewings, $variants, $reviews, $questions, $reports) {
             $subjects = [
                 User::class => $users, ArtistProfile::class => $artists, Artwork::class => $artworks, Order::class => $orderIds,
                 Shipment::class => $shipments, Payment::class => $payments, Refund::class => $refunds, ReturnRequest::class => $returns,
@@ -389,6 +391,7 @@ class DemoData
                 ArtistRegistration::class => $registrations, Offer::class => $offers, ViewingAppointment::class => $viewings,
                 \App\Models\ArtworkVariant::class => $variants, \App\Models\OrderItem::class => $items,
                 \App\Models\Review::class => $reviews, \App\Models\ArtworkQuestion::class => $questions,
+                \App\Models\CopyrightReport::class => $reports,
             ];
             $counts['log entries'] = DB::table('activity_log')->where('created_at', '>=', $since)->where(function ($q) use ($subjects, $users) {
                 $q->where(fn ($q) => $q->where('causer_type', (new User)->getMorphClass())->whereIn('causer_id', $users));
@@ -399,6 +402,7 @@ class DemoData
             $counts['emails in app'] = DB::table('notifications')->where('created_at', '>=', $since)->where('notifiable_type', (new User)->getMorphClass())->whereIn('notifiable_id', $users)->delete();
             $counts['reviews'] = DB::table('reviews')->whereIn('id', $reviews)->delete();
             $counts['questions'] = DB::table('artwork_questions')->whereIn('id', $questions)->delete();
+            $counts['copyright reports'] = DB::table('copyright_reports')->whereIn('id', $reports)->delete();
             $counts['ledger lines'] = DB::table('artist_transactions')->whereIn('artist_profile_id', $artists)->delete();
             $counts['refunds'] = DB::table('refunds')->whereIn('id', $refunds)->delete();
             $counts['returns'] = DB::table('returns')->whereIn('id', $returns)->delete();

@@ -1,7 +1,7 @@
 import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
 import { useState } from 'react';
 import { Rate } from 'antd';
-import { FiAlertTriangle, FiArrowLeft, FiCheckCircle, FiClock, FiFileText, FiKey, FiMapPin, FiRotateCcw, FiShield, FiStar, FiXCircle } from 'react-icons/fi';
+import { FiAlertTriangle, FiArrowLeft, FiAward, FiCheckCircle, FiClock, FiFileText, FiKey, FiMapPin, FiRotateCcw, FiShield, FiStar, FiXCircle } from 'react-icons/fi';
 import ArtImage from '../components/ArtImage';
 import Badge from '../components/ui/Badge';
 import Button from '../components/ui/Button';
@@ -298,6 +298,11 @@ export default function OrderPlaced({ order, placed, number, canCancel }) {
                                         </span>
                                         <Price amount={item.line_total} className='text-sm' />
                                     </div>
+                                    {item.certificate && (
+                                        <Link href={item.certificate.url} className='mt-2 inline-flex items-center gap-1.5 text-sm font-medium text-sage-700 underline'>
+                                            <FiAward aria-hidden /> {t('Certificate of Authenticity')}
+                                        </Link>
+                                    )}
                                     <ReviewBox item={item} number={order.number} />
                                     <ReturnBox item={item} number={order.number} until={parcel.return_until} />
                                 </li>

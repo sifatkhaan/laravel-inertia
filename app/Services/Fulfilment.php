@@ -155,6 +155,8 @@ class Fulfilment
                 $this->settleCashOnDelivery($s->order, $by);
                 // The artist's sale and our commission go into their ledger, held until the return window ends (step 4.1).
                 (new Ledger)->delivered($s->fresh());
+                // Originals get their Certificate of Authenticity (step 5.2).
+                Certificates::forShipment($s);
             });
         $this->mail->parcel($shipment, OrderUpdate::DELIVERED);
     }

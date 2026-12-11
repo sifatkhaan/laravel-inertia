@@ -143,6 +143,9 @@ class CheckoutController extends Controller
                         // Reviews (step 5.1): the buyer's own review and where it stands.
                         'can_review' => \App\Services\FeedbackDesk::canReview($i, $order, $s),
                         'review' => $i->review ? ['status' => $i->review->status, 'rating' => $i->review->rating, 'reason' => $i->review->hidden_reason] : null,
+                        // Step 5.2: originals that arrived carry a Certificate of Authenticity.
+                        'certificate' => ($c = \App\Services\Certificates::for($i)) && $c->isValid()
+                            ? ['code' => $c->code, 'url' => route('orders.certificate', [$order->number, $i->id], false)] : null,
                         'return' => ($r = $i->returns->first()) ? [
                             'status' => $r->status->value,
                             'amount' => $r->refund_amount !== null ? (float) $r->refund_amount : null,

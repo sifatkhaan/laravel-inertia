@@ -51,6 +51,9 @@ class ArtworkResource extends JsonResource
             // Product page only (step 2.7).
             'story' => $this->when($this->imageSize === 'large', fn () => $this->story),
             'year_created' => $this->when($this->imageSize === 'large', fn () => $this->year_created),
+            // Step 5.2: whose work it is, on every artwork page.
+            'copyright_notice' => $this->when($this->imageSize === 'large', fn () => $this->copyright_notice
+                ?: '© ' . ($this->artist?->display_name ?? '') . ', ' . ($this->year_created ?? $this->published_at?->year ?? now()->year)),
             'weight_kg' => $this->when($this->imageSize === 'large', fn () => $this->weight_kg !== null ? (float) $this->weight_kg : null),
             'is_framed' => $this->when($this->imageSize === 'large', fn () => (bool) $this->is_framed),
             'ready_to_ship_days' => $this->when($this->imageSize === 'large', fn () => $this->ready_to_ship_days),

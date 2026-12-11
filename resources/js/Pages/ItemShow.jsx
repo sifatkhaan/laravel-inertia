@@ -452,6 +452,12 @@ export default function ItemShow({ item, artistCard, delivery, deal, reviews = [
 
             <Reviews item={item} reviews={reviews} />
             <Questions item={item} questions={questions} />
+            <section className='mt-12 max-w-3xl border-t border-paper-300 pt-6 text-sm text-ink-muted'>
+                {item.copyright_notice && <p className='font-medium text-ink'>{item.copyright_notice}</p>}
+                <p className='mt-1'>{t('Buying an artwork makes the piece yours, not the right to copy or print it. The copyright stays with the artist.')}</p>
+                {item.edition === 'original' && <p className='mt-1'>{t('Originals come with a Certificate of Authenticity that anyone can check.')} <Link href='/certificates' className='underline'>{t('Check a certificate')}</Link></p>}
+                <p className='mt-2'><Link href={`/art/${item.slug}/report`} className='underline'>{t('Is this your work? Report a copyright problem')}</Link></p>
+            </section>
             <Row title={t('More by :artist', { artist })} href={artistCard?.url} linkText={t('See all work')} items={moreByArtist} />
             <Row title={t('You may also like')} href={category ? `/category/${category.parent?.id ?? category.id}` : '/shop'} linkText={t('See more')} items={similar} />
         </Container>

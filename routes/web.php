@@ -43,6 +43,9 @@ use App\Http\Controllers\AddressController;
 use App\Http\Controllers\CartController;
 use App\Http\Controllers\CheckoutController;
 use App\Http\Controllers\FeedbackController;
+use App\Http\Controllers\CopyrightController;
+use App\Http\Controllers\CertificateController;
+use App\Http\Controllers\Admin\CopyrightController as AdminCopyrightController;
 use App\Http\Controllers\Admin\FeedbackController as AdminFeedbackController;
 use App\Http\Controllers\Artist\FeedbackController as ArtistFeedbackController;
 use App\Http\Controllers\SearchController;
@@ -242,6 +245,16 @@ Route::middleware(['auth', 'admin'])->group(function () {
         });
     });
 
+    // Copyright reports (step 5.2): look into them, take the artwork down, or close them.
+    Route::middleware('permission:' . Permission::HandleCopyrightReports->value)->group(function () {
+        Route::get('/admin/copyright', [AdminCopyrightController::class, 'index'])->name('admin.copyright.index');
+        Route::middleware(['password.confirm', 'throttle:30,1,admin-copyright'])->group(function () {
+            Route::post('/admin/copyright/{report}/investigate', [AdminCopyrightController::class, 'investigate'])->whereNumber('report')->name('admin.copyright.investigate');
+            Route::post('/admin/copyright/{report}/uphold', [AdminCopyrightController::class, 'uphold'])->whereNumber('report')->name('admin.copyright.uphold');
+            Route::post('/admin/copyright/{report}/dismiss', [AdminCopyrightController::class, 'dismiss'])->whereNumber('report')->name('admin.copyright.dismiss');
+        });
+    });
+
     // Artwork review queue (step 2.5): approve, ask for changes, or reject what artists send.
     Route::middleware('permission:' . Permission::ReviewArtworks->value)->prefix('/admin/reviews')->name('admin.reviews.')
         ->controller(AdminArtworkReviewController::class)->group(function () {
@@ -376,6 +389,14 @@ Route::middleware(['auth', 'throttle:30,1,follow'])->group(function () {
 // Review photos (step 5.1): public once the review is shown; before that only its writer and the team.
 Route::get('/review-photos/{review}/{media}', [FeedbackController::class, 'photo'])->whereNumber(['review', 'media'])
     ->middleware('throttle:120,1,review-photo')->name('reviews.photo');
+// Copyright reports (step 5.2): anyone, logged in or not.
+Route::get('/art/{slug}/report', [CopyrightController::class, 'create'])->where('slug', '[a-z0-9]+(?:-[a-z0-9]+)*')->name('copyright.create');
+Route::post('/artworks/{artwork}/copyright-report', [CopyrightController::class, 'store'])->whereNumber('artwork')
+    ->middleware('throttle:5,10,copyright-report')->name('copyright.store');
+// Certificates of Authenticity (step 5.2): anyone can check a code; the page never shows the owner.
+Route::get('/certificates', [CertificateController::class, 'lookup'])->middleware('throttle:30,1,certificate-check')->name('certificates.lookup');
+Route::get('/certificates/{code}', [CertificateController::class, 'show'])->where('code', '[A-Za-z0-9-]{12,20}')
+    ->middleware('throttle:30,1,certificate-check')->name('certificates.show');
 Route::get('/art/{slug}', [ArtworkController::class, 'show'])->where('slug', '[a-z0-9]+(?:-[a-z0-9]+)*')->name('artworks.show');
 Route::get('/items/{artwork}', [ArtworkController::class, 'legacy'])->whereNumber('artwork')->name('items.show');
 // For search engines (step 2.8).
@@ -432,6 +453,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
         ->where('number', 'ART-\d{4}-\d{5,}')->whereNumber('item')->middleware('throttle:5,1,review-write')->name('orders.review');
     Route::post('/artworks/{artwork}/questions', [FeedbackController::class, 'ask'])->whereNumber('artwork')
         ->middleware('throttle:5,10,question-ask')->name('questions.store');
+    // The buyer's own Certificate of Authenticity, to print (step 5.2).
+    Route::get('/orders/{number}/items/{item}/certificate', [CertificateController::class, 'mine'])
+        ->where('number', 'ART-\d{4}-\d{5,}')->whereNumber('item')->name('orders.certificate');
 
     // Talking and dealing with artists on the platform (step 3.9). Each customer only reaches their own.
     Route::get('/messages', [MessageController::class, 'index'])->name('messages.index');

@@ -252,6 +252,7 @@ export default function Layout({ children }) {
             <p className='eyebrow mb-3 !text-white'>{t('Help')}</p>
             <ul className='space-y-2 text-sm'>
               <li><Link href="/artists/join" className='hover:text-white'>{t('Sell your art')}</Link></li>
+              <li><Link href="/certificates" className='hover:text-white'>{t('Check a certificate')}</Link></li>
               <li><Link href="#" className='hover:text-white'>{t('Contact us')}</Link></li>
               <li><Link href="#" className='hover:text-white'>{t('Privacy policy')}</Link></li>
               <li><Link href="#" className='hover:text-white'>{t('Terms of service')}</Link></li>
