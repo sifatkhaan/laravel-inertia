@@ -279,7 +279,7 @@ class Catalog
             'categories' => $categories->map(fn (Category $c) => [
                 'name' => $c->translated('name'),
                 'parent' => $c->parent?->translated('name'),
-                'url' => $c->parent_id ? '/category/' . $c->parent_id . '?subcategory_id=' . $c->id : '/category/' . $c->id,
+                'url' => $c->shopUrl(),
             ])->values()->all(),
         ];
     }

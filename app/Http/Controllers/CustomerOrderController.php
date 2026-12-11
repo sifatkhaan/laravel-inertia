@@ -54,6 +54,19 @@ class CustomerOrderController extends Controller
         ])->header('X-Robots-Tag', 'noindex, nofollow')->header('Cache-Control', 'private, no-store');
     }
 
+    /** The same invoice as a PDF file, made on the server. */
+    public function invoicePdf(Request $request, string $number)
+    {
+        $order = $request->user()->orders()->where('number', $number)->firstOrFail();
+
+        return response(\App\Services\Pdf::invoice($order, $request->user()), 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => 'attachment; filename="invoice-' . $order->number . '.pdf"',
+            'Cache-Control' => 'private, no-store',
+            'X-Robots-Tag' => 'noindex, nofollow',
+        ]);
+    }
+
     public function cancel(Request $request, string $number, OrderDesk $desk)
     {
         $order = $request->user()->orders()->where('number', $number)->firstOrFail();

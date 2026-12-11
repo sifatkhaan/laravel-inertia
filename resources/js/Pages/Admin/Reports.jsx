@@ -76,6 +76,7 @@ export default function Reports({ from, to, maxDays, platform: p, artists }) {
         {stat('Value of orders', taka(p.orders_value), t('not counting cancelled ones'))}
         {stat('Money received for orders', taka(p.received_orders))}
         {stat('Artist registration fees', taka(p.registration_fees))}
+        {stat('Custom artwork advances', taka(p.received_advances ?? 0), p.advance_commission ? t(':amount commission on kept advances', { amount: taka(p.advance_commission) }) : t('not yet used in an order'))}
         {stat('Artworks delivered', taka(p.sales_delivered), t(':count pieces', { count: n(p.items_delivered) }))}
         {stat('Commission earned', taka(p.commission), p.commission_back ? t(':amount given back on refunds', { amount: taka(p.commission_back) }) : null)}
         {stat('Coupon discounts', taka(p.discounts), t('paid by us, not the artist'))}
@@ -84,7 +85,7 @@ export default function Reports({ from, to, maxDays, platform: p, artists }) {
       </div>
       <Card size='small' className='mb-6 border-sage-600'>
         <Statistic title={t('What we kept')} value={taka(p.net)} />
-        <div className='mt-1 text-xs text-ink-muted'>{t('Commission earned, less commission given back, plus registration fees, less coupon discounts. Delivery charges are not counted.')}</div>
+        <div className='mt-1 text-xs text-ink-muted'>{t('Commission earned (with commission on kept advances), less commission given back, plus registration fees, less coupon discounts. Delivery charges are not counted.')}</div>
       </Card>
 
       <div className='mb-2 flex flex-wrap items-center justify-between gap-2'>

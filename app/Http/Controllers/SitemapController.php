@@ -26,10 +26,8 @@ class SitemapController extends Controller
                 ['loc' => route('index'), 'priority' => '1.0', 'changefreq' => 'daily'],
                 ['loc' => route('shop'), 'priority' => '0.9', 'changefreq' => 'daily'],
             ];
-            foreach (Category::where('is_active', true)->orderBy('id')->get(['id', 'parent_id', 'updated_at']) as $category) {
-                $urls[] = ['loc' => $category->parent_id
-                    ? route('categories.index', $category->parent_id) . '?subcategory_id=' . $category->id
-                    : route('categories.index', $category->id), 'lastmod' => $category->updated_at, 'priority' => '0.7'];
+            foreach (Category::where('is_active', true)->with('parent:id,slug')->orderBy('id')->get(['id', 'parent_id', 'slug', 'updated_at']) as $category) {
+                $urls[] = ['loc' => url($category->shopUrl()), 'lastmod' => $category->updated_at, 'priority' => '0.7'];
             }
             foreach (Artwork::published()->with('media')->latest('published_at')->limit(self::MAX_URLS)->get() as $artwork) {
                 $image = $artwork->imageUrl('large');

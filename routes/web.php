@@ -14,6 +14,10 @@ use App\Http\Controllers\Admin\ReportController;
 use App\Http\Controllers\Admin\PageController as AdminPageController;
 use App\Http\Controllers\Admin\BannerController;
 use App\Http\Controllers\PageController;
+use App\Http\Controllers\ContactController;
+use App\Http\Controllers\Admin\MoneyRulesController;
+use App\Http\Controllers\Admin\CommissionDepositController;
+use App\Http\Controllers\Admin\ContactMessageController;
 use App\Http\Controllers\Auth\StaffVerifyController;
 use App\Http\Controllers\Admin\PayoutController;
 use App\Http\Controllers\Admin\ReturnController;
@@ -317,6 +321,22 @@ Route::middleware(['auth', 'admin'])->group(function () {
 
     // Orders (step 3.4): customers' names, phones and addresses, so password asked again first.
     // Checking a bKash/Nagad payment also needs `verify payments`.
+    // Advances for custom artworks: to check (verify payments) or send back (manage payouts). Checked again inside.
+    Route::middleware(['permission:' . Permission::VerifyPayments->value . '|' . Permission::ManagePayouts->value, 'password.confirm'])->prefix('/admin/advances')->name('admin.deposits.')->group(function () {
+        Route::get('/', [CommissionDepositController::class, 'index'])->name('index');
+        Route::middleware('throttle:30,1,admin-advance')->group(function () {
+            Route::post('/{commission}/verify', [CommissionDepositController::class, 'verify'])->whereNumber('commission')->name('verify');
+            Route::post('/{commission}/reject', [CommissionDepositController::class, 'reject'])->whereNumber('commission')->name('reject');
+            Route::post('/{commission}/refund', [CommissionDepositController::class, 'refund'])->whereNumber('commission')->name('refund');
+        });
+    });
+
+    // Messages from the Contact page: people's emails and phones, so password asked again first.
+    Route::middleware(['permission:' . Permission::ManageOrders->value, 'password.confirm'])->group(function () {
+        Route::get('/admin/contact', [ContactMessageController::class, 'index'])->name('admin.contact.index');
+        Route::post('/admin/contact/{message}/handled', [ContactMessageController::class, 'handled'])->whereNumber('message')->middleware('throttle:60,1,admin-contact')->name('admin.contact.handled');
+    });
+
     Route::middleware(['permission:' . Permission::ManageOrders->value, 'password.confirm'])->prefix('/admin/orders')->name('admin.orders.')
         ->controller(AdminOrderController::class)->group(function () {
             Route::get('/', 'index')->name('index');
@@ -366,6 +386,9 @@ Route::middleware(['auth', 'admin'])->group(function () {
         // Delivery charges (step 3.2).
         Route::get('/admin/settings/shipping', [ShippingSettingsController::class, 'edit'])->name('admin.settings.shipping');
         Route::put('/admin/settings/shipping', [ShippingSettingsController::class, 'update'])->middleware('throttle:10,1,admin-shipping')->name('admin.settings.shipping.update');
+        // Smallest withdrawal and the custom artwork advance.
+        Route::get('/admin/settings/money-rules', [MoneyRulesController::class, 'edit'])->name('admin.settings.money');
+        Route::put('/admin/settings/money-rules', [MoneyRulesController::class, 'update'])->middleware('throttle:10,1,admin-money-rules')->name('admin.settings.money.update');
         // Where customers send bKash/Nagad, and the cash-on-delivery limit (step 3.3).
         Route::get('/admin/settings/payments', [PaymentSettingsController::class, 'edit'])->name('admin.settings.payments');
         Route::put('/admin/settings/payments', [PaymentSettingsController::class, 'update'])->middleware('throttle:10,1,admin-payments')->name('admin.settings.payments.update');
@@ -440,6 +463,7 @@ Route::middleware(['auth', 'admin'])->group(function () {
 });
 
 // Public pages
+Route::post('/contact', [ContactController::class, 'store'])->middleware('throttle:6,10,contact')->name('contact.store');
 Route::get('/p/{slug}', [PageController::class, 'show'])->where('slug', '[a-z0-9]+(?:-[a-z0-9]+)*')->name('pages.show');
 Route::get('/blog-list', [BlogController::class, 'blogs'])->name('blogs.list');
 Route::get('/blogs/{blog}', [BlogController::class, 'show'])->name('blogs.show');
@@ -508,6 +532,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('/orders', [CustomerOrderController::class, 'index'])->name('orders.index');
     Route::get('/orders/{number}/invoice', [CustomerOrderController::class, 'invoice'])->where('number', 'ART-\d{4}-\d{5,}')
         ->middleware('throttle:30,1,invoice')->name('orders.invoice');
+    Route::get('/orders/{number}/invoice.pdf', [CustomerOrderController::class, 'invoicePdf'])->where('number', 'ART-\d{4}-\d{5,}')
+        ->middleware('throttle:10,1,invoice-pdf')->name('orders.invoice.pdf');
     Route::post('/orders/{number}/cancel', [CustomerOrderController::class, 'cancel'])->where('number', 'ART-\d{4}-\d{5,}')
         ->middleware('throttle:10,1,order-cancel')->name('orders.cancel');
     Route::post('/orders/{number}/parcels/{shipment}/received', [CustomerOrderController::class, 'received'])
@@ -523,6 +549,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
     // The buyer's own Certificate of Authenticity, to print (step 5.2).
     Route::get('/orders/{number}/items/{item}/certificate', [CertificateController::class, 'mine'])
         ->where('number', 'ART-\d{4}-\d{5,}')->whereNumber('item')->name('orders.certificate');
+    Route::get('/orders/{number}/items/{item}/certificate.pdf', [CertificateController::class, 'minePdf'])
+        ->where('number', 'ART-\d{4}-\d{5,}')->whereNumber('item')->middleware('throttle:10,1,certificate-pdf')->name('orders.certificate.pdf');
 
     // Talking and dealing with artists on the platform (step 3.9). Each customer only reaches their own.
     Route::get('/messages', [MessageController::class, 'index'])->name('messages.index');
@@ -551,6 +579,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::post('/custom-requests/{commission}/accept', [CommissionController::class, 'accept'])->whereNumber('commission')->name('commissions.accept');
         Route::post('/custom-requests/{commission}/cancel', [CommissionController::class, 'cancel'])->whereNumber('commission')->name('commissions.cancel');
     });
+    Route::post('/custom-requests/{commission}/advance', [CommissionController::class, 'advance'])->whereNumber('commission')
+        ->middleware('throttle:5,10,commission-advance')->name('commissions.advance');
 });
 
 // Saved artworks (step 3.1): signed-in visitors only.

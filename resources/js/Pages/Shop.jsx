@@ -8,6 +8,7 @@ import Button from '../components/ui/Button'
 import Container from '../components/ui/Container'
 import Pagination from '../components/ui/Pagination'
 import { useT } from '../lib/i18n'
+import { collectionUrl } from '../lib/collections'
 
 const KINDS = { painting: 'Painting', sketch: 'Drawing or sketch', sculpture: 'Sculpture', photography: 'Photograph', digital: 'Digital art', craft: 'Craft' }
 const SIZES = { small: 'Small (under 45 cm)', medium: 'Medium (45–90 cm)', large: 'Large (over 90 cm)' }
@@ -102,10 +103,10 @@ function Filters({ filters, options, category, apply, toggle }) {
           {catLink('/shop', t('All artworks'), !category)}
           {categories.map((cat) => (
             <div key={cat.id}>
-              {catLink(`/category/${cat.id}`, cat.name, cat.id === category?.id && !subId)}
+              {catLink(collectionUrl(cat), cat.name, cat.id === category?.id && !subId)}
               {cat.id === category?.id && current?.children?.length > 0 && (
                 <div className='ml-3 mt-0.5 space-y-0.5 border-l border-paper-300 pl-2'>
-                  {current.children.map((sub) => catLink(`/category/${cat.id}?subcategory_id=${sub.id}`, sub.name, subId === sub.id))}
+                  {current.children.map((sub) => <div key={sub.id}>{catLink(collectionUrl(cat, sub), sub.name, subId === sub.id)}</div>)}
                 </div>
               )}
             </div>
@@ -217,12 +218,12 @@ export default function Shop({ items, filters, options, category }) {
   const { t, n } = useT()
   const [open, setOpen] = useState(false)
   const total = items.meta?.total ?? 0
-  const path = category ? `/category/${category.id}` : '/shop'
-  const keep = category?.subcategory ? { subcategory_id: category.subcategory.id } : {}
+  const path = '/shop'
+  const keep = category ? { category: category.slug, ...(category.subcategory ? { sub: category.subcategory.slug } : {}) } : {}
 
   const apply = useMemo(() => (changes) => router.get(path, { ...keep, ...toQuery({ ...filters, ...changes }) }, {
     preserveState: true, preserveScroll: true, replace: true,
-  }), [path, filters, category?.subcategory?.id])
+  }), [filters, category?.slug, category?.subcategory?.slug])
   const toggle = (key, value) => {
     const current = filters[key] ?? []
     apply({ [key]: current.includes(value) ? current.filter((v) => v !== value) : [...current, value] })
@@ -242,7 +243,7 @@ export default function Shop({ items, filters, options, category }) {
       <Head title={title} />
       <div className='mb-6 flex items-end justify-between gap-4 border-b border-paper-300 pb-6'>
         <div className='min-w-0'>
-          <p className='eyebrow mb-2'>{category ? (category.subcategory ? category.name : t('Collection')) : t('Shop')}</p>
+          <p className='eyebrow mb-2'>{category?.subcategory ? category.name : t('Shop')}</p>
           <h1 className='break-words text-4xl font-semibold md:text-5xl'>{title}</h1>
         </div>
         <p className='shrink-0 text-sm text-ink-muted' aria-live='polite'>{t(total === 1 ? ':count artwork' : ':count artworks', { count: n(total) })}</p>

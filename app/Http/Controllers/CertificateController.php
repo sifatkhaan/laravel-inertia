@@ -51,6 +51,43 @@ class CertificateController extends Controller
         ]);
     }
 
+    /** The owner's certificate as a PDF file, made on the server, with the checking QR code. */
+    public function minePdf(Request $request, string $number, int $item)
+    {
+        $order = $request->user()->orders()->where('number', $number)->firstOrFail();
+        $certificate = Certificates::for($order->items()->findOrFail($item));
+        abort_unless($certificate, 404);
+        $c = $this->describe($certificate);
+        $html = view('pdf.certificate', ['c' => $c, 'owner' => $request->user()->name, 'image' => $this->imageData($certificate)])->render();
+
+        return response(\App\Services\Pdf::make($html, __('Certificate of Authenticity') . ' ' . $c['code']), 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => 'attachment; filename="certificate-' . $c['code'] . '.pdf"',
+            'Cache-Control' => 'private, no-store',
+            'X-Robots-Tag' => 'noindex, nofollow',
+        ]);
+    }
+
+    /** The artwork's photo, read from our own disk and turned into a JPEG the PDF can hold (never fetched over the web). */
+    private function imageData(Certificate $certificate): ?string
+    {
+        try {
+            $artwork = $certificate->orderItem()->with(['variant.artwork' => fn ($q) => $q->withTrashed()->with('media')])->first()?->variant?->artwork;
+            $media = $artwork?->getFirstMedia('images');
+            $path = $media ? ($media->hasGeneratedConversion('medium') ? $media->getPath('medium') : $media->getPath()) : null;
+            if (!$path || !is_file($path) || !($img = @imagecreatefromstring((string) file_get_contents($path)))) {
+                return null;
+            }
+            ob_start();
+            imagejpeg($img, null, 85);
+            imagedestroy($img);
+
+            return 'data:image/jpeg;base64,' . base64_encode((string) ob_get_clean());
+        } catch (\Throwable) {
+            return null;
+        }
+    }
+
     private function describe(Certificate $certificate): array
     {
         /** @var OrderItem $item */

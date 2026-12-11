@@ -86,6 +86,7 @@ class OrderController extends Controller
                 'shipping_total' => (float) $order->shipping_total,
                 'insurance_total' => (float) $order->insurance_total,
                 'grand_total' => (float) $order->grand_total,
+                'deposit_total' => (float) $order->deposit_total,
                 'note' => $order->note,
                 'customer' => ['name' => $order->user?->name, 'email' => $order->email, 'phone' => $order->user?->phone],
                 'address' => $order->shipping_address + [

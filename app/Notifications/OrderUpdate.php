@@ -103,6 +103,15 @@ class OrderUpdate extends Notification implements ShouldQueue
                 ->when($order->payment_status->value === 'paid', fn ($m) => $m->line(__('We will send your money back; the team will contact you.'))),
         };
 
+        // Once the order goes ahead, the invoice comes with the email as a PDF (only ever to the order's own customer).
+        if (in_array($this->event, [self::PAYMENT_RECEIVED, self::CONFIRMED], true) && (int) $notifiable->getKey() === (int) $order->user_id) {
+            try {
+                $mail->attachData(\App\Services\Pdf::invoice($order, $notifiable), "invoice-{$number}.pdf", ['mime' => 'application/pdf']);
+            } catch (\Throwable $e) {
+                report($e); // the email still goes; the invoice is on the order page
+            }
+        }
+
         return $mail->action(__('See your order'), route('orders.show', $number));
     }
 

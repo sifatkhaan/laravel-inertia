@@ -84,6 +84,11 @@ class Reports
         $discounts = round((float) (clone $kept)->sum('discount_total'), 2);
         $fees = $received((new ArtistRegistration)->getMorphClass());
         $payouts = Payout::where('status', PayoutStatus::Paid->value)->whereBetween('processed_at', [$from, $to]);
+        // Custom artwork advances still with their request (a used one moved onto its order and counts there).
+        $advances = $received((new \App\Models\CommissionRequest)->getMorphClass());
+        // Our commission on advances the artist kept after a late cancel.
+        $advanceCommission = round(-1 * (float) ArtistTransaction::where('type', TransactionType::Commission->value)
+            ->where('entry_key', 'like', 'deposit-commission:%')->whereBetween('created_at', [$from, $to])->sum('amount'), 2);
 
         return [
             'orders' => (clone $placed)->count(),
@@ -91,6 +96,8 @@ class Reports
             'orders_value' => round((float) (clone $kept)->sum('grand_total'), 2),
             'received_orders' => $received((new Order)->getMorphClass()),
             'registration_fees' => $fees,
+            'received_advances' => $advances,
+            'advance_commission' => $advanceCommission,
             'items_delivered' => (int) (clone $delivered)->sum('order_items.quantity'),
             'sales_delivered' => round((float) (clone $delivered)->sum('order_items.line_total'), 2),
             'commission' => $commission,
@@ -100,7 +107,7 @@ class Reports
             'refunds_count' => (clone $refunds)->count(),
             'payouts' => round((float) (clone $payouts)->sum('amount'), 2),
             'payouts_count' => (clone $payouts)->count(),
-            'net' => round($commission - $commissionBack + $fees - $discounts, 2),
+            'net' => round($commission + $advanceCommission - $commissionBack + $fees - $discounts, 2),
         ];
     }
 

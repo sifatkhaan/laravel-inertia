@@ -7,6 +7,7 @@ import Button from '../components/ui/Button';
 import Container from '../components/ui/Container';
 import Price from '../components/ui/Price';
 import { useT } from '../lib/i18n';
+import { collectionUrl } from '../lib/collections'
 
 export default function Home({ hero, artworks = [], banners = [] }) {
   const { categories = [] } = usePage().props
@@ -36,7 +37,7 @@ export default function Home({ hero, artworks = [], banners = [] }) {
               {t('Paintings, sketches and crafts from artists across the country, each one an original.')}
             </p>
             <div className='mt-8 flex flex-wrap gap-3'>
-              {categories[0] && <Button href={`/category/${categories[0].id}`} size="lg">{t('Explore the collection')}</Button>}
+              {categories[0] && <Button href='/shop' size="lg">{t('Explore the collection')}</Button>}
               <Button href="/blog-list" variant="outline" size="lg">{t('Read the journal')}</Button>
             </div>
           </div>
@@ -63,7 +64,7 @@ export default function Home({ hero, artworks = [], banners = [] }) {
           </div>
           <div className='grid grid-cols-2 gap-3 md:grid-cols-4 md:gap-4'>
             {categories.map((category) => (
-              <Link key={category.id} href={`/category/${category.id}`}
+              <Link key={category.id} href={collectionUrl(category)}
                 className='group flex min-h-28 flex-col justify-between rounded-md border border-paper-300 bg-white p-5 shadow-soft transition hover:border-sage-400 hover:shadow-lift'>
                 <span className='block font-display text-2xl font-semibold'>{category.name}</span>
                 <span className='mt-4 flex items-center gap-1 text-sm text-sage-700'>

@@ -13,7 +13,8 @@ import Price from '../components/ui/Price';
 import SaveButton from '../components/SaveButton';
 import DealBox from '../components/DealBox';
 import { inputClass } from '../components/FormField';
-import { useT } from '../lib/i18n';
+import { useT } from '../lib/i18n'
+import { collectionUrl } from '../lib/collections';
 
 // Database values -> English labels (translated with t()).
 const SURFACES = { paper: 'Paper', canvas: 'Canvas', board: 'Board', wood: 'Wood', metal: 'Metal', other: 'Other' };
@@ -359,8 +360,8 @@ export default function ItemShow({ item: listed, artistCard, delivery, deal, edi
     const category = item?.category;
     const crumbs = [
         ['/shop', t('Shop')],
-        ...(category?.parent ? [[`/category/${category.parent.id}`, category.parent.name]] : []),
-        ...(category ? [[category.parent ? `/category/${category.parent.id}?subcategory_id=${category.id}` : `/category/${category.id}`, category.name]] : []),
+        ...(category?.parent ? [[collectionUrl(category.parent), category.parent.name]] : []),
+        ...(category ? [[category.parent ? collectionUrl(category.parent, category) : collectionUrl(category), category.name]] : []),
     ];
 
     return (
@@ -500,7 +501,7 @@ export default function ItemShow({ item: listed, artistCard, delivery, deal, edi
                 <p className='mt-2'><Link href={`/art/${item.slug}/report`} className='underline'>{t('Is this your work? Report a copyright problem')}</Link></p>
             </section>
             <Row title={t('More by :artist', { artist })} href={artistCard?.url} linkText={t('See all work')} items={moreByArtist} />
-            <Row title={t('You may also like')} href={category ? `/category/${category.parent?.id ?? category.id}` : '/shop'} linkText={t('See more')} items={similar} />
+            <Row title={t('You may also like')} href={category ? collectionUrl(category.parent ?? category) : '/shop'} linkText={t('See more')} items={similar} />
         </Container>
     )
 }

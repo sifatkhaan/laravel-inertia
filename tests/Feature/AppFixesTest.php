@@ -167,9 +167,9 @@ class AppFixesTest extends TestCase
         $this->makeArtwork(['title' => 'In parent', 'category_id' => $parent->id]);
         $this->makeArtwork(['title' => 'In sub', 'category_id' => $sub->id]);
 
-        $this->get("/category/{$parent->id}")->assertOk()->assertSee('In parent')->assertSee('In sub');
+        $this->get('/shop?category=painting')->assertOk()->assertSee('In parent')->assertSee('In sub');
 
-        $this->get("/category/{$parent->id}?subcategory_id={$sub->id}")
+        $this->get('/shop?category=painting&sub=nature')
             ->assertOk()
             ->assertSee('In sub')
             ->assertDontSee('In parent');
@@ -181,8 +181,8 @@ class AppFixesTest extends TestCase
         $this->makeArtwork(['title' => 'Tall cheap', 'category_id' => $category->id, 'orientation' => 'portrait'], 1, 500);
         $this->makeArtwork(['title' => 'Wide pricey', 'category_id' => $category->id, 'orientation' => 'landscape'], 1, 250000);
 
-        $this->get("/category/{$category->id}?orientation=portrait")->assertSee('Tall cheap')->assertDontSee('Wide pricey');
-        $this->get("/category/{$category->id}?price_min=100000&price_max=300000")->assertSee('Wide pricey')->assertDontSee('Tall cheap');
+        $this->get('/shop?category=sketch&orientation=portrait')->assertSee('Tall cheap')->assertDontSee('Wide pricey');
+        $this->get('/shop?category=sketch&price_min=100000&price_max=300000')->assertSee('Wide pricey')->assertDontSee('Tall cheap');
     }
 
     public function test_admin_can_upload_video_then_store_artwork_with_it()
@@ -278,5 +278,22 @@ class AppFixesTest extends TestCase
         ])->assertRedirect(route('blogs.create'))->assertSessionHas('message');
 
         $this->assertDatabaseHas('blogs', ['title' => 'Hello']);
+    }
+
+    /** Deleting an order takes its payments and history with it, so a reused id never inherits them. */
+    public function test_deleting_an_order_removes_its_payments_and_history()
+    {
+        $user = User::factory()->create();
+        $order = \App\Models\Order::create([
+            'number' => 'ART-TEST-1', 'user_id' => $user->id, 'email' => $user->email, 'phone' => '01712345678',
+            'status' => \App\Enums\OrderStatus::Pending, 'payment_status' => \App\Enums\OrderPaymentStatus::Unpaid, 'payment_method' => 'manual_bkash',
+            'subtotal' => 100, 'shipping_total' => 0, 'grand_total' => 100, 'shipping_address' => ['district' => 'Dhaka'], 'placed_at' => now(),
+        ]);
+        $order->payments()->create(['gateway' => 'manual_bkash', 'transaction_id' => 'TRXDELETE1', 'amount' => 100, 'status' => \App\Enums\PaymentStatus::Initiated]);
+        $order->statusHistory()->create(['to_status' => 'pending', 'changed_by' => $user->id]);
+
+        $order->delete();
+        $this->assertDatabaseMissing('payments', ['transaction_id' => 'TRXDELETE1']);
+        $this->assertSame(0, \App\Models\OrderStatusHistory::where('statusable_type', $order->getMorphClass())->where('statusable_id', $order->id)->count());
     }
 }

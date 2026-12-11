@@ -39,6 +39,8 @@ class PrintsAndCommissionsTest extends TestCase
         Notification::fake();
         Shipping::forgetRates();
         Setting::set('order.cod_max_amount', 100000);
+        // These tests are about the flow without an advance; CommissionDepositTest covers the advance.
+        Setting::set('commission.deposit_percent', 0);
         $this->admin = User::factory()->create();
         $this->admin->assignRole(Role::Admin->value);
         $this->buyer = User::factory()->create(['name' => 'Rumi Akter']);

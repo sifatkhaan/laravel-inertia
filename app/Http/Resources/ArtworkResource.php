@@ -70,7 +70,7 @@ class ArtworkResource extends JsonResource
             'prints_from' => $this->prints_from !== null ? (float) $this->prints_from : null,
             'variant_id' => $variant?->id,
             'category' => $this->whenLoaded('category', fn () => $this->category ? ['id' => $this->category->id, 'name' => $this->category->translated('name'), 'slug' => $this->category->slug, 'parent_id' => $this->category->parent_id,
-                'parent' => $this->category->relationLoaded('parent') && $this->category->parent ? ['id' => $this->category->parent->id, 'name' => $this->category->parent->translated('name')] : null] : null),
+                'parent' => $this->category->relationLoaded('parent') && $this->category->parent ? ['id' => $this->category->parent->id, 'name' => $this->category->parent->translated('name'), 'slug' => $this->category->parent->slug] : null] : null),
             'materials' => $this->whenLoaded('materials', fn () => $this->materials->map->translated('name')),
             // Public artist card: no phone or email (customers contact through the platform).
             'artist' => $this->whenLoaded('artist', fn () => [

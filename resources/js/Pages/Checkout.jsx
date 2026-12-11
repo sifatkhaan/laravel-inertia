@@ -73,7 +73,7 @@ function CouponBox({ coupon }) {
     );
 }
 
-export default function Checkout({ cart, addresses, addressId, numbers, codLimit, codAllowed, codValuable, noteMax, coupon }) {
+export default function Checkout({ cart, addresses, addressId, numbers, codLimit, codAllowed, codValuable, noteMax, coupon, deposit = 0 }) {
     const { t, n, taka } = useT();
     const { errors: pageErrors } = usePage().props;
     const form = useForm({
@@ -168,7 +168,7 @@ export default function Checkout({ cart, addresses, addressId, numbers, codLimit
                                 <ol className='mb-4 list-decimal space-y-2 pl-5 text-sm'>
                                     <li>{t('Open :name and choose “Send Money”.', { name: WALLETS[form.data.method] })}</li>
                                     <li>
-                                        {t('Send :amount to', { amount: taka(cart.total) })}{' '}
+                                        {t('Send :amount to', { amount: taka(cart.total - deposit) })}{' '}
                                         <strong className='select-all font-mono text-base tracking-wide'>{wallet.number}</strong>
                                         {wallet.demo && <span className='ml-1 text-xs text-amber-800'>({t('demo')})</span>}
                                     </li>
@@ -244,6 +244,12 @@ export default function Checkout({ cart, addresses, addressId, numbers, codLimit
                         <div className='flex justify-between border-t border-paper-300 pt-3 text-base font-semibold'>
                             <dt>{t('Total')}</dt><dd><Price amount={cart.total} className='text-xl' /></dd>
                         </div>
+                        {deposit > 0 && (
+                            <>
+                                <div className='flex justify-between text-sage-800'><dt>{t('Advance already paid')}</dt><dd>−<Price amount={deposit} /></dd></div>
+                                <div className='flex justify-between font-semibold'><dt>{t('To pay now')}</dt><dd><Price amount={cart.total - deposit} /></dd></div>
+                            </>
+                        )}
                     </dl>
                     <Button type='submit' size='lg' block className='mt-6' loading={form.processing} disabled={!addressId || !cart.delivery}>
                         <FiCheck aria-hidden /> {t('Place order')}

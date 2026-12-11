@@ -129,7 +129,7 @@ class ShopTest extends TestCase
         $this->artwork('B', ['category_id' => $paintings->id, 'color_family' => 'red'], ['price' => 7980], $this->rafi);
         $this->artwork('C', ['category_id' => $crafts->id, 'kind' => 'craft', 'color_family' => 'green']);
 
-        $this->get("/category/{$paintings->id}?color=red")->assertOk()->assertInertia(fn ($page) => $page->component('Shop')
+        $this->get('/shop?category=paintings&color=red')->assertOk()->assertInertia(fn ($page) => $page->component('Shop')
             ->where('category.id', $paintings->id)
             ->where('filters', ['color' => ['red']])
             ->where('options.color', [['value' => 'red', 'count' => 2]])
@@ -138,9 +138,18 @@ class ShopTest extends TestCase
             ->where('options.price', ['min' => 1200, 'max' => 8000])
             ->has('items.data', 2));
 
-        $this->get('/category/' . $crafts->id)->assertInertia(fn ($page) => $page->has('items.data', 1)->where('options.color.0.value', 'green'));
+        $this->get('/shop?category=crafts')->assertInertia(fn ($page) => $page->has('items.data', 1)->where('options.color.0.value', 'green'));
         Category::whereKey($crafts->id)->update(['is_active' => false]);
-        $this->get('/category/' . $crafts->id)->assertNotFound();
+        $this->get('/shop?category=crafts')->assertNotFound();
+    }
+
+    public function test_old_collection_addresses_move_to_the_shop_filter(): void
+    {
+        $paintings = Category::create(['name' => 'Paintings', 'slug' => 'paintings']);
+        $oil = Category::create(['name' => 'Oil', 'slug' => 'oil', 'parent_id' => $paintings->id]);
+        $this->get("/category/{$paintings->id}")->assertStatus(301)->assertRedirect('/shop?category=paintings');
+        $this->get("/category/{$paintings->id}?subcategory_id={$oil->id}&color=red")->assertStatus(301)->assertRedirect('/shop?category=paintings&sub=oil&color=red');
+        $this->get('/category/999')->assertNotFound();
     }
 
     public function test_artists_can_tag_style_and_subject_within_limits(): void

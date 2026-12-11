@@ -58,6 +58,9 @@ class HandleInertiaRequests extends Middleware
             // What waits for an approved artist in their dashboard: unread messages, offers and viewing requests
             // to answer. Shown on the shop's menu too, with links to the dashboard pages (not the customer ones).
             'artistAlerts' => fn () => $this->artistAlerts($request),
+            // New Contact page messages, for the team's menu.
+            'contactCount' => fn () => $request->user()?->can(\App\Enums\Permission::ManageOrders->value)
+                ? \App\Models\ContactMessage::where('status', 'new')->count() : 0,
             'flash' => [
                 'message' => fn () => $request->session()->get('message'),
                 'success' => fn () => $request->session()->get('success'),

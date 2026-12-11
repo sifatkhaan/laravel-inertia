@@ -38,7 +38,8 @@
 </head>
 <body class="font-sans">
     <div class="toolbar">
-        <button type="button" id="print-invoice">{{ __('Print or save as PDF') }}</button>
+        <a href="{{ route('orders.invoice.pdf', $order->number) }}" style="background:#fff;color:#2b2925;border:1px solid #c9c1b1;border-radius:6px;padding:8px 16px;font-weight:500">{{ __('Download PDF') }}</a>
+        <button type="button" id="print-invoice">{{ __('Print') }}</button>
     </div>
     <main class="sheet">
         <header style="display:flex;justify-content:space-between;gap:24px;flex-wrap:wrap;margin-bottom:28px">
@@ -114,6 +115,9 @@
                 <tr><td class="muted" style="border:0;padding:4px 6px">{{ __('Transit insurance') }}</td><td class="num" style="border:0;padding:4px 6px">{{ $taka($order->insurance_total) }}</td></tr>
             @endif
             <tr><td style="border-top:2px solid #2b2925;border-bottom:0;font-weight:700;font-size:16px">{{ __('Total') }}</td><td class="num" style="border-top:2px solid #2b2925;border-bottom:0;font-weight:700;font-size:16px">{{ $taka($order->grand_total) }}</td></tr>
+            @if ((float) $order->deposit_total > 0)
+                <tr><td class="muted" style="border:0;padding:4px 6px">{{ __('Advance already paid') }}</td><td class="num" style="border:0;padding:4px 6px">−{{ $taka($order->deposit_total) }}</td></tr>
+            @endif
         </table>
 
         <footer class="muted" style="margin-top:36px;font-size:12px;border-top:1px solid #ebe6dc;padding-top:12px">

@@ -3,6 +3,15 @@
 namespace App\Services;
 
 use App\Enums\ArtworkStatus;
+use App\Enums\PaymentStatus;
+use App\Enums\Permission;
+use App\Enums\TransactionType;
+use App\Models\ArtistTransaction;
+use App\Models\Order;
+use App\Models\Payment;
+use App\Models\Setting;
+use App\Notifications\CommissionDepositForStaff;
+use Illuminate\Support\Facades\Notification;
 use App\Models\ArtistProfile;
 use App\Models\Artwork;
 use App\Models\CommissionRequest;
@@ -19,6 +28,12 @@ use Illuminate\Validation\ValidationException;
  * review, and once approved it is on sale to that customer only, at the agreed price, through the normal
  * checkout (payment, delivery, returns and the artist's ledger all work as for any order).
  *
+ * Advance (2026-12-11): when the customer accepts, they pay a part of the price (the team sets how much; 0 turns
+ * it off) by bKash or Nagad, and the team checks it like an order payment. Only then does the artist start. At
+ * checkout the advance comes off the price: its payment row moves onto the order, so refunds and reports see it.
+ * If the artist stops, the advance goes back to the customer. If the customer stops within a day of paying it,
+ * it goes back too; later, the artist keeps it (less our commission) for the work already done.
+ *
  * Every change locks the request and re-checks its state, so two taps can't both win. Contact details typed in
  * the text are hidden, as in messages.
  */
@@ -33,6 +48,23 @@ class CommissionDesk
     public const QUOTE_DAYS = 7;
 
     public const MAX_DAYS = 180;
+
+    /** Days the customer has to send the advance. */
+    public const DEPOSIT_DAYS = 3;
+
+    /** Hours after paying the advance in which the customer may still cancel for all of it back. */
+    public const DEPOSIT_GRACE_HOURS = 24;
+
+    /** Share of the agreed price paid in advance (%). 0 = no advance. */
+    public static function depositPercent(): int
+    {
+        return max(0, min(50, (int) Setting::get('commission.deposit_percent', 10)));
+    }
+
+    public static function depositFor(float $price): float
+    {
+        return round($price * self::depositPercent() / 100);
+    }
 
     /**
      * @param  array{brief: string, size?: ?string, medium?: ?string, budget: int, wanted_by?: ?string}  $data
@@ -100,9 +132,112 @@ class CommissionDesk
                 throw ValidationException::withMessages(['request' => $r->currentStatus() === CommissionRequest::EXPIRED
                     ? __('This price has run out. Ask the artist again.') : __('This request has changed. Please reload the page.')]);
             }
-            $r->forceFill(['status' => CommissionRequest::MAKING, 'accepted_at' => now()])->save();
+            $deposit = self::depositFor((float) $r->quote_price);
+            $r->forceFill($deposit > 0
+                ? ['status' => CommissionRequest::DEPOSIT, 'accepted_at' => now(), 'deposit_amount' => $deposit, 'deposit_due_by' => now()->addDays(self::DEPOSIT_DAYS)]
+                : ['status' => CommissionRequest::MAKING, 'accepted_at' => now()])->save();
+        });
+        $r->artist?->user?->notify(new CommissionUpdate($r, $r->status === CommissionRequest::DEPOSIT ? CommissionUpdate::ACCEPTED_DEPOSIT : CommissionUpdate::ACCEPTED, true));
+    }
+
+    /** The customer tells us they sent the advance by bKash or Nagad. The team checks it before the artist starts. */
+    public function payDeposit(CommissionRequest $request, User $customer, string $method, string $sender, string $transactionId): void
+    {
+        $r = $this->asCustomer($request, $customer, function (CommissionRequest $r) use ($method, $sender, $transactionId) {
+            if ($r->currentStatus() !== CommissionRequest::DEPOSIT || $r->depositWaiting()) {
+                throw ValidationException::withMessages(['request' => $r->currentStatus() === CommissionRequest::EXPIRED
+                    ? __('The time to pay the advance has run out. Ask the artist again.') : __('This request has changed. Please reload the page.')]);
+            }
+            if (Payment::where('transaction_id', $transactionId)->exists()) {
+                throw ValidationException::withMessages(['transaction_id' => __('This transaction ID has already been used.')]);
+            }
+            $r->payments()->create([
+                'gateway' => $method, 'transaction_id' => $transactionId, 'sender_number' => $sender,
+                'amount' => $r->deposit_amount, 'status' => PaymentStatus::Initiated,
+            ]);
+        });
+        $staff = User::permission(Permission::VerifyPayments->value)->where('status', 'active')
+            ->whereKeyNot($customer->id)->whereKeyNot((int) $r->artist?->user_id)->get();
+        Notification::send($staff, new CommissionDepositForStaff($r));
+    }
+
+    /** The team found the advance in the statement: the artist can start. */
+    public function verifyDeposit(CommissionRequest $request, User $staff, string $amountReceived): void
+    {
+        $r = $this->asStaff($request, $staff, function (CommissionRequest $r) use ($staff, $amountReceived) {
+            $payment = $r->depositWaiting();
+            if ($r->status !== CommissionRequest::DEPOSIT || !$payment) {
+                throw ValidationException::withMessages(['request' => __('This request has changed. Please reload the page.')]);
+            }
+            if (bccomp(bcadd($amountReceived, '0', 2), bcadd((string) $payment->amount, '0', 2), 2) !== 0) {
+                throw ValidationException::withMessages(['amount' => __('The amount received must be exactly :amount. If it is different, do not mark it paid.', ['amount' => number_format((float) $payment->amount, 2)])]);
+            }
+            $payment->update(['status' => PaymentStatus::Success, 'verified_by' => $staff->id, 'verified_at' => now(), 'paid_at' => now()]);
+            $r->forceFill(['status' => CommissionRequest::MAKING, 'deposit_paid_at' => now()])->save();
         });
         $r->artist?->user?->notify(new CommissionUpdate($r, CommissionUpdate::ACCEPTED, true));
+        $r->user?->notify(new CommissionUpdate($r, CommissionUpdate::DEPOSIT_RECEIVED));
+    }
+
+    /** The team could not find the advance: the customer may send it again (2 more days). */
+    public function rejectDeposit(CommissionRequest $request, User $staff, string $reason): void
+    {
+        $r = $this->asStaff($request, $staff, function (CommissionRequest $r) use ($staff) {
+            $payment = $r->depositWaiting();
+            if ($r->status !== CommissionRequest::DEPOSIT || !$payment) {
+                throw ValidationException::withMessages(['request' => __('This request has changed. Please reload the page.')]);
+            }
+            $payment->update(['status' => PaymentStatus::Failed, 'verified_by' => $staff->id, 'verified_at' => now()]);
+            $r->forceFill(['deposit_due_by' => now()->addDays(2)])->save();
+        });
+        activity('security')->performedOn($r)->causedBy($staff)->event('deposit-rejected')->withProperties(['reason' => $reason])->log('Advance not found');
+        $r->user?->notify(new CommissionUpdate($r, CommissionUpdate::DEPOSIT_NOT_FOUND, false, $reason));
+    }
+
+    /** The team sent an advance back to the customer and records the transaction ID. */
+    public function refundDeposit(CommissionRequest $request, User $staff, string $reference): void
+    {
+        $r = $this->asStaff($request, $staff, function (CommissionRequest $r) use ($reference) {
+            if ($r->deposit_outcome !== CommissionRequest::DEPOSIT_REFUND_DUE) {
+                throw ValidationException::withMessages(['request' => __('This request has changed. Please reload the page.')]);
+            }
+            $r->payments()->where('status', PaymentStatus::Success->value)->update(['status' => PaymentStatus::Refunded->value]);
+            $r->forceFill(['deposit_outcome' => CommissionRequest::DEPOSIT_REFUNDED, 'deposit_refund_reference' => $reference, 'deposit_settled_at' => now()])->save();
+        });
+        activity('security')->performedOn($r)->causedBy($staff)->event('deposit-refunded')
+            ->withProperties(['amount' => (float) $r->deposit_amount, 'reference' => $reference])->log('Advance refunded');
+        $r->user?->notify(new CommissionUpdate($r, CommissionUpdate::DEPOSIT_REFUNDED));
+    }
+
+    /**
+     * At checkout (inside its transaction): advances paid for these artworks come off the price. Their payment rows
+     * move onto the order. Returns the total taken off.
+     */
+    public static function applyDeposits(Order $order, User $customer, array $artworkIds): float
+    {
+        $requests = CommissionRequest::where('user_id', $customer->id)->whereIn('artwork_id', $artworkIds)
+            ->where('status', CommissionRequest::READY)->whereNotNull('deposit_paid_at')->whereNull('deposit_outcome')
+            ->lockForUpdate()->get();
+        $total = 0.0;
+        foreach ($requests as $r) {
+            $payment = $r->payments()->where('status', PaymentStatus::Success->value)->lockForUpdate()->first();
+            if (!$payment) {
+                continue;
+            }
+            $payment->forceFill(['payable_type' => $order->getMorphClass(), 'payable_id' => $order->id])->save();
+            $r->forceFill(['deposit_outcome' => CommissionRequest::DEPOSIT_APPLIED, 'deposit_settled_at' => now()])->save();
+            $total += (float) $payment->amount;
+        }
+
+        return round($total, 2);
+    }
+
+    /** Advances paid for artworks in a cart, to show at checkout before placing. */
+    public static function depositsFor(User $customer, array $artworkIds): float
+    {
+        return round((float) CommissionRequest::where('user_id', $customer->id)->whereIn('artwork_id', $artworkIds)
+            ->where('status', CommissionRequest::READY)->whereNotNull('deposit_paid_at')->whereNull('deposit_outcome')
+            ->sum('deposit_amount'), 2);
     }
 
     /**
@@ -114,7 +249,11 @@ class CommissionDesk
             if (!in_array($r->status, CommissionRequest::OPEN, true) || $r->ordered()) {
                 throw ValidationException::withMessages(['request' => __('This request can\'t be cancelled now.')]);
             }
+            if ($r->status === CommissionRequest::DEPOSIT && $r->depositWaiting()) {
+                throw ValidationException::withMessages(['request' => __('Your advance is being checked. You can cancel once it is checked.')]);
+            }
             $this->release($r);
+            $this->settleDeposit($r, keep: $r->deposit_paid_at?->lt(now()->subHours(self::DEPOSIT_GRACE_HOURS)) ?? false);
             $r->forceFill(['status' => CommissionRequest::CANCELLED, 'closed_at' => now()])->save();
         });
         $r->artist?->user?->notify(new CommissionUpdate($r, CommissionUpdate::CANCELLED, true));
@@ -123,11 +262,16 @@ class CommissionDesk
     /** The artist stops a request they had agreed to (before it is bought). */
     public function withdraw(CommissionRequest $request, User $artistUser, ?string $note): void
     {
-        $r = $this->asArtist($request, $artistUser, [CommissionRequest::MAKING, CommissionRequest::READY], function (CommissionRequest $r) use ($note, $artistUser) {
+        $r = $this->asArtist($request, $artistUser, [CommissionRequest::DEPOSIT, CommissionRequest::MAKING, CommissionRequest::READY], function (CommissionRequest $r) use ($note, $artistUser) {
             if ($r->ordered()) {
                 throw ValidationException::withMessages(['request' => __('This piece has been ordered; handle it from your orders.')]);
             }
+            if ($r->status === CommissionRequest::DEPOSIT && $r->depositWaiting()) {
+                throw ValidationException::withMessages(['request' => __('The customer\'s advance is being checked. Try again once it is checked.')]);
+            }
             $this->release($r);
+            // The artist stops: any advance goes back to the customer.
+            $this->settleDeposit($r, keep: false);
             $r->forceFill(['status' => CommissionRequest::CANCELLED, 'artist_note' => $this->clean($note, $artistUser), 'closed_at' => now()])->save();
         });
         $r->user?->notify(new CommissionUpdate($r, CommissionUpdate::CANCELLED));
@@ -172,6 +316,43 @@ class CommissionDesk
         $r?->user?->notify(new CommissionUpdate($r, CommissionUpdate::READY));
     }
 
+    /**
+     * A paid advance still with the request, when it ends: back to the customer (the team sends it and records the
+     * transaction ID), or kept by the artist less our commission, usable at once.
+     */
+    private function settleDeposit(CommissionRequest $r, bool $keep): void
+    {
+        if (!$r->deposit_paid_at || $r->deposit_outcome !== null) {
+            return;
+        }
+        if (!$keep) {
+            $r->forceFill(['deposit_outcome' => CommissionRequest::DEPOSIT_REFUND_DUE])->save();
+            DB::afterCommit(function () use ($r) {
+                $staff = User::permission(Permission::ManagePayouts->value)->where('status', 'active')
+                    ->whereKeyNot($r->user_id)->whereKeyNot((int) $r->artist?->user_id)->get();
+                Notification::send($staff, new CommissionDepositForStaff($r, refund: true));
+            });
+
+            return;
+        }
+        $artist = $r->artist;
+        $amount = (float) $r->deposit_amount;
+        $cut = app(Commission::class)->forSale($artist, (float) $r->quote_price);
+        $commission = round((float) $cut['commission'] * $amount / max(1, (float) $r->quote_price), 2);
+        $label = mb_substr(__('Advance kept: custom artwork request #:id', ['id' => $r->id]), 0, 255);
+        ArtistTransaction::record($artist, TransactionType::Sale, $amount, [
+            'entry_key' => "deposit:commission:{$r->id}", 'reference_type' => $r->getMorphClass(), 'reference_id' => $r->id,
+            'available_at' => now(), 'description' => $label,
+        ]);
+        if ($commission > 0) {
+            ArtistTransaction::record($artist, TransactionType::Commission, -1 * $commission, [
+                'entry_key' => "deposit-commission:commission:{$r->id}", 'reference_type' => $r->getMorphClass(), 'reference_id' => $r->id,
+                'available_at' => now(), 'description' => mb_substr((float) $cut['rate'] . '% · ' . $label, 0, 255),
+            ]);
+        }
+        $r->forceFill(['deposit_outcome' => CommissionRequest::DEPOSIT_KEPT, 'deposit_settled_at' => now()])->save();
+    }
+
     /** The finished piece, if any, stops being kept for the customer and goes on sale to everyone. */
     private function release(CommissionRequest $r): void
     {
@@ -199,6 +380,22 @@ class CommissionDesk
             $change($r);
 
             return $r;
+        });
+    }
+
+    /** The team acts on someone else's request only: never on their own, as customer or as artist. */
+    private function asStaff(CommissionRequest $request, User $staff, callable $change): CommissionRequest
+    {
+        $request->loadMissing('artist');
+        if ((int) $request->user_id === (int) $staff->id || (int) $request->artist?->user_id === (int) $staff->id) {
+            throw ValidationException::withMessages(['request' => __('You can\'t act on your own request.')]);
+        }
+
+        return DB::transaction(function () use ($request, $change) {
+            $r = CommissionRequest::whereKey($request->id)->lockForUpdate()->firstOrFail();
+            $change($r);
+
+            return $r->load('artist');
         });
     }
 

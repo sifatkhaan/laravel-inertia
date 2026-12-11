@@ -1,5 +1,8 @@
 import React from 'react'
 import {
+  BankOutlined,
+  FileDoneOutlined,
+  MailOutlined,
   FileTextOutlined,
   PictureOutlined,
   DashboardOutlined,
@@ -25,14 +28,18 @@ import { useT } from '../lib/i18n';
 import PanelLayout from './PanelLayout';
 
 function AdminLayout({ children }) {
-  const { auth } = usePage().props
+  const { auth, contactCount = 0 } = usePage().props
   const { url } = usePage()
-  const { t } = useT()
+  const { t, n } = useT()
 
   const navItems = [
     { key: '/admin/dashboard', icon: <DashboardOutlined />, label: <Link href='/admin/dashboard'>{t('Dashboard')}</Link> },
     can(auth?.user, PERMISSIONS.MANAGE_ORDERS) &&
       { key: '/admin/orders', icon: <ShoppingOutlined />, label: <Link href='/admin/orders'>{t('Orders')}</Link> },
+    (can(auth?.user, PERMISSIONS.VERIFY_PAYMENTS) || can(auth?.user, PERMISSIONS.MANAGE_PAYOUTS)) &&
+      { key: '/admin/advances', icon: <FileDoneOutlined />, label: <Link href='/admin/advances'>{t('Custom artwork advances')}</Link> },
+    can(auth?.user, PERMISSIONS.MANAGE_ORDERS) &&
+      { key: '/admin/contact', icon: <MailOutlined />, label: <Link href='/admin/contact'>{t('Contact messages')}{contactCount > 0 ? ` (${n(contactCount)})` : ''}</Link> },
     can(auth?.user, PERMISSIONS.MANAGE_ORDERS) &&
       { key: '/admin/returns', icon: <RollbackOutlined />, label: <Link href='/admin/returns'>{t('Returns and refunds')}</Link> },
     { key: '/admin/items', icon: <VideoCameraOutlined />, label: <Link href='/admin/items'>{t('Artworks')}</Link> },
@@ -64,6 +71,8 @@ function AdminLayout({ children }) {
       { key: '/admin/settings/commission', icon: <PercentageOutlined />, label: <Link href='/admin/settings/commission'>{t('Commission rules')}</Link> },
     can(auth?.user, PERMISSIONS.MANAGE_SETTINGS) &&
       { key: '/admin/settings/shipping', icon: <CarOutlined />, label: <Link href='/admin/settings/shipping'>{t('Delivery charges')}</Link> },
+    can(auth?.user, PERMISSIONS.MANAGE_SETTINGS) &&
+      { key: '/admin/settings/money-rules', icon: <BankOutlined />, label: <Link href='/admin/settings/money-rules'>{t('Withdrawals and advances')}</Link> },
     can(auth?.user, PERMISSIONS.MANAGE_SETTINGS) &&
       { key: '/admin/settings/payments', icon: <WalletOutlined />, label: <Link href='/admin/settings/payments'>{t('Payment settings')}</Link> },
     can(auth?.user, PERMISSIONS.VIEW_ACTIVITY_LOG) &&

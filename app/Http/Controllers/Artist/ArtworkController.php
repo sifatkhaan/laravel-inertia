@@ -472,7 +472,7 @@ class ArtworkController extends Controller
             'weight_kg' => ['nullable', 'numeric', 'min:0.01', 'max:2000'],
             'is_framed' => ['boolean'],
             'is_fragile' => ['boolean'],
-            'ready_to_ship_days' => ['required', 'integer', 'min:1', 'max:30'],
+            'ready_to_ship_days' => ['required', 'integer', 'min:1', 'max:5'],
             ...$this->priceRules(),
         ], [
             'title_en.required_without' => __('Give the artwork a title, in English or Bangla.'),

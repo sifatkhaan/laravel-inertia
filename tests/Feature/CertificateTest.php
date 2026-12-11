@@ -92,8 +92,15 @@ class CertificateTest extends TestCase
             ->assertInertia(fn ($page) => $page->where('order.parcels.0.items.0.certificate.code', $c->code));
         $this->get("/orders/{$number}/items/{$item->id}/certificate")->assertOk()
             ->assertInertia(fn ($page) => $page->component('Certificates/Show')->where('owner', 'Nila Rahman')->where('certificate.valid', true));
-        // Nobody else gets the printable copy.
+        // The same as a PDF file, and the invoice too.
+        $pdf = $this->get("/orders/{$number}/items/{$item->id}/certificate.pdf")->assertOk()->assertHeader('Content-Type', 'application/pdf');
+        $this->assertStringStartsWith('%PDF', $pdf->getContent());
+        $this->assertStringContainsString('attachment;', $pdf->headers->get('Content-Disposition'));
+        $this->assertStringStartsWith('%PDF', $this->get("/orders/{$number}/invoice.pdf")->assertOk()->getContent());
+        // Nobody else gets the printable copy or the files.
         $this->actingAs(User::factory()->create())->get("/orders/{$number}/items/{$item->id}/certificate")->assertNotFound();
+        $this->get("/orders/{$number}/items/{$item->id}/certificate.pdf")->assertNotFound();
+        $this->get("/orders/{$number}/invoice.pdf")->assertNotFound();
 
         // Anyone can check it, typed loosely; the owner is never shown.
         auth()->logout();

@@ -84,6 +84,11 @@ class OrderEmailsTest extends TestCase
 
         $this->asAdmin()->post("/admin/orders/{$order->id}/confirm")->assertSessionHasNoErrors();
         $this->assertTrue($this->sentTo($this->buyer, OrderUpdate::CONFIRMED));
+        // The confirmation email carries the invoice as a PDF.
+        $mail = Notification::sent($this->buyer, OrderUpdate::class)->first(fn ($n) => $n->event === OrderUpdate::CONFIRMED)->toMail($this->buyer);
+        $this->assertCount(1, $mail->rawAttachments);
+        $this->assertStringStartsWith('%PDF', $mail->rawAttachments[0]['data']);
+        $this->assertSame("invoice-{$order->number}.pdf", $mail->rawAttachments[0]['name']);
         $this->assertTrue($this->sentTo($this->artist->user, ParcelForArtist::NEW));
 
         $shipment = $order->shipments()->sole();

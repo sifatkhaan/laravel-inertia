@@ -44,6 +44,18 @@ class Category extends Model
 
     public const MENU_CACHE = 'categories.menu';
 
+    /** Where this collection is shown: the shop with it chosen. */
+    public function shopUrl(): string
+    {
+        if ($this->parent_id) {
+            $parent = $this->relationLoaded('parent') ? $this->parent : $this->parent()->first(['id', 'slug']);
+
+            return '/shop?' . http_build_query(['category' => $parent?->slug, 'sub' => $this->slug]);
+        }
+
+        return '/shop?' . http_build_query(['category' => $this->slug]);
+    }
+
     /** Top-level categories with their children, for the menu on every page (cached until a category changes). */
     public static function menu(): \Illuminate\Database\Eloquent\Collection
     {

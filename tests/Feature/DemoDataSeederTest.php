@@ -38,6 +38,6 @@ class DemoDataSeederTest extends TestCase
         $this->assertStringContainsString('.webp', $artwork->imageUrl());
         $this->assertSame(12, \Spatie\MediaLibrary\MediaCollections\Models\Media::where('collection_name', 'images')->count());
         $this->get("/art/{$artwork->slug}")->assertOk()->assertSee('Tree Root');
-        $this->get("/category/{$artwork->category->parent_id}")->assertOk()->assertSee('Tree Root');
+        $this->get($artwork->category->parent->shopUrl())->assertOk()->assertSee('Tree Root');
     }
 }

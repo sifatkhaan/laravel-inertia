@@ -1,6 +1,6 @@
 import { Head, Link } from '@inertiajs/react';
 import { QRCode } from 'antd';
-import { FiAlertTriangle, FiArrowLeft, FiCheckCircle, FiPrinter } from 'react-icons/fi';
+import { FiAlertTriangle, FiArrowLeft, FiCheckCircle, FiDownload, FiPrinter } from 'react-icons/fi';
 import Button from '../../components/ui/Button';
 import Container from '../../components/ui/Container';
 import { useT } from '../../lib/i18n';
@@ -28,7 +28,11 @@ export default function Show({ certificate: c, owner, printable, back }) {
             {printable && (
                 <div className='mb-4 flex flex-wrap items-center justify-between gap-2'>
                     <Link href={back} className='inline-flex items-center gap-1 text-sm underline'><FiArrowLeft aria-hidden /> {t('Back to the order')}</Link>
-                    <Button size='sm' onClick={() => window.print()}><FiPrinter aria-hidden className='mr-1 inline' /> {t('Print or save as PDF')}</Button>
+                    <span className='flex gap-2'>
+                        {/* A real file download, not an Inertia visit. */}
+                        <a href={`${typeof window !== 'undefined' ? window.location.pathname : ''}.pdf`} className='inline-flex items-center rounded border border-paper-400 px-3 py-1.5 text-sm hover:bg-paper-200'><FiDownload aria-hidden className='mr-1 inline' /> {t('Download PDF')}</a>
+                        <Button size='sm' onClick={() => window.print()}><FiPrinter aria-hidden className='mr-1 inline' /> {t('Print')}</Button>
+                    </span>
                 </div>
             )}
             {!printable && (

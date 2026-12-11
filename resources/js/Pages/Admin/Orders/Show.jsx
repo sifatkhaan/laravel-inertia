@@ -217,6 +217,7 @@ export default function OrderShow({ order, demoNumbers, ownOrder, canVerify }) {
               <Descriptions.Item label={t('Delivery')}>{taka(order.shipping_total)}</Descriptions.Item>
               {order.insurance_total > 0 && <Descriptions.Item label={t('Transit insurance')}>{taka(order.insurance_total)}</Descriptions.Item>}
               <Descriptions.Item label={<strong>{t('Total')}</strong>}><strong>{taka(order.grand_total)}</strong></Descriptions.Item>
+              {order.deposit_total > 0 && <Descriptions.Item label={t('Advance already paid')}>−{taka(order.deposit_total)}</Descriptions.Item>}
             </Descriptions>
           </Card>
         </Col>

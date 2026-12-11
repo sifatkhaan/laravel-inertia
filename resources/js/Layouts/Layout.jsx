@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { FiCalendar, FiChevronDown, FiEdit3, FiHelpCircle, FiGlobe, FiHeart, FiMapPin, FiMenu, FiMessageCircle, FiPackage, FiShoppingBag, FiTag, FiUser, FiX } from 'react-icons/fi';
 import { can, PERMISSIONS } from '../lib/permissions'
 import { switchLocale, useT } from '../lib/i18n';
+import { collectionUrl } from '../lib/collections';
 import Button from '../components/ui/Button';
 import Container from '../components/ui/Container';
 import Logo from '../components/ui/Logo';
@@ -56,24 +57,10 @@ export default function Layout({ children }) {
     { href: '/shop', label: t('Shop') },
     { href: '/blog-list', label: t('Journal') },
     { href: '/artists/join', label: t('Sell your art') },
-    // About and Contact appear once the team publishes those pages (step 6.1).
-    ...sitePages.filter((p) => p.slug === 'about' || p.slug === 'contact').map((p) => ({ href: `/p/${p.slug}`, label: p.title })),
+    // Contact appears once the team publishes that page.
+    ...sitePages.filter((p) => p.slug === 'contact').map((p) => ({ href: `/p/${p.slug}`, label: p.title })),
   ]
   const writeLink = { href: '/blogs/create', label: t('Write') }
-
-  const categoryMenu = {
-    items: categories.map((category) => ({
-      key: category.id,
-      label: <Link href={`/category/${category.id}`}>{category.name}</Link>,
-      children: category.children?.length ? [
-        { key: `${category.id}-all`, label: <Link href={`/category/${category.id}`}>{t('All :name', { name: category.name })}</Link> },
-        ...category.children.map((sub) => ({
-          key: sub.id,
-          label: <Link href={`/category/${category.id}?subcategory_id=${sub.id}`}>{sub.name}</Link>,
-        })),
-      ] : undefined,
-    })),
-  }
 
   const cartButton = (
     <Link href='/cart' aria-label={cartCount ? t('Cart, :count items', { count: n(cartCount) }) : t('Cart')}
@@ -190,13 +177,7 @@ export default function Layout({ children }) {
         <div className='hidden border-t border-paper-200 lg:block'>
           <Container>
             <nav className='flex h-11 items-center gap-7' aria-label={t('Main')}>
-              {nav.slice(0, 2).map((item) => navLink(item))}
-              <Dropdown menu={categoryMenu} placement="bottom">
-                <button type="button" className={`flex items-center gap-1 whitespace-nowrap text-[0.95rem] ${url.startsWith('/category') ? 'text-ink font-semibold' : 'text-ink-muted hover:text-ink'}`}>
-                  {t('Collections')} <FiChevronDown aria-hidden />
-                </button>
-              </Dropdown>
-              {nav.slice(2).map((item) => navLink(item))}
+              {nav.map((item) => navLink(item))}
               {canCreateBlog && navLink(writeLink)}
             </nav>
           </Container>
@@ -216,15 +197,7 @@ export default function Layout({ children }) {
           <button type="button" onClick={() => setMenuOpen(false)} className='rounded p-2 text-2xl' aria-label={t('Close menu')}><FiX /></button>
         </div>
         <nav className='flex flex-col px-5 py-3' aria-label={t('Main')} onClick={(e) => e.target.closest('a') && setMenuOpen(false)}>
-          {nav.slice(0, 2).map((item) => navLink(item, 'border-b border-paper-200 py-3'))}
-          <p className='eyebrow pt-5 pb-2'>{t('Collections')}</p>
-          {categories.map((category) => (
-            <Link key={category.id} href={`/category/${category.id}`} className='border-b border-paper-200 py-3 text-ink-muted hover:text-ink'>
-              {category.name}
-            </Link>
-          ))}
-          <div className='pt-4' />
-          {nav.slice(2).map((item) => navLink(item, 'border-b border-paper-200 py-3'))}
+          {nav.map((item) => navLink(item, 'border-b border-paper-200 py-3'))}
           {canCreateBlog && navLink(writeLink, 'border-b border-paper-200 py-3')}
           <div className='flex flex-wrap gap-2 pt-6'>{accountActions}</div>
         </nav>
@@ -246,7 +219,7 @@ export default function Layout({ children }) {
             <p className='eyebrow mb-3 !text-white'>{t('Explore')}</p>
             <ul className='space-y-2 text-sm'>
               {categories.slice(0, 5).map((category) => (
-                <li key={category.id}><Link href={`/category/${category.id}`} className='hover:text-white'>{category.name}</Link></li>
+                <li key={category.id}><Link href={collectionUrl(category)} className='hover:text-white'>{category.name}</Link></li>
               ))}
               <li><Link href="/blog-list" className='hover:text-white'>{t('Journal')}</Link></li>
             </ul>

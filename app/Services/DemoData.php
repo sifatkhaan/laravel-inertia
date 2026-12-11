@@ -340,7 +340,10 @@ class DemoData
         $returns = ReturnRequest::whereIn('order_item_id', $items)->orWhereIn('user_id', $users)->pluck('id')->all();
         $registrations = ArtistRegistration::whereIn('artist_profile_id', $artists)->pluck('id')->all();
         $payments = Payment::where('created_at', '>=', $since)->where(fn ($q) => $q->where(fn ($q) => $q->where('payable_type', (new Order)->getMorphClass())->whereIn('payable_id', $orderIds))
-            ->orWhere(fn ($q) => $q->where('payable_type', (new ArtistRegistration)->getMorphClass())->whereIn('payable_id', $registrations)))->pluck('id')->all();
+            ->orWhere(fn ($q) => $q->where('payable_type', (new ArtistRegistration)->getMorphClass())->whereIn('payable_id', $registrations))
+            // Custom artwork advances still with their request.
+            ->orWhere(fn ($q) => $q->where('payable_type', (new \App\Models\CommissionRequest)->getMorphClass())
+                ->whereIn('payable_id', \App\Models\CommissionRequest::whereIn('user_id', $users)->orWhereIn('artist_profile_id', $artists)->pluck('id'))))->pluck('id')->all();
         $refunds = Refund::whereIn('payment_id', $payments)->orWhereIn('return_id', $returns)->pluck('id')->all();
         $payouts = Payout::whereIn('artist_profile_id', $artists)->pluck('id')->all();
         $methods = PayoutMethod::whereIn('artist_profile_id', $artists)->pluck('id')->all();

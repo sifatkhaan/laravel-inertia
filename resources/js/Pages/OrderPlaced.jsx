@@ -242,7 +242,7 @@ export default function OrderPlaced({ order, placed, number, canCancel }) {
             <section className={`mb-6 flex gap-3 rounded-md border p-4 sm:p-5 ${paid ? 'border-sage-300 bg-sage-50' : 'border-amber-300 bg-amber-50'}`}>
                 {paid ? <FiCheckCircle aria-hidden className='mt-0.5 shrink-0 text-sage-700' /> : <FiClock aria-hidden className='mt-0.5 shrink-0 text-amber-800' />}
                 <div className='text-sm'>
-                    {!manual && <p>{t('Cash on delivery: please keep :amount ready for the delivery person.', { amount: taka(order.grand_total) })}</p>}
+                    {!manual && <p>{t('Cash on delivery: please keep :amount ready for the delivery person.', { amount: taka(order.grand_total - (order.deposit_total ?? 0)) })}</p>}
                     {manual && !paid && (
                         <>
                             <p className='font-semibold'>{t('We are checking your :name payment.', { name: WALLETS[order.payment_method] })}</p>
@@ -319,6 +319,12 @@ export default function OrderPlaced({ order, placed, number, canCancel }) {
                     <div className='flex justify-between border-t border-paper-300 pt-3 text-base font-semibold'>
                         <dt>{t('Total')}</dt><dd><Price amount={order.grand_total} className='text-xl' /></dd>
                     </div>
+                    {order.deposit_total > 0 && (
+                        <>
+                            <div className='flex justify-between text-sage-800'><dt>{t('Advance already paid')}</dt><dd>−<Price amount={order.deposit_total} /></dd></div>
+                            <div className='flex justify-between font-semibold'><dt>{t('Paid with this order')}</dt><dd><Price amount={order.grand_total - order.deposit_total} /></dd></div>
+                        </>
+                    )}
                 </dl>
             </section>
 

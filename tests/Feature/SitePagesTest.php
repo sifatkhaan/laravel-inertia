@@ -42,19 +42,21 @@ class SitePagesTest extends TestCase
         $this->get('/p/returns')->assertOk()->assertInertia(fn (Assert $p) => $p->component('Page')
             ->where('page.slug', 'returns')
             ->where('page.html', fn ($html) => str_contains($html, \App\Support\LocalNumber::digits(9)) && !str_contains($html, '{return_days}')));
-        $this->get('/p/contact')->assertNotFound(); // a draft
+        \App\Models\Page::where('slug', 'shipping')->update(['is_published' => false]);
+        \Illuminate\Support\Facades\Cache::forget('site-pages.footer');
+        $this->get('/p/shipping')->assertNotFound(); // a draft
         $this->get('/p/nothing-here')->assertNotFound();
 
         // The footer lists the published ones only.
         $this->get('/')->assertInertia(fn (Assert $p) => $p->where('sitePages', fn ($pages) => collect($pages)->pluck('slug')->contains('terms')
-            && !collect($pages)->pluck('slug')->contains('contact')));
+            && !collect($pages)->pluck('slug')->contains('shipping')));
     }
 
     public function test_a_page_can_never_carry_a_script_or_a_javascript_link(): void
     {
         $evil = "Hi <script>alert(1)</script> <img src=x onerror=alert(2)>\n\n[click](javascript:alert(3)) [ok](/shop)";
-        Page::where('slug', 'about')->update(['body' => $evil, 'body_bn' => $evil]);
-        $this->get('/p/about')->assertOk()->assertInertia(fn (Assert $p) => $p->where('page.html', fn ($html) => !str_contains($html, '<script')
+        Page::where('slug', 'shipping')->update(['body' => $evil, 'body_bn' => $evil]);
+        $this->get('/p/shipping')->assertOk()->assertInertia(fn (Assert $p) => $p->where('page.html', fn ($html) => !str_contains($html, '<script')
             && !str_contains($html, 'onerror') && !str_contains($html, 'javascript:') && str_contains($html, 'href="/shop"')));
     }
 

@@ -54,6 +54,20 @@ class Order extends Model
         return $this->hasMany(Shipment::class);
     }
 
+    /**
+     * Payments and history point at an order by type and id, with no database link. When an order is deleted
+     * they go with it, so a later order that gets the same id never shows someone else's payment.
+     */
+    protected static function booted(): void
+    {
+        static::deleting(function (Order $order) {
+            $shipments = $order->shipments()->pluck('id');
+            $order->payments()->delete();
+            $order->statusHistory()->delete();
+            OrderStatusHistory::where('statusable_type', (new Shipment)->getMorphClass())->whereIn('statusable_id', $shipments)->delete();
+        });
+    }
+
     public function items(): HasMany
     {
         return $this->hasMany(OrderItem::class);

@@ -138,11 +138,14 @@ class Checkout
             if (abs($grand - (float) $input['expected_total']) > 0.009) {
                 throw ValidationException::withMessages(['total' => __('The total has changed (a price, stock or delivery charge changed). Please check it and place the order again.')]);
             }
+            // Advances already paid for custom pieces in this cart come off what is paid now.
+            $depositDue = CommissionDesk::depositsFor($user, collect($lines)->map(fn ($l) => $l['artwork']->id)->all());
+            $toPay = round($grand - $depositDue, 2);
             $method = $input['method'];
             if ($method === 'cod' && $parcels->contains(fn ($p) => $p['tier'] !== DeliveryTier::STANDARD)) {
                 throw ValidationException::withMessages(['method' => __('Valuable artworks are sent with secured delivery, so they cannot be paid on delivery. Please pay with bKash or Nagad.')]);
             }
-            if ($method === 'cod' && ($limit = self::codLimit()) !== null && $grand > $limit) {
+            if ($method === 'cod' && ($limit = self::codLimit()) !== null && $toPay > $limit) {
                 throw ValidationException::withMessages(['method' => __('Cash on delivery is for orders up to :amount. Please pay with bKash or Nagad.', ['amount' => number_format($limit)])]);
             }
 
@@ -168,6 +171,13 @@ class Checkout
             $order->forceFill(['number' => sprintf('ART-%s-%05d', now()->format('ym'), $order->id)])->save();
             if ($coupon) {
                 OrderCoupons::redeem($coupon, $order, $user, $discount);
+            }
+            if ($depositDue > 0) {
+                $applied = CommissionDesk::applyDeposits($order, $user, collect($lines)->map(fn ($l) => $l['artwork']->id)->all());
+                if (abs($applied - $depositDue) > 0.009) {
+                    throw ValidationException::withMessages(['total' => __('The total has changed (a price, stock or delivery charge changed). Please check it and place the order again.')]);
+                }
+                $order->forceFill(['deposit_total' => $applied])->save();
             }
 
             $confirmHours = (int) Setting::get('order.confirm_hours', 48);
@@ -219,7 +229,7 @@ class Checkout
                 'gateway' => $method,
                 'transaction_id' => $method === 'cod' ? null : $input['transaction_id'],
                 'sender_number' => $method === 'cod' ? null : $input['sender_number'],
-                'amount' => $grand,
+                'amount' => $toPay,
                 'status' => PaymentStatus::Initiated,
             ]);
             $order->statusHistory()->create(['to_status' => OrderStatus::Pending->value, 'changed_by' => $user->id,

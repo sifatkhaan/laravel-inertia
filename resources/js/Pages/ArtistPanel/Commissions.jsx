@@ -128,6 +128,7 @@ export default function ArtistCommissions({ settings, limits, drafts = [], reque
                 </p>
                 {r.quote_price && <p className='mt-2 text-sm'>{t('Your price:')} <strong>{taka(r.quote_price)}</strong> · {t('about :days days', { days: n(r.quote_days) })}</p>}
                 {r.status === 'requested' && <Answer r={r} limits={limits} />}
+                {r.status === 'deposit' && <p className='mt-2 rounded-md bg-amber-50 p-2 text-xs'>{t('The customer accepted your price. Wait until we tell you their advance is checked, then start.')}</p>}
                 {['making', 'ready'].includes(r.status) && !r.ordered && <Attach r={r} drafts={drafts} />}
               </li>
             )

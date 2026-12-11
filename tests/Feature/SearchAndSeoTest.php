@@ -103,7 +103,7 @@ class SearchAndSeoTest extends TestCase
             ->assertJsonPath('artworks.0.artist', 'Nila Rahman')
             ->assertJsonPath('artworks.0.sold_out', false)
             ->assertJsonCount(1, 'categories')
-            ->assertJsonPath('categories.0.url', fn ($url) => str_starts_with($url, '/category/'));
+            ->assertJsonPath('categories.0.url', fn ($url) => str_starts_with($url, '/shop?category='));
 
         $this->getJson('/search/suggest?q=nil')->assertJsonCount(1, 'artists')
             ->assertJsonPath('artists.0', ['name' => 'Nila Rahman', 'url' => '/artists/nila-rahman', 'count' => 1]);
@@ -169,7 +169,7 @@ class SearchAndSeoTest extends TestCase
         $this->assertStringContainsString(url('/shop'), $xml);
         $this->assertStringNotContainsString('draft-work', $xml);
         $this->assertStringNotContainsString('not-approved-yet', $xml);
-        $this->assertSame(1, substr_count($xml, '/category/'));
+        $this->assertSame(1, substr_count($xml, '/shop?category='));
     }
 
     public function test_robots_txt_hides_private_pages_but_not_artist_pages(): void

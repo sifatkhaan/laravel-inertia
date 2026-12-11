@@ -723,7 +723,7 @@ export default function ArtworkForm({ artwork, categories, materials, styles = [
             </div>
             <div className='grid gap-x-4 sm:grid-cols-2'>
               <FormField id='weight_kg' type='number' inputMode='decimal' step='0.01' min={0} label={t('Weight in kg (optional)')} {...field('weight_kg')} />
-              <FormField id='ready_to_ship_days' type='number' inputMode='numeric' min={1} max={30} label={t('Ready to send in (days)')}
+              <FormField id='ready_to_ship_days' type='number' inputMode='numeric' min={1} max={5} label={t('Ready to send in (days)')}
                 hint={t('Days you need to pack it after an order.')} {...field('ready_to_ship_days')} />
             </div>
             <Check id='is_framed' label={t('It comes framed')} checked={data.is_framed} onChange={(v) => setData('is_framed', v)} disabled={!editable} />

@@ -4,7 +4,10 @@ namespace App\Support;
 
 /**
  * First drafts of the site's pages (step 6.1), written from how the site really works. They are a starting
- * point: a lawyer should check Terms, Privacy and the Return policy before launch. Words in {braces} are
+ * point: a lawyer should check Terms, Privacy and the Return policy before launch. They follow the Digital
+ * Commerce Operation Guidelines 2021 (delivery in 5 days in the same city and 10 days elsewhere; refunds in 10
+ * days by the same payment method), the Consumer Rights Protection Act 2009, the Copyright Act 2023 and the
+ * Personal Data Protection Ordinance 2025, as reported; the lawyer should confirm. Words in {braces} are
  * filled in from the settings when the page is shown, so the numbers always match the site.
  */
 class DefaultPages
@@ -13,33 +16,6 @@ class DefaultPages
     public static function all(): array
     {
         return [
-            'about' => [
-                'title' => 'About us', 'title_bn' => 'আমাদের কথা', 'footer' => 'help', 'sort' => 1, 'published' => true,
-                'body' => <<<'MD'
-Borno Bilash is a marketplace for original art from Bangladesh. Painters, sketch artists, photographers, sculptors and craftspeople from across the country sell their work here, and we deliver it safely to your door.
-
-## How it works
-- **Every artist is checked** before they can sell: who they are, and that the work is their own.
-- **Every artwork is checked** by our team before it goes on sale.
-- **Your money is safe.** The artist is paid only after the artwork reaches you and the return window ({return_days} days) has passed.
-- **Originals come with a Certificate of Authenticity** you can check online at any time.
-
-## For artists
-If you make original work, you can [apply to sell with us](/artists/join).
-MD,
-                'body_bn' => <<<'MD'
-বর্ণবিলাস বাংলাদেশের মৌলিক শিল্পকর্মের একটা বাজার। দেশের নানা প্রান্তের চিত্রশিল্পী, স্কেচ শিল্পী, আলোকচিত্রী, ভাস্কর আর কারুশিল্পীরা এখানে তাঁদের কাজ বিক্রি করেন, আর আমরা তা নিরাপদে আপনার দরজায় পৌঁছে দিই।
-
-## কীভাবে চলে
-- **প্রতিজন শিল্পী যাচাই করা হয়** বিক্রির আগে: তিনি কে, আর কাজটা তাঁর নিজের কি না।
-- **প্রতিটা শিল্পকর্ম আমাদের দল দেখে** তারপর বিক্রিতে আসে।
-- **আপনার টাকা নিরাপদ।** শিল্পকর্ম আপনার হাতে পৌঁছানোর পর আর ফেরতের সময় ({return_days} দিন) শেষ হলে তবেই শিল্পী টাকা পান।
-- **মূল শিল্পকর্মের সাথে সত্যতার সনদ** থাকে, যা যেকোনো সময় অনলাইনে যাচাই করা যায়।
-
-## শিল্পীদের জন্য
-আপনি মৌলিক কাজ করলে [আমাদের সাথে বিক্রির আবেদন করুন](/artists/join)।
-MD,
-            ],
             'terms' => [
                 'title' => 'Terms of service', 'title_bn' => 'ব্যবহারের শর্ত', 'footer' => 'legal', 'sort' => 1, 'published' => true,
                 'body' => <<<'MD'
@@ -56,12 +32,13 @@ These terms apply to everyone who uses {site}. By using the site or placing an o
 - Prices are in Bangladeshi Taka and include the artwork; delivery is shown before you pay.
 - An order is placed when you confirm it. Payment by bKash or Nagad is checked by our team; cash on delivery is allowed up to {cod_max}.
 - An artwork is held for you once ordered. If the artist cannot send it, the order is cancelled and any payment is returned.
+- **Delivery time:** within 5 days of confirmation inside the same city, and within 10 days elsewhere in Bangladesh. A piece made for you on request takes the time agreed with the artist. If we miss the deadline you may cancel and get all your money back.
 
 ## 4. What you own
 Buying an artwork gives you the physical piece. **The copyright stays with the artist.** You may not copy, print, sell copies of, or use the image for business without the artist's written permission. Bangladesh's Copyright Act, 2023 applies.
 
 ## 5. Returns and refunds
-See our [Return and refund policy](/p/returns).
+See our [Return and refund policy](/p/returns). Money we owe you is returned within 10 days, to the same bKash, Nagad or card you paid with, at no cost to you.
 
 ## 6. Rules for everyone
 - Deal and pay only through {site}. Do not share phone numbers or ask to pay outside the site.
@@ -71,11 +48,14 @@ See our [Return and refund policy](/p/returns).
 ## 7. Our responsibility
 We do our best to check artists and artworks, but descriptions and photos come from the artist. Our liability for any order is limited to the amount you paid for it, except where the law says otherwise.
 
-## 8. Changes
+## 8. Complaints
+Write to us from the [Contact page](/p/contact). We reply within 2 working days and try to settle every complaint within 10 days. If you are not satisfied, you can also complain to the Directorate of National Consumer Rights Protection (ভোক্তা-অধিকার সংরক্ষণ অধিদপ্তর).
+
+## 9. Changes
 We may update these terms. The date of the latest change is shown on this page. Using the site after a change means you accept it.
 
-## 9. Law
-These terms are governed by the laws of Bangladesh.
+## 10. Law
+These terms are governed by the laws of Bangladesh, including the Consumer Rights Protection Act 2009 and the Digital Commerce Operation Guidelines 2021.
 MD,
                 'body_bn' => <<<'MD'
 {site} ব্যবহারকারী সবার জন্য এই শর্তগুলো প্রযোজ্য। সাইট ব্যবহার করলে বা অর্ডার দিলে আপনি এগুলোতে রাজি হচ্ছেন।
@@ -91,12 +71,13 @@ MD,
 - দাম টাকায়, শিল্পকর্মসহ; delivery চার্জ টাকা দেওয়ার আগে দেখানো হয়।
 - আপনি নিশ্চিত করলে অর্ডার হয়। bKash বা Nagad-এর টাকা আমাদের দল যাচাই করে; ক্যাশ অন ডেলিভারি {cod_max} পর্যন্ত চলে।
 - অর্ডার হলে শিল্পকর্মটা আপনার জন্য রাখা হয়। শিল্পী পাঠাতে না পারলে অর্ডার বাতিল হয় আর টাকা ফেরত দেওয়া হয়।
+- **Delivery-র সময়:** অর্ডার নিশ্চিত হওয়ার পর একই শহরে ৫ দিনের মধ্যে, আর বাংলাদেশের অন্য জায়গায় ১০ দিনের মধ্যে। অনুরোধে বানানো শিল্পকর্মে শিল্পীর সাথে ঠিক করা সময় লাগে। সময়ের মধ্যে না পৌঁছালে আপনি অর্ডার বাতিল করে পুরো টাকা ফেরত নিতে পারেন।
 
 ## ৪. আপনি কীসের মালিক
 শিল্পকর্ম কিনলে আপনি বস্তুটার মালিক হন। **কপিরাইট শিল্পীরই থাকে।** শিল্পীর লিখিত অনুমতি ছাড়া ছবিটা কপি, প্রিন্ট, কপি বিক্রি বা ব্যবসায় ব্যবহার করা যাবে না। বাংলাদেশের কপিরাইট আইন, ২০২৩ প্রযোজ্য।
 
 ## ৫. ফেরত ও টাকা ফেরত
-আমাদের [ফেরত ও টাকা ফেরতের নিয়ম](/p/returns) দেখুন।
+আমাদের [ফেরত ও টাকা ফেরতের নিয়ম](/p/returns) দেখুন। আপনার পাওনা টাকা ১০ দিনের মধ্যে যে bKash, Nagad বা card দিয়ে দিয়েছিলেন সেখানেই ফেরত দেওয়া হয়, আপনার কোনো খরচ ছাড়া।
 
 ## ৬. সবার জন্য নিয়ম
 - লেনদেন আর টাকা শুধু {site}-এর মাধ্যমে। ফোন নম্বর দেবেন না, সাইটের বাইরে টাকা চাইবেন না।
@@ -106,11 +87,14 @@ MD,
 ## ৭. আমাদের দায়
 আমরা শিল্পী আর শিল্পকর্ম যাচাইয়ের সর্বোচ্চ চেষ্টা করি, তবে বিবরণ আর ছবি শিল্পীর দেওয়া। আইনে অন্য কিছু না বললে, কোনো অর্ডারে আমাদের দায় সেই অর্ডারে আপনার দেওয়া টাকা পর্যন্ত।
 
-## ৮. পরিবর্তন
+## ৮. অভিযোগ
+[যোগাযোগ পাতা](/p/contact) থেকে আমাদের লিখুন। আমরা ২ কর্মদিবসের মধ্যে উত্তর দিই আর ১০ দিনের মধ্যে প্রতিটা অভিযোগের সমাধানের চেষ্টা করি। সন্তুষ্ট না হলে আপনি জাতীয় ভোক্তা-অধিকার সংরক্ষণ অধিদপ্তরেও অভিযোগ করতে পারেন।
+
+## ৯. পরিবর্তন
 আমরা এই শর্ত বদলাতে পারি। শেষ পরিবর্তনের তারিখ এই পাতায় দেখানো থাকে। পরিবর্তনের পর সাইট ব্যবহার করলে আপনি তা মেনে নিচ্ছেন।
 
-## ৯. আইন
-এই শর্ত বাংলাদেশের আইন অনুযায়ী চলবে।
+## ১০. আইন
+এই শর্ত বাংলাদেশের আইন অনুযায়ী চলবে, যার মধ্যে আছে ভোক্তা-অধিকার সংরক্ষণ আইন ২০০৯ আর ডিজিটাল কমার্স পরিচালনা নির্দেশিকা ২০২১।
 MD,
             ],
             'privacy' => [
@@ -137,8 +121,17 @@ We use only the cookies needed to keep you signed in, remember your cart and lan
 ## How long
 We keep order and payment records as the law requires for accounts. You can ask us to close your account; we then remove what we are not required to keep.
 
-## Your choices
-You can see and change your details on your profile, stop emails about new work from artists you follow, and ask us for a copy of your data or to correct it.
+## Your rights
+Under Bangladesh's Personal Data Protection Ordinance 2025 you can:
+- see the data we hold about you, and get a copy;
+- have it corrected;
+- ask us to delete it, except what the law requires us to keep;
+- take back a consent you gave, such as emails about new work from artists you follow.
+
+Many of these you can do yourself on your profile. For the rest, write to us from the [Contact page](/p/contact); we answer within 30 days.
+
+## Keeping it safe
+Payment and identity details are encrypted, staff see only what their work needs, and the team signs in with a second step. If a breach ever puts your data at risk, we will tell you and the authorities as the law requires.
 MD,
                 'body_bn' => <<<'MD'
 {site} চালাতে যা দরকার শুধু তা-ই আমরা রাখি, আর আপনার তথ্য কখনো বিক্রি করি না।
@@ -162,15 +155,27 @@ MD,
 ## কত দিন
 হিসাবের জন্য আইন যত দিন বলে, অর্ডার আর টাকার রেকর্ড তত দিন রাখি। আপনি account বন্ধ করতে বলতে পারেন; তখন যা রাখা বাধ্যতামূলক নয় তা মুছে দিই।
 
-## আপনার পছন্দ
-Profile থেকে তথ্য দেখতে ও বদলাতে পারেন, follow করা শিল্পীর নতুন কাজের email বন্ধ করতে পারেন, আর আপনার তথ্যের কপি চাইতে বা সংশোধন করতে বলতে পারেন।
+## আপনার অধিকার
+বাংলাদেশের ব্যক্তিগত উপাত্ত সুরক্ষা অধ্যাদেশ ২০২৫ অনুযায়ী আপনি পারেন:
+- আপনার সম্পর্কে আমাদের কাছে থাকা তথ্য দেখতে আর তার কপি নিতে;
+- তা সংশোধন করাতে;
+- তা মুছে ফেলতে বলতে, তবে আইন যা রাখতে বলে তা ছাড়া;
+- দেওয়া সম্মতি ফিরিয়ে নিতে, যেমন follow করা শিল্পীর নতুন কাজের email।
+
+এর অনেকগুলো profile থেকে নিজেই করতে পারেন। বাকিগুলোর জন্য [যোগাযোগ পাতা](/p/contact) থেকে লিখুন; আমরা ৩০ দিনের মধ্যে উত্তর দিই।
+
+## নিরাপত্তা
+টাকা আর পরিচয়ের তথ্য encrypted থাকে, দলের সদস্যরা কাজের জন্য যতটুকু দরকার শুধু ততটুকু দেখেন, আর দল দুই ধাপে login করে। কখনো তথ্য ফাঁস হয়ে আপনার ক্ষতির ঝুঁকি হলে আইন অনুযায়ী আপনাকে আর কর্তৃপক্ষকে জানাব।
 MD,
             ],
             'returns' => [
                 'title' => 'Return and refund policy', 'title_bn' => 'ফেরত ও টাকা ফেরতের নিয়ম', 'footer' => 'legal', 'sort' => 3, 'published' => true,
                 'body' => <<<'MD'
 ## Before it is sent
-You can cancel an order until the artist sends it. If you already paid, the full amount comes back to the number you paid from.
+You can cancel an order until the artist sends it. If you already paid, the full amount comes back to the number you paid from within 10 days.
+
+## If it is late or never arrives
+If the parcel doesn't reach you within 5 days in the same city or 10 days elsewhere, you may cancel and get all your money back within 10 days.
 
 ## After delivery
 You can ask to return an artwork within **{return_days} days** of delivery if it:
@@ -182,7 +187,7 @@ Ask from your order page, with photos of the problem. Please keep the packing.
 ## What happens next
 1. Our team looks at your request, usually within 2 working days.
 2. If we agree, we tell you whether to send the artwork back, and how.
-3. Once it is back (or if no return is needed), we send the refund to your bKash or Nagad number and give you the transaction ID.
+3. Once it is back (or if no return is needed), we send the refund to your bKash or Nagad number within 10 days and give you the transaction ID. You pay no charge for it.
 
 ## Not returnable
 - A change of mind, when the artwork is as described.
@@ -193,7 +198,10 @@ The artist is paid only after the return window ends, so your money is safe whil
 MD,
                 'body_bn' => <<<'MD'
 ## পাঠানোর আগে
-শিল্পী পাঠানোর আগ পর্যন্ত অর্ডার বাতিল করতে পারেন। আগে টাকা দিয়ে থাকলে যে নম্বর থেকে দিয়েছিলেন, সেখানে পুরো টাকা ফেরত আসে।
+শিল্পী পাঠানোর আগ পর্যন্ত অর্ডার বাতিল করতে পারেন। আগে টাকা দিয়ে থাকলে যে নম্বর থেকে দিয়েছিলেন, সেখানে ১০ দিনের মধ্যে পুরো টাকা ফেরত আসে।
+
+## দেরি হলে বা না পৌঁছালে
+একই শহরে ৫ দিনের মধ্যে বা অন্য জায়গায় ১০ দিনের মধ্যে পার্সেল না পৌঁছালে আপনি অর্ডার বাতিল করে ১০ দিনের মধ্যে পুরো টাকা ফেরত নিতে পারেন।
 
 ## পৌঁছানোর পর
 পৌঁছানোর **{return_days} দিনের মধ্যে** শিল্পকর্ম ফেরত দিতে চাইতে পারেন, যদি:
@@ -205,7 +213,7 @@ MD,
 ## এরপর
 ১. আমাদের দল সাধারণত ২ কর্মদিবসের মধ্যে অনুরোধ দেখে।
 ২. রাজি হলে জানাই শিল্পকর্ম ফেরত পাঠাতে হবে কি না, আর কীভাবে।
-৩. ফেরত এলে (বা ফেরত লাগবে না হলে) আপনার bKash বা Nagad নম্বরে টাকা পাঠিয়ে transaction ID জানাই।
+৩. ফেরত এলে (বা ফেরত লাগবে না হলে) ১০ দিনের মধ্যে আপনার bKash বা Nagad নম্বরে টাকা পাঠিয়ে transaction ID জানাই। এর জন্য আপনার কোনো খরচ নেই।
 
 ## যা ফেরত হয় না
 - মত বদলালে, যখন শিল্পকর্ম বিবরণ অনুযায়ীই আছে।
@@ -224,7 +232,7 @@ We deliver anywhere in Bangladesh.
 The delivery charge depends on where you live (inside or outside Dhaka) and the weight of the parcel. You see it at checkout before you pay. Fragile work such as sculpture gets extra packing, shown in the charge.
 
 ## Time
-Each artwork page shows how many days the artist needs to pack and send it. Delivery then usually takes 1–3 days inside Dhaka and 2–5 days elsewhere. You can follow every step on your order page.
+Each artwork page shows how many days (at most 5) the artist needs to pack and send it. In all, your parcel reaches you within 5 days of confirmation inside the same city and within 10 days elsewhere in Bangladesh; a piece made for you takes the time agreed with the artist. You can follow every step on your order page.
 
 ## Valuable artworks
 For high-value pieces you get a handover code. Give it to the courier only after you have checked the parcel.
@@ -242,7 +250,7 @@ MD,
 Delivery চার্জ নির্ভর করে আপনি কোথায় থাকেন (ঢাকার ভেতরে না বাইরে) আর পার্সেলের ওজনের ওপর। টাকা দেওয়ার আগে checkout-এ দেখানো হয়। ভাস্কর্যের মতো ভঙ্গুর কাজে বাড়তি প্যাকিং লাগে, যা চার্জে দেখানো থাকে।
 
 ## সময়
-প্রতিটা শিল্পকর্মের পাতায় লেখা থাকে শিল্পী কত দিনে প্যাক করে পাঠাবেন। তারপর সাধারণত ঢাকার ভেতরে ১–৩ দিন, বাইরে ২–৫ দিন লাগে। অর্ডারের পাতায় প্রতিটা ধাপ দেখতে পারবেন।
+প্রতিটা শিল্পকর্মের পাতায় লেখা থাকে শিল্পী কত দিনে (সর্বোচ্চ ৫ দিন) প্যাক করে পাঠাবেন। সব মিলিয়ে অর্ডার নিশ্চিত হওয়ার পর একই শহরে ৫ দিনের মধ্যে আর বাংলাদেশের অন্য জায়গায় ১০ দিনের মধ্যে পার্সেল পৌঁছায়; অনুরোধে বানানো শিল্পকর্মে শিল্পীর সাথে ঠিক করা সময় লাগে। অর্ডারের পাতায় প্রতিটা ধাপ দেখতে পারবেন।
 
 ## দামি শিল্পকর্ম
 বেশি দামের কাজে আপনি একটা হস্তান্তর কোড পাবেন। পার্সেল দেখে নেওয়ার পরই courier-কে কোডটা দিন।
@@ -255,9 +263,10 @@ Delivery চার্জ নির্ভর করে আপনি কোথা�
 MD,
             ],
             'contact' => [
-                'title' => 'Contact us', 'title_bn' => 'যোগাযোগ', 'footer' => 'help', 'sort' => 3, 'published' => false,
-                'body' => "Add your email, phone and office address here, then publish this page.",
-                'body_bn' => "এখানে আপনার email, ফোন আর অফিসের ঠিকানা লিখুন, তারপর পাতাটা প্রকাশ করুন।",
+                'title' => 'Contact us', 'title_bn' => 'যোগাযোগ', 'footer' => 'help', 'sort' => 3, 'published' => true,
+                // The form under this text reaches the team; add a phone, email or address here when you want them shown.
+                'body' => "Questions about an order, a payment, selling with us or anything else? Write to us with the form below. We usually reply within 1–2 working days.\n\nFor an order, please give its number (it starts with ART-).",
+                'body_bn' => "অর্ডার, টাকা, আমাদের সাথে বিক্রি বা অন্য কিছু নিয়ে প্রশ্ন? নিচের ফর্মে লিখুন। আমরা সাধারণত ১–২ কর্মদিবসের মধ্যে উত্তর দিই।\n\nঅর্ডার নিয়ে লিখলে অর্ডার নম্বরটা দিন (ART- দিয়ে শুরু)।",
             ],
         ];
     }

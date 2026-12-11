@@ -61,16 +61,19 @@ class CheckoutController extends Controller
             }
         }
         $codLimit = Checkout::codLimit();
+        // An advance already paid for a custom piece in the cart comes off what is paid now.
+        $deposit = \App\Services\CommissionDesk::depositsFor($user, $cart->items()->with('variant:id,artwork_id')->get()->pluck('variant.artwork_id')->filter()->all());
 
         return inertia('Checkout', [
             'coupon' => $coupon,
+            'deposit' => $deposit,
             'cart' => $summary,
             'addresses' => $addresses->map(fn (Address $a) => $a->only('id', 'label', 'recipient_name', 'phone', 'district', 'upazila', 'area', 'address_line', 'postcode', 'is_default')
                 + ['district_name' => Bangladesh::districtName($a->district), 'division_name' => Bangladesh::divisionName($a->division)])->values(),
             'addressId' => $chosen?->id,
             'numbers' => Checkout::paymentNumbers(),
             'codLimit' => $codLimit,
-            'codAllowed' => ($codLimit === null || $summary['total'] <= $codLimit) && $summary['cod_allowed'],
+            'codAllowed' => ($codLimit === null || $summary['total'] - $deposit <= $codLimit) && $summary['cod_allowed'],
             'codValuable' => !$summary['cod_allowed'],
             'noteMax' => Checkout::NOTE_MAX,
         ])->withViewData('seo', Seo::make(['title' => __('Checkout'), 'noindex' => true]));
@@ -153,6 +156,7 @@ class CheckoutController extends Controller
                 'shipping_total' => (float) $order->shipping_total,
                 'insurance_total' => (float) $order->insurance_total,
                 'grand_total' => (float) $order->grand_total,
+                'deposit_total' => (float) $order->deposit_total,
                 'transaction_id' => $payment?->transaction_id,
                 'address' => $order->shipping_address + ['district_name' => Bangladesh::districtName($order->shipping_address['district'] ?? null)],
                 'note' => $order->note,
