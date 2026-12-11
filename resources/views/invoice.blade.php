@@ -38,7 +38,7 @@
 </head>
 <body class="font-sans">
     <div class="toolbar">
-        <button type="button" onclick="window.print()">{{ __('Print or save as PDF') }}</button>
+        <button type="button" id="print-invoice">{{ __('Print or save as PDF') }}</button>
     </div>
     <main class="sheet">
         <header style="display:flex;justify-content:space-between;gap:24px;flex-wrap:wrap;margin-bottom:28px">
@@ -121,5 +121,6 @@
             <p>{{ __('Thank you for supporting artists from Bangladesh.') }}</p>
         </footer>
     </main>
+<script nonce="{{ \Illuminate\Support\Facades\Vite::cspNonce() }}">document.getElementById('print-invoice')?.addEventListener('click', () => window.print());</script>
 </body>
 </html>

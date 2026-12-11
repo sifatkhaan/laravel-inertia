@@ -121,6 +121,23 @@
 - ব্যানার শুধু এই সাইটের ঠিকানা (/ দিয়ে শুরু) বা https ঠিকানায় যায়; `//` বা `javascript:` চলে না।
 - ব্যানার আর জার্নালের ছবি pixel থেকে নতুন করে WebP বানানো হয়, তাই location বা লুকানো data থাকে না।
 
+### চালুর আগের পর্যালোচনা (ধাপ ৬.৪)
+- **Team-এর দুই ধাপের login:** admin আর moderator পাসওয়ার্ডের পরে email-এ পাওয়া ৬ সংখ্যার কোড দেন। কোড ১০ মিনিট চলে, ৫ বার ভুল দিলে বন্ধ, ঘণ্টায় সর্বোচ্চ ৬টা। কোড শুধু keyed hash হয়ে নিজের session-এ থাকে, email সাথে সাথে যায় (queue-তে জমা থাকে না)। "Browser বিশ্বাস" ৩০ দিনের; পাসওয়ার্ড বা email বদলালে সব বিশ্বস্ত browser বাতিল হয়। Admin-এর প্রতিটা পাতা আর কাজ, আর যাচাইয়ের আগের review-ছবি দেখাও এই ধাপের পরে। পাঠানো, ভুল আর সফল কোড নিরাপত্তা log-এ থাকে। (Test-এ `STAFF_TWO_STEP=false`; live-এ কখনো বন্ধ করবেন না।)
+- **Content-Security-Policy:** প্রতিটা পাতায় নতুন random nonce; শুধু এই সাইটের আর সেই nonce-যুক্ত script চলে। বাইরের কোনো সাইট থেকে কিছু লোড হয় না (3D-এর decoder-ও `public/vendor/`-এ রাখা), plugin বন্ধ, অন্য সাইটে frame করা যায় না, ফর্ম শুধু এই সাইটে যায়। Invoice-এর inline `onclick` সরানো হয়েছে।
+- **Rate limit:** logout ছাড়া প্রতিটা লেখার route-এ সীমা আছে। Login-এ account-প্রতি ৫ বার, আর একই IP থেকে মিনিটে ২০ বার।
+- **Cookie:** live server-এ (`APP_ENV=production`) session cookie নিজে থেকেই শুধু HTTPS-এ যায়।
+- **XAMPP:** project folder-এর মূলে `.htaccess` সব কিছু আটকায়, যাতে Apache চালু হলেও `.env`, backup বা code বাইরে না যায়। Live-এ web root হবে শুধু `public/`।
+- **Package:** `composer audit` আর `npm audit` চালানো হয়েছে। npm-এ সমস্যা নেই। Laravel 12.75.0-এ ৬টা মাঝারি ধরনের সমস্যা আছে, 12.77.0-এ ঠিক করা; update করা বাকি (আপনার অনুমতি দরকার)।
+- **Performance:** তালিকার পাতাগুলোতে N+1 query নেই (শিল্পকর্ম বাড়লেও query-র সংখ্যা বাড়ে না)। রিপোর্টের তারিখের জন্য index যোগ হয়েছে। প্রতিটা পাতার category menu cache-এ থাকে, category বদলালে মুছে যায়।
+- **`php artisan launch:check`:** live server-এ চালু করার আগে চালাবেন। Debug বন্ধ, HTTPS, secure cookie, team-এর কোড, আসল email, queue, log level, storage link আর build দেখে; কিছু ভুল থাকলে "FIX" দেখায়।
+
+### Live server-এর তালিকা
+- Web root `public/`; HTTPS (Let's Encrypt); PHP-তে `expose_php=Off`।
+- `.env`: `APP_ENV=production`, `APP_DEBUG=false`, `APP_URL=https://…`, `LOG_LEVEL=warning`, আসল `MAIL_*`।
+- প্রতি মিনিটে cron: `php artisan schedule:run`; supervisor দিয়ে `php artisan queue:work`।
+- প্রতিটা deploy-এর পরে `php artisan migrate --force`, `php artisan optimize`, `php artisan queue:restart`, তারপর `php artisan launch:check`।
+- Database আর `storage/app`-এর রোজকার backup, server-এর বাইরে রাখা।
+
 ### নজরদারি
 - Activity log: শিল্পকর্ম, দাম, শিল্পী, user, setting, টাকা পাওয়ার তথ্য ও NID (শুধু শেষ ৪ সংখ্যা), coupon আর registration fee কে কখন বদলেছে; login, ব্যর্থ login, role বদল।
 

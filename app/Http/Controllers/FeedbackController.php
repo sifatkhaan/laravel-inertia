@@ -47,7 +47,7 @@ class FeedbackController extends Controller
         $r = Review::findOrFail($review);
         $user = $request->user();
         $public = $r->status === Review::APPROVED;
-        abort_unless($public || ($user && ((int) $r->user_id === (int) $user->id || $user->can(Permission::ModerateReviews->value))), 404);
+        abort_unless($public || ($user && ((int) $r->user_id === (int) $user->id || ($user->can(Permission::ModerateReviews->value) && app(\App\Services\StaffTwoStep::class)->passed(request(), $user)))), 404);
         $file = $r->getMedia('photos')->firstWhere('id', $media);
         abort_unless($file, 404);
 

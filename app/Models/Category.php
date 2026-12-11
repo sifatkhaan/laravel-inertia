@@ -42,6 +42,22 @@ class Category extends Model
         return $this->hasMany(Artwork::class);
     }
 
+    public const MENU_CACHE = 'categories.menu';
+
+    /** Top-level categories with their children, for the menu on every page (cached until a category changes). */
+    public static function menu(): \Illuminate\Database\Eloquent\Collection
+    {
+        return \Illuminate\Support\Facades\Cache::rememberForever(self::MENU_CACHE, fn () => static::topLevel()
+            ->with('children:id,name,name_bn,slug,parent_id')->get(['id', 'name', 'name_bn', 'slug']));
+    }
+
+    protected static function booted(): void
+    {
+        $forget = fn () => \Illuminate\Support\Facades\Cache::forget(self::MENU_CACHE);
+        static::saved($forget);
+        static::deleted($forget);
+    }
+
     public function scopeTopLevel(Builder $query): void
     {
         $query->whereNull('parent_id')->where('is_active', true)->orderBy('sort_order')->orderBy('id');

@@ -13,7 +13,12 @@ export default function ModelViewer({ src, poster, alt, height = '70vh' }) {
   useEffect(() => {
     if (ready) return
     let live = true
-    import('@google/model-viewer').then(() => live && setReady(true)).catch(() => live && setFailed(true))
+    import('@google/model-viewer').then(({ ModelViewerElement }) => {
+      // Decoders for compressed models come from this site, not Google's servers (step 6.4: the page's security policy allows only this site).
+      ModelViewerElement.dracoDecoderLocation = '/vendor/draco/'
+      ModelViewerElement.ktx2TranscoderLocation = '/vendor/basis/'
+      if (live) setReady(true)
+    }).catch(() => live && setFailed(true))
     return () => { live = false }
   }, [ready])
 

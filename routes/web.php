@@ -14,6 +14,7 @@ use App\Http\Controllers\Admin\ReportController;
 use App\Http\Controllers\Admin\PageController as AdminPageController;
 use App\Http\Controllers\Admin\BannerController;
 use App\Http\Controllers\PageController;
+use App\Http\Controllers\Auth\StaffVerifyController;
 use App\Http\Controllers\Admin\PayoutController;
 use App\Http\Controllers\Admin\ReturnController;
 use App\Http\Controllers\Artist\EarningsController as ArtistEarningsController;
@@ -80,7 +81,7 @@ Route::middleware('guest')->group(function () {
     Route::post('/register', [RegisterController::class, 'store'])->middleware('throttle:6,1,register');
 
     Route::get('/login', [LoginController::class, 'create'])->name('login');
-    Route::post('/login', [LoginController::class, 'store']); // rate limited per account in LoginRequest
+    Route::post('/login', [LoginController::class, 'store'])->middleware('throttle:20,1,login-ip'); // also 5 tries per account in LoginRequest
 
     Route::get('/forgot-password', [PasswordResetController::class, 'request'])->name('password.request');
     Route::post('/forgot-password', [PasswordResetController::class, 'email'])->middleware('throttle:6,1,forgot')->name('password.email');
@@ -97,11 +98,16 @@ Route::middleware('auth')->group(function () {
     Route::post('/email/verification-notification', [EmailVerificationController::class, 'send'])
         ->middleware('throttle:6,1,verify-send')->name('verification.send');
 
+    // The code step of a team member's sign-in (step 6.4).
+    Route::get('/admin/verify', [StaffVerifyController::class, 'show'])->middleware('throttle:20,1,staff-verify-page')->name('staff.verify');
+    Route::post('/admin/verify', [StaffVerifyController::class, 'store'])->middleware('throttle:10,1,staff-verify');
+    Route::post('/admin/verify/resend', [StaffVerifyController::class, 'resend'])->middleware('throttle:3,1,staff-verify-resend')->name('staff.verify.resend');
+
     Route::get('/confirm-password', [ConfirmPasswordController::class, 'show'])->name('password.confirm');
     Route::post('/confirm-password', [ConfirmPasswordController::class, 'store'])->middleware('throttle:6,1,confirm-password');
 
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
-    Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
+    Route::patch('/profile', [ProfileController::class, 'update'])->middleware('throttle:10,1,profile')->name('profile.update');
     Route::put('/profile/password', [ProfileController::class, 'updatePassword'])->middleware('throttle:6,1,password')->name('profile.password');
 });
 
@@ -110,11 +116,11 @@ Route::get('/artists/join', [ArtistApplicationController::class, 'join'])->name(
 Route::middleware(['auth', 'verified'])->prefix('artist/apply')->name('artist.apply.')->controller(ArtistApplicationController::class)->group(function () {
     Route::get('/', 'resume')->name('resume');
     Route::get('/profile', 'profile')->name('profile');
-    Route::post('/profile', 'saveProfile')->name('profile.save');
+    Route::post('/profile', 'saveProfile')->middleware('throttle:20,1,apply-profile')->name('profile.save');
     Route::get('/samples', 'samples')->name('samples');
-    Route::post('/samples', 'saveSamples')->name('samples.save');
+    Route::post('/samples', 'saveSamples')->middleware('throttle:20,1,apply-samples')->name('samples.save');
     Route::post('/media', 'upload')->middleware('throttle:60,1,artist-media')->name('media');
-    Route::delete('/media/{media}', 'removeUpload')->name('media.destroy');
+    Route::delete('/media/{media}', 'removeUpload')->middleware('throttle:60,1,artist-media-remove')->name('media.destroy');
     // Where money goes and who the artist is: password asked again first (config auth.password_timeout).
     Route::middleware('password.confirm')->group(function () {
         Route::get('/payout', 'payout')->name('payout');
@@ -259,8 +265,8 @@ Route::middleware(['auth', 'admin'])->group(function () {
 
     Route::middleware('permission:' . Permission::ManageCatalog->value)->group(function () {
         Route::get('/admin/item/create', [AdminArtworkController::class, 'create'])->name('admin.item.create');
-        Route::post('/admin/item/store', [AdminArtworkController::class, 'store'])->name('admin.item.store');
-        Route::post('/admin/item/upload-video', [AdminArtworkController::class, 'uploadVideo'])->name('admin.item.uploadVideo');
+        Route::post('/admin/item/store', [AdminArtworkController::class, 'store'])->middleware('throttle:20,1,admin-item')->name('admin.item.store');
+        Route::post('/admin/item/upload-video', [AdminArtworkController::class, 'uploadVideo'])->middleware('throttle:10,1,admin-item-video')->name('admin.item.uploadVideo');
     });
 
     // Buyers' reviews and questions about artworks (step 5.1): check reviews before they show, hide what breaks the rules.
@@ -496,7 +502,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('/checkout', [CheckoutController::class, 'store'])->middleware('throttle:10,1')->name('checkout.store');
     // Customer coupons (step 5.3): few tries a minute, so codes can't be guessed.
     Route::post('/checkout/coupon', [CheckoutController::class, 'applyCoupon'])->middleware('throttle:10,1,checkout-coupon')->name('checkout.coupon');
-    Route::delete('/checkout/coupon', [CheckoutController::class, 'removeCoupon'])->name('checkout.coupon.remove');
+    Route::delete('/checkout/coupon', [CheckoutController::class, 'removeCoupon'])->middleware('throttle:20,1,checkout-coupon-remove')->name('checkout.coupon.remove');
     Route::get('/orders/{number}', [CheckoutController::class, 'order'])->where('number', 'ART-\d{4}-\d{5,}')->name('orders.show');
     // The customer's own orders (step 3.6).
     Route::get('/orders', [CustomerOrderController::class, 'index'])->name('orders.index');
