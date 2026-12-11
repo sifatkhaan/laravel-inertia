@@ -80,6 +80,9 @@ class ArtworkReview
         });
 
         $fresh->artist?->user?->notify(new ArtworkReviewed($fresh, $event, $message));
+        if ($event === self::APPROVED) {
+            Followers::announce($fresh); // followers hear about new work once (step 5.3)
+        }
 
         return $fresh;
     }

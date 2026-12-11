@@ -312,6 +312,7 @@ export default function OrderPlaced({ order, placed, number, canCancel }) {
                 ))}
                 <dl className='mt-2 space-y-2 border-t border-paper-300 pt-4 text-sm'>
                     <div className='flex justify-between'><dt>{t('Subtotal')}</dt><dd><Price amount={order.subtotal} /></dd></div>
+                    {order.discount_total > 0 && <div className='flex justify-between text-sage-800'><dt>{t('Coupon')}{order.coupon_code && <span className='ml-1 font-mono text-xs'>{order.coupon_code}</span>}</dt><dd>−<Price amount={order.discount_total} /></dd></div>}
                     {order.gift_wrap_total > 0 && <div className='flex justify-between'><dt>{t('Gift wrap')}</dt><dd><Price amount={order.gift_wrap_total} /></dd></div>}
                     <div className='flex justify-between'><dt>{t('Delivery')}</dt><dd><Price amount={order.shipping_total} /></dd></div>
                     {order.insurance_total > 0 && <div className='flex justify-between'><dt>{t('Transit insurance')}</dt><dd><Price amount={order.insurance_total} /></dd></div>}

@@ -436,6 +436,9 @@ Route::middleware('guest')->prefix('checkout/guest')->name('checkout.guest')->co
 Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('/checkout', [CheckoutController::class, 'show'])->name('checkout');
     Route::post('/checkout', [CheckoutController::class, 'store'])->middleware('throttle:10,1')->name('checkout.store');
+    // Customer coupons (step 5.3): few tries a minute, so codes can't be guessed.
+    Route::post('/checkout/coupon', [CheckoutController::class, 'applyCoupon'])->middleware('throttle:10,1,checkout-coupon')->name('checkout.coupon');
+    Route::delete('/checkout/coupon', [CheckoutController::class, 'removeCoupon'])->name('checkout.coupon.remove');
     Route::get('/orders/{number}', [CheckoutController::class, 'order'])->where('number', 'ART-\d{4}-\d{5,}')->name('orders.show');
     // The customer's own orders (step 3.6).
     Route::get('/orders', [CustomerOrderController::class, 'index'])->name('orders.index');
@@ -476,6 +479,10 @@ Route::middleware(['auth', 'verified'])->group(function () {
 });
 // Saved artworks (step 3.1): signed-in visitors only.
 Route::middleware('auth')->group(function () {
+    // Artists someone follows (step 5.3).
+    Route::get('/following', [\App\Http\Controllers\FollowingController::class, 'index'])->name('following.index');
+    Route::patch('/following/{slug}/emails', [\App\Http\Controllers\FollowingController::class, 'emails'])->where('slug', '[a-z0-9-]+')
+        ->middleware('throttle:30,1,following-emails')->name('following.emails');
     Route::get('/wishlist', [WishlistController::class, 'index'])->name('wishlist.index');
     Route::post('/wishlist/{artwork}', [WishlistController::class, 'store'])->whereNumber('artwork')->middleware('throttle:60,1')->name('wishlist.store');
     Route::delete('/wishlist/{artwork}', [WishlistController::class, 'destroy'])->whereNumber('artwork')->middleware('throttle:60,1')->name('wishlist.destroy');

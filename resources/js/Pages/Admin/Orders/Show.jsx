@@ -212,6 +212,7 @@ export default function OrderShow({ order, demoNumbers, ownOrder, canVerify }) {
           <Card>
             <Descriptions column={1} size='small'>
               <Descriptions.Item label={t('Subtotal')}>{taka(order.subtotal)}</Descriptions.Item>
+              {order.discount_total > 0 && <Descriptions.Item label={t('Coupon')}>−{taka(order.discount_total)}{order.coupon_code && ` (${order.coupon_code})`} · {t('paid by us, not the artist')}</Descriptions.Item>}
               {order.gift_wrap_total > 0 && <Descriptions.Item label={t('Gift wrap')}>{taka(order.gift_wrap_total)}</Descriptions.Item>}
               <Descriptions.Item label={t('Delivery')}>{taka(order.shipping_total)}</Descriptions.Item>
               {order.insurance_total > 0 && <Descriptions.Item label={t('Transit insurance')}>{taka(order.insurance_total)}</Descriptions.Item>}

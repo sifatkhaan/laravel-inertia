@@ -23,6 +23,8 @@ class CheckoutController extends Controller
 {
     private const ADDRESS_KEY = 'checkout.address';
 
+    private const COUPON_KEY = 'checkout.coupon';
+
     public function __construct(private CartService $carts)
     {
     }
@@ -45,9 +47,23 @@ class CheckoutController extends Controller
         if ($summary['lines']->contains('available', false)) {
             return redirect()->route('cart.index')->withErrors(['cart' => __('Remove the unavailable artworks first.')]);
         }
+        // A coupon typed earlier (step 5.3): shown with the totals; checked again when the order is placed.
+        $coupon = null;
+        if ($code = $request->session()->get(self::COUPON_KEY)) {
+            try {
+                $c = \App\Services\OrderCoupons::couponFor($code, $user, (float) $summary['subtotal']);
+                $off = \App\Services\OrderCoupons::discount($c, (float) $summary['subtotal']);
+                $coupon = ['code' => $c->code, 'discount' => $off];
+                $summary['total'] = round($summary['total'] - $off, 2);
+            } catch (\Illuminate\Validation\ValidationException $e) {
+                $request->session()->forget(self::COUPON_KEY);
+                $coupon = ['code' => $code, 'error' => $e->errors()['coupon'][0] ?? null];
+            }
+        }
         $codLimit = Checkout::codLimit();
 
         return inertia('Checkout', [
+            'coupon' => $coupon,
             'cart' => $summary,
             'addresses' => $addresses->map(fn (Address $a) => $a->only('id', 'label', 'recipient_name', 'phone', 'district', 'upazila', 'area', 'address_line', 'postcode', 'is_default')
                 + ['district_name' => Bangladesh::districtName($a->district), 'division_name' => Bangladesh::divisionName($a->division)])->values(),
@@ -90,11 +106,30 @@ class CheckoutController extends Controller
         if (!$cart) {
             return redirect()->route('cart.index');
         }
-        $order = $checkout->place($user, $cart, $address, $data);
+        $order = $checkout->place($user, $cart, $address, $data + ['coupon' => $request->session()->get(self::COUPON_KEY)]);
         app(OrderMail::class)->placed($order);
-        $request->session()->forget(self::ADDRESS_KEY);
+        $request->session()->forget([self::ADDRESS_KEY, self::COUPON_KEY]);
 
         return redirect()->route('orders.show', $order->number)->with('placed', true);
+    }
+
+    /** Puts a coupon on this checkout, if it can be used now (step 5.3). */
+    public function applyCoupon(Request $request)
+    {
+        $data = $request->validate(['code' => ['required', 'string', 'max:40']]);
+        $cart = $this->carts->current($request);
+        $subtotal = (float) ($cart ? $this->carts->summary($cart, null)['subtotal'] : 0);
+        $coupon = \App\Services\OrderCoupons::couponFor($data['code'], $request->user(), $subtotal);
+        $request->session()->put(self::COUPON_KEY, $coupon->code);
+
+        return back()->with('success', __('Coupon :code applied.', ['code' => $coupon->code]));
+    }
+
+    public function removeCoupon(Request $request)
+    {
+        $request->session()->forget(self::COUPON_KEY);
+
+        return back();
     }
 
     public function order(Request $request, string $number)
@@ -113,6 +148,8 @@ class CheckoutController extends Controller
                 'payment_method' => $method,
                 'subtotal' => (float) $order->subtotal,
                 'gift_wrap_total' => (float) $order->gift_wrap_total,
+                'discount_total' => (float) $order->discount_total,
+                'coupon_code' => $order->coupon_id ? \App\Models\Coupon::whereKey($order->coupon_id)->value('code') : null,
                 'shipping_total' => (float) $order->shipping_total,
                 'insurance_total' => (float) $order->insurance_total,
                 'grand_total' => (float) $order->grand_total,

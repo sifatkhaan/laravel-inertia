@@ -98,6 +98,7 @@ export default function Layout({ children }) {
       { key: 'offers', label: <Link href='/offers'>{t('My offers')}</Link> },
       { key: 'viewings', label: <Link href='/viewings'>{t('My viewings')}</Link> },
       { key: 'saved', label: <Link href='/wishlist'>{t('Saved artworks')}</Link> },
+      { key: 'following', label: <Link href='/following'>{t('Artists you follow')}</Link> },
       { key: 'addresses', label: <Link href='/addresses'>{t('My addresses')}</Link> },
       { key: 'profile', label: <Link href='/profile'>{t('Profile')}</Link> },
       { type: 'divider' },

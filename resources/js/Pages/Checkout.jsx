@@ -1,5 +1,6 @@
 import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
-import { FiAlertTriangle, FiCheck, FiLock, FiMapPin, FiPlus, FiTruck } from 'react-icons/fi';
+import { useState } from 'react';
+import { FiAlertTriangle, FiCheck, FiLock, FiMapPin, FiPlus, FiTag, FiTruck } from 'react-icons/fi';
 import ArtImage from '../components/ArtImage';
 import { inputClass } from '../components/FormField';
 import InputError from '../components/InputError';
@@ -34,7 +35,45 @@ function Choice({ checked, disabled, onChange, name, value, children }) {
 
 const WALLETS = { manual_bkash: 'bKash', manual_nagad: 'Nagad' };
 
-export default function Checkout({ cart, addresses, addressId, numbers, codLimit, codAllowed, codValuable, noteMax }) {
+/** A coupon code (step 5.3). Not a form of its own: it sits inside the order form. */
+function CouponBox({ coupon }) {
+    const { t } = useT();
+    const { errors } = usePage().props;
+    const [code, setCode] = useState('');
+    const [busy, setBusy] = useState(false);
+    const [open, setOpen] = useState(false);
+    const apply = () => {
+        if (!code.trim()) return;
+        router.post('/checkout/coupon', { code }, { preserveScroll: true, onStart: () => setBusy(true), onFinish: () => setBusy(false), onSuccess: () => setCode('') });
+    };
+    if (coupon?.discount !== undefined) {
+        return (
+            <div className='flex items-center justify-between text-sage-800'>
+                <dt className='flex items-center gap-1'><FiTag aria-hidden /> {t('Coupon')} <span className='font-mono text-xs'>{coupon.code}</span>
+                    <button type='button' className='ml-1 text-xs text-ink-muted underline' onClick={() => router.delete('/checkout/coupon', { preserveScroll: true })}>{t('Remove')}</button>
+                </dt>
+                <dd>−<Price amount={coupon.discount} /></dd>
+            </div>
+        );
+    }
+    const message = errors.coupon || coupon?.error;
+    if (!open && !message) {
+        return <button type='button' className='text-sm text-sage-700 underline' onClick={() => setOpen(true)}>{t('Have a coupon?')}</button>;
+    }
+    return (
+        <div>
+            <label htmlFor='coupon' className='block text-sm'>{t('Coupon code')}</label>
+            <div className='mt-1 flex gap-2'>
+                <input id='coupon' className={`${inputClass} !mt-0 font-mono uppercase`} value={code} maxLength={40} autoComplete='off' spellCheck={false}
+                    onChange={(e) => setCode(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); apply(); } }} />
+                <Button type='button' size='sm' variant='secondary' loading={busy} onClick={apply}>{t('Apply')}</Button>
+            </div>
+            {message && <p className='mt-1 text-sm text-danger-text' role='alert'>{message}</p>}
+        </div>
+    );
+}
+
+export default function Checkout({ cart, addresses, addressId, numbers, codLimit, codAllowed, codValuable, noteMax, coupon }) {
     const { t, n, taka } = useT();
     const { errors: pageErrors } = usePage().props;
     const form = useForm({
@@ -50,7 +89,7 @@ export default function Checkout({ cart, addresses, addressId, numbers, codLimit
 
     const chooseAddress = (id) => {
         form.setData('address_id', id);
-        router.get('/checkout', { address: id }, { preserveScroll: true, preserveState: true, replace: true, only: ['cart', 'addressId'] });
+        router.get('/checkout', { address: id }, { preserveScroll: true, preserveState: true, replace: true, only: ['cart', 'addressId', 'coupon', 'codAllowed', 'codValuable'] });
     };
     const submit = (e) => {
         e.preventDefault();
@@ -201,6 +240,7 @@ export default function Checkout({ cart, addresses, addressId, numbers, codLimit
                             <dd>{cart.delivery ? <Price amount={cart.delivery.total} /> : <span className='text-ink-muted'>{t('Choose an address')}</span>}</dd>
                         </div>
                         <SecuredDelivery delivery={cart.delivery} />
+                        <CouponBox coupon={coupon} />
                         <div className='flex justify-between border-t border-paper-300 pt-3 text-base font-semibold'>
                             <dt>{t('Total')}</dt><dd><Price amount={cart.total} className='text-xl' /></dd>
                         </div>

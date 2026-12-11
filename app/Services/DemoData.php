@@ -400,6 +400,12 @@ class DemoData
                 }
             })->delete();
             $counts['emails in app'] = DB::table('notifications')->where('created_at', '>=', $since)->where('notifiable_type', (new User)->getMorphClass())->whereIn('notifiable_id', $users)->delete();
+            // Coupons used on demo orders count again (step 5.3); the coupons themselves stay.
+            $used = DB::table('coupon_redemptions')->where('redeemable_type', (new Order)->getMorphClass())->whereIn('redeemable_id', $orderIds);
+            foreach ((clone $used)->selectRaw('coupon_id, count(*) as n')->groupBy('coupon_id')->get() as $row) {
+                DB::table('coupons')->where('id', $row->coupon_id)->update(['used_count' => DB::raw('GREATEST(used_count - ' . (int) $row->n . ', 0)')]);
+            }
+            $counts['coupon uses'] = $used->delete();
             $counts['reviews'] = DB::table('reviews')->whereIn('id', $reviews)->delete();
             $counts['questions'] = DB::table('artwork_questions')->whereIn('id', $questions)->delete();
             $counts['copyright reports'] = DB::table('copyright_reports')->whereIn('id', $reports)->delete();

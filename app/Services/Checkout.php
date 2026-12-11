@@ -62,7 +62,7 @@ class Checkout
     }
 
     /**
-     * @param  array{method: string, transaction_id?: ?string, sender_number?: ?string, note?: ?string, expected_total: float|string}  $input
+     * @param  array{method: string, transaction_id?: ?string, sender_number?: ?string, note?: ?string, coupon?: ?string, expected_total: float|string}  $input
      */
     public function place(User $user, Cart $cart, Address $address, array $input): Order
     {
@@ -127,7 +127,10 @@ class Checkout
             $giftWrap = round(collect($lines)->filter(fn ($l) => $l['item']->gift_wrap)->sum(fn ($l) => $l['item']->quantity) * $giftFee, 2);
             $shippingTotal = round($parcels->sum('total'), 2);
             $insuranceTotal = round($parcels->sum('insurance'), 2);
-            $grand = round($subtotal + $giftWrap + $shippingTotal + $insuranceTotal, 2);
+            // A customer coupon (step 5.3) comes off the artworks only; checked again here with the coupon row locked.
+            $coupon = filled($input['coupon'] ?? null) ? OrderCoupons::couponFor((string) $input['coupon'], $user, $subtotal, lock: true) : null;
+            $discount = $coupon ? OrderCoupons::discount($coupon, $subtotal) : 0.0;
+            $grand = round($subtotal + $giftWrap + $shippingTotal + $insuranceTotal - $discount, 2);
 
             if (abs($grand - (float) $input['expected_total']) > 0.009) {
                 throw ValidationException::withMessages(['total' => __('The total has changed (a price, stock or delivery charge changed). Please check it and place the order again.')]);
@@ -149,6 +152,8 @@ class Checkout
                 'payment_status' => $method === 'cod' ? OrderPaymentStatus::CodPending : OrderPaymentStatus::Unpaid,
                 'payment_method' => $method,
                 'subtotal' => $subtotal,
+                'coupon_id' => $coupon?->id,
+                'discount_total' => $discount,
                 'gift_wrap_total' => $giftWrap,
                 'shipping_total' => $shippingTotal,
                 'insurance_total' => $insuranceTotal,
@@ -158,6 +163,9 @@ class Checkout
                 'placed_at' => now(),
             ]);
             $order->forceFill(['number' => sprintf('ART-%s-%05d', now()->format('ym'), $order->id)])->save();
+            if ($coupon) {
+                OrderCoupons::redeem($coupon, $order, $user, $discount);
+            }
 
             $confirmHours = (int) Setting::get('order.confirm_hours', 48);
             foreach ($groups as $artistId => $group) {

@@ -326,6 +326,7 @@ class Fulfilment
         if (!$order->shipments()->where('status', '!=', ShipmentStatus::Cancelled->value)->exists()) {
             $paid = $order->payment_status === OrderPaymentStatus::Paid;
             $order->update(['status' => OrderStatus::Cancelled]);
+            OrderCoupons::release($order);
             $order->statusHistory()->create(['from_status' => OrderStatus::Processing->value, 'to_status' => OrderStatus::Cancelled->value,
                 'note' => 'All parcels cancelled' . ($paid ? ' — refund needed' : ''), 'changed_by' => $by?->id]);
         }

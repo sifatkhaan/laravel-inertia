@@ -105,6 +105,8 @@ class ArtworkReviewTest extends TestCase
         $artist = $this->artist();
         $first = $this->sent($artist, 'First');
         $second = $this->sent($artist, 'Second', 2);
+        $fan = \App\Models\User::factory()->create();
+        \Illuminate\Support\Facades\DB::table('artist_follows')->insert(['user_id' => $fan->id, 'artist_profile_id' => $artist->id, 'notify' => true]);
         $reviewer = $this->staff();
 
         $this->get('/art/' . $first->slug)->assertNotFound(); // not public while waiting
@@ -119,6 +121,7 @@ class ArtworkReviewTest extends TestCase
         $this->assertNull($first->rejection_reason);
         $this->get('/art/' . $first->slug)->assertOk();
         Notification::assertSentTo($artist->user, ArtworkReviewed::class, fn ($n) => $n->event === 'approved' && $n->message === 'Lovely light.');
+        Notification::assertSentTo($fan, \App\Notifications\NewWorkFromArtist::class); // followers hear about it (step 5.3)
         $this->assertTrue(Activity::where('log_name', 'review')->where('subject_id', $first->id)->where('causer_id', $reviewer->id)->exists());
 
         // Deciding again from an old page does nothing.

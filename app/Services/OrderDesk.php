@@ -147,5 +147,6 @@ class OrderDesk
             $shipment->statusHistory()->create(['from_status' => $from, 'to_status' => ShipmentStatus::Cancelled->value, 'note' => $note, 'changed_by' => $staff->id]);
         }
         $this->move($order, $staff, OrderStatus::Cancelled, null, $note);
+        OrderCoupons::release($order); // the coupon can be used again
     }
 }

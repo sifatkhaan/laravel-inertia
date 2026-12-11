@@ -81,6 +81,8 @@ class OrderController extends Controller
                 'payment_method' => $order->payment_method,
                 'subtotal' => (float) $order->subtotal,
                 'gift_wrap_total' => (float) $order->gift_wrap_total,
+                'discount_total' => (float) $order->discount_total,
+                'coupon_code' => $order->coupon_id ? \App\Models\Coupon::whereKey($order->coupon_id)->value('code') : null,
                 'shipping_total' => (float) $order->shipping_total,
                 'insurance_total' => (float) $order->insurance_total,
                 'grand_total' => (float) $order->grand_total,

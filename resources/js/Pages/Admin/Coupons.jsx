@@ -1,5 +1,5 @@
 import { Head, router, useForm, usePage } from '@inertiajs/react'
-import { Alert, Button, Card, Col, Input, InputNumber, Pagination, Row, Select, Switch, Table, Tag } from 'antd'
+import { Alert, Button, Card, Col, Input, InputNumber, Pagination, Row, Segmented, Select, Switch, Table, Tag } from 'antd'
 import { useT } from '../../lib/i18n'
 
 const TYPE_LABELS = { percent: 'Percent off', fixed: 'Amount off', free: 'Free (100% off)' }
@@ -15,11 +15,12 @@ function Field({ label, hint, error, children }) {
   )
 }
 
-export default function Coupons({ coupons, fee, types }) {
+export default function Coupons({ coupons, fee, types, scope = 'registration' }) {
+  const forOrders = scope === 'order'
   const { t, n, taka, locale } = useT()
   const { flash } = usePage().props
   const { data, setData, post, processing, errors, reset } = useForm({
-    code: '', type: 'percent', value: null, max_discount: null,
+    scope, code: '', type: 'percent', value: null, max_discount: null, min_amount: null,
     usage_limit: null, per_user_limit: 1, email: '', starts_at: '', ends_at: '',
   })
   const when = (iso) => iso ? new Date(iso).toLocaleString(locale === 'bn' ? 'bn-BD' : 'en-GB', { dateStyle: 'medium', timeStyle: 'short' }) : '—'
@@ -37,6 +38,7 @@ export default function Coupons({ coupons, fee, types }) {
   const columns = [
     { title: t('Code'), dataIndex: 'code', render: (code) => <span className='font-mono font-medium'>{code}</span> },
     { title: t('Discount'), key: 'discount', render: (_, c) => discountText(c) },
+    forOrders && { title: t('Smallest order'), dataIndex: 'min_amount', render: (v) => v ? taka(v) : <span className='text-ink-muted'>—</span> },
     { title: t('Used'), key: 'used', render: (_, c) => c.usage_limit ? `${n(c.used_count)} / ${n(c.usage_limit)}` : n(c.used_count) },
     { title: t('Only for'), dataIndex: 'user', render: (user) => user ? <span title={user.email}>{user.name}</span> : <span className='text-ink-muted'>{t('Anyone')}</span> },
     { title: t('Valid'), key: 'valid', render: (_, c) => (
@@ -51,15 +53,19 @@ export default function Coupons({ coupons, fee, types }) {
         {c.expired && <Tag color='orange'>{t('Expired')}</Tag>}
       </div>
     ) },
-  ]
+  ].filter(Boolean)
 
   return (
     <div>
       <Head title={t('Coupons')} />
       <div className='mb-6'>
         <h1 className='text-3xl font-semibold sm:text-4xl'>{t('Coupons')}</h1>
-        <p className='mt-1 text-ink-muted'>{t('Discounts on the artist registration fee (now :fee). A coupon counts as used when the artist sends the application.', { fee: taka(fee) })}</p>
+        <p className='mt-1 text-ink-muted'>{forOrders
+          ? t('Discounts for customers on the price of artworks (not delivery). We pay the discount: artists still get their full share. A coupon counts as used when the order is placed, and comes back if the order is cancelled.')
+          : t('Discounts on the artist registration fee (now :fee). A coupon counts as used when the artist sends the application.', { fee: taka(fee) })}</p>
       </div>
+      <Segmented className='mb-4' value={scope} onChange={(v) => router.get('/admin/coupons', v === 'order' ? { scope: 'order' } : {})}
+        options={[{ value: 'registration', label: t('Artist registration') }, { value: 'order', label: t('Customer orders') }]} />
 
       {flash?.success && <Alert type='success' showIcon className='mb-4' message={flash.success} />}
 
@@ -81,7 +87,7 @@ export default function Coupons({ coupons, fee, types }) {
             {data.type !== 'free' && (
               <Col xs={24} sm={12} lg={6}>
                 <Field label={data.type === 'percent' ? t('Percent off') : t('Amount off (৳)')} error={errors.value}>
-                  <InputNumber className='w-full' min={1} max={data.type === 'percent' ? 100 : fee} value={data.value}
+                  <InputNumber className='w-full' min={1} max={data.type === 'percent' ? 100 : (forOrders ? undefined : fee)} value={data.value}
                     onChange={(value) => setData('value', value)} status={errors.value && 'error'} />
                 </Field>
               </Col>
@@ -93,8 +99,22 @@ export default function Coupons({ coupons, fee, types }) {
                 </Field>
               </Col>
             )}
+            {forOrders && (
+              <Col xs={24} sm={12} lg={6}>
+                <Field label={t('Smallest order (৳)')} hint={t('Artworks’ price, before delivery. Optional.')} error={errors.min_amount}>
+                  <InputNumber className='w-full' min={1} value={data.min_amount} onChange={(value) => setData('min_amount', value)} />
+                </Field>
+              </Col>
+            )}
+            {forOrders && (
+              <Col xs={24} sm={12} lg={6}>
+                <Field label={t('Times each person can use it')} hint={t('Empty: no limit.')} error={errors.per_user_limit}>
+                  <InputNumber className='w-full' min={1} max={100} value={data.per_user_limit} onChange={(value) => setData('per_user_limit', value)} />
+                </Field>
+              </Col>
+            )}
             <Col xs={24} sm={12} lg={6}>
-              <Field label={t('How many artists can use it')} hint={t('Empty: no limit.')} error={errors.usage_limit}>
+              <Field label={forOrders ? t('How many times in all') : t('How many artists can use it')} hint={t('Empty: no limit.')} error={errors.usage_limit}>
                 <InputNumber className='w-full' min={1} value={data.usage_limit} onChange={(value) => setData('usage_limit', value)} />
               </Field>
             </Col>

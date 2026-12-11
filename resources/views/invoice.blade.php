@@ -107,6 +107,9 @@
                 <tr><td class="muted" style="border:0;padding:4px 6px">{{ __('Gift wrap') }}</td><td class="num" style="border:0;padding:4px 6px">{{ $taka($order->gift_wrap_total) }}</td></tr>
             @endif
             <tr><td class="muted" style="border:0;padding:4px 6px">{{ __('Delivery') }}</td><td class="num" style="border:0;padding:4px 6px">{{ $taka($order->shipping_total) }}</td></tr>
+            @if ((float) $order->discount_total > 0)
+                <tr><td class="muted" style="border:0;padding:4px 6px">{{ __('Coupon') }}</td><td class="num" style="border:0;padding:4px 6px">−{{ $taka($order->discount_total) }}</td></tr>
+            @endif
             @if ((float) $order->insurance_total > 0)
                 <tr><td class="muted" style="border:0;padding:4px 6px">{{ __('Transit insurance') }}</td><td class="num" style="border:0;padding:4px 6px">{{ $taka($order->insurance_total) }}</td></tr>
             @endif
