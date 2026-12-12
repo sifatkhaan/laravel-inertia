@@ -77,8 +77,10 @@ class DashboardTest extends TestCase
             ->where('series.29.count', 1)
             ->where('topArtists.0.name', $this->artist->display_name)
             ->where('topArtists.0.total', 2000)
+            ->where('topArtists.0.previous', 0)
+            ->where('topCategories.0.total', 2000)
             ->where('recentOrders.0.id', $order->id)
-            ->where('attention', fn ($items) => collect($items)->firstWhere('key', 'cod')['count'] === 1)
+            ->where('attention', fn ($items) => collect($items)->firstWhere('key', 'cod')['count'] === 1 && collect($items)->firstWhere('key', 'cod')['level'] === 'urgent')
         );
     }
 

@@ -137,24 +137,32 @@ class Dashboard
             $data['paymentMethods'] = collect($methods)->map(fn ($c, $m) => ['method' => $m, 'count' => (int) $c])->sortByDesc('count')->values();
         }
         if ($money) {
-            $data['topArtists'] = OrderItem::query()
+            // Each top artist and category also carries the period before, so the page can colour it by how it moved.
+            $sold = fn ($from, $to) => OrderItem::query()
                 ->join('orders', 'orders.id', '=', 'order_items.order_id')
-                ->join('artist_profiles', 'artist_profiles.id', '=', 'order_items.artist_profile_id')
-                ->whereBetween('orders.placed_at', [$w['from'], $w['to']])->where('orders.status', '!=', OrderStatus::Cancelled->value)
-                ->groupBy('order_items.artist_profile_id', 'artist_profiles.display_name')
-                ->select('artist_profiles.display_name as name', DB::raw('sum(order_items.line_total) as total'), DB::raw('sum(order_items.quantity) as items'))
-                ->orderByDesc('total')->limit(5)->get()
-                ->map(fn ($r) => ['name' => $r->name, 'total' => round((float) $r->total, 2), 'items' => (int) $r->items]);
-            $data['topCategories'] = OrderItem::query()
-                ->join('orders', 'orders.id', '=', 'order_items.order_id')
+                ->whereBetween('orders.placed_at', [$from, $to])->where('orders.status', '!=', OrderStatus::Cancelled->value);
+            $byArtist = fn ($from, $to) => $sold($from, $to)
+                ->groupBy('order_items.artist_profile_id')
+                ->select('order_items.artist_profile_id as id', DB::raw('sum(order_items.line_total) as total'));
+            $byCategory = fn ($from, $to) => $sold($from, $to)
                 ->join('artwork_variants', 'artwork_variants.id', '=', 'order_items.artwork_variant_id')
                 ->join('artworks', 'artworks.id', '=', 'artwork_variants.artwork_id')
-                ->leftJoin('categories', 'categories.id', '=', 'artworks.category_id')
-                ->whereBetween('orders.placed_at', [$w['from'], $w['to']])->where('orders.status', '!=', OrderStatus::Cancelled->value)
-                ->groupBy('categories.id', 'categories.name')
-                ->select('categories.name as name', DB::raw('sum(order_items.line_total) as total'))
-                ->orderByDesc('total')->limit(5)->get()
-                ->map(fn ($r) => ['name' => $r->name, 'total' => round((float) $r->total, 2)]);
+                ->groupBy('artworks.category_id')
+                ->select('artworks.category_id as id', DB::raw('sum(order_items.line_total) as total'));
+            $rank = function ($query, callable $names) use ($w) {
+                $now = $query($w['from'], $w['to'])->orderByDesc('total')->limit(5)->get();
+                $ids = $now->pluck('id')->filter()->all();
+                $before = $query($w['prevFrom'], $w['prevTo'])->get()->pluck('total', 'id');
+                $label = $names($ids);
+
+                return $now->map(fn ($r) => [
+                    'name' => $r->id ? ($label[$r->id] ?? null) : null,
+                    'total' => round((float) $r->total, 2),
+                    'previous' => round((float) ($before[$r->id ?? ''] ?? 0), 2),
+                ])->values();
+            };
+            $data['topArtists'] = $rank($byArtist, fn ($ids) => DB::table('artist_profiles')->whereIn('id', $ids)->pluck('display_name', 'id'));
+            $data['topCategories'] = $rank($byCategory, fn ($ids) => DB::table('categories')->whereIn('id', $ids)->pluck('name', 'id'));
         }
         if ($user->can(Permission::ManageOrders->value)) {
             $data['recentOrders'] = Order::with('user:id,name')->whereNotNull('placed_at')->latest('placed_at')->limit(6)->get()
@@ -178,7 +186,7 @@ class Dashboard
         $items = [];
         $add = function (bool $allowed, string $key, string $label, string $href, callable $count) use (&$items) {
             if ($allowed) {
-                $items[] = ['key' => $key, 'label' => $label, 'href' => $href, 'count' => (int) $count()];
+                $items[] = ['key' => $key, 'label' => $label, 'href' => $href, 'count' => (int) $count(), 'level' => self::LEVEL[$key] ?? 'soon'];
             }
         };
 
@@ -257,11 +265,21 @@ class Dashboard
         ];
     }
 
+    /**
+     * How soon each kind of waiting work should be done. Urgent: a customer's money or parcel, an artist's pay,
+     * a legal report, or an offer that runs out. Later: things that can wait a day or two.
+     */
+    private const LEVEL = [
+        'payments' => 'urgent', 'cod' => 'urgent', 'returns' => 'urgent', 'payouts' => 'urgent', 'advances' => 'urgent', 'copyright' => 'urgent',
+        'artworks' => 'soon', 'artists' => 'soon', 'messages' => 'soon', 'contact' => 'soon', 'reviews' => 'later',
+        'orders' => 'urgent', 'offers' => 'urgent', 'viewings' => 'soon', 'questions' => 'soon', 'commissions' => 'soon', 'changes' => 'later',
+    ];
+
     private function artistAttention(ArtistProfile $artist): array
     {
         $own = fn ($q) => $q->where('artist_profile_id', $artist->id);
 
-        return [
+        return array_map(fn ($i) => $i + ['level' => self::LEVEL[$i['key']] ?? 'soon'], [
             ['key' => 'orders', 'label' => 'New orders to confirm', 'href' => '/artist/orders',
                 'count' => Shipment::where('artist_profile_id', $artist->id)->where('status', ShipmentStatus::Pending->value)
                     ->whereHas('order', fn ($q) => $q->where('status', OrderStatus::Processing->value))->count()],
@@ -276,6 +294,6 @@ class Dashboard
                 'count' => ArtworkQuestion::where('status', ArtworkQuestion::PENDING)->whereHas('artwork', $own)->count()],
             ['key' => 'changes', 'label' => 'Artworks needing changes', 'href' => '/artist/artworks',
                 'count' => Artwork::where('artist_profile_id', $artist->id)->where('status', ArtworkStatus::ChangesRequested->value)->count()],
-        ];
+        ]);
     }
 }

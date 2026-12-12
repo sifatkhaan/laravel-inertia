@@ -5,6 +5,7 @@ const TONES = {
     success: 'bg-success-bg text-success-text',
     warning: 'bg-warning-bg text-warning-text',
     danger: 'bg-danger-bg text-danger-text',
+    info: 'bg-info-bg text-info-text',
 };
 
 export default function Badge({ tone = 'neutral', className = '', children }) {

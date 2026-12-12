@@ -1,22 +1,12 @@
 import { Head, Link } from '@inertiajs/react'
 import { Avatar, Tag } from 'antd'
-import { FiAlertTriangle, FiCheckCircle, FiClock, FiDollarSign, FiExternalLink, FiHeart, FiPackage, FiPlus, FiShield, FiTrendingUp } from 'react-icons/fi'
+import { FiCreditCard, FiImage, FiStar, FiAlertTriangle, FiCheckCircle, FiClock, FiDollarSign, FiExternalLink, FiHeart, FiPackage, FiPlus, FiShield, FiTrendingUp } from 'react-icons/fi'
 import Badge from '../../components/ui/Badge'
-import { BarList, Panel, PeriodPicker, StatCard, TodoList, TrendChart } from '../../components/Dashboard'
+import { BarList, Panel, PeriodPicker, STATE, StatCard, TodoList, TrendChart } from '../../components/Dashboard'
 import { PARCEL_STATUS } from '../../lib/orderStatus'
 import { useT } from '../../lib/i18n'
 
 const PAYOUT_TYPES = { bkash: 'bKash', nagad: 'Nagad', rocket: 'Rocket', bank: 'Bank account' }
-
-function Stat({ label, value, hint }) {
-  return (
-    <div className='rounded-md border border-paper-300 bg-paper-50 p-4'>
-      <p className='text-sm text-ink-muted'>{label}</p>
-      <p className='mt-1 text-2xl font-semibold text-ink'>{value}</p>
-      {hint && <p className='mt-1 text-xs text-ink-muted'>{hint}</p>}
-    </div>
-  )
-}
 
 function Row({ label, children }) {
   return (
@@ -34,6 +24,7 @@ function Verified({ ok }) {
     : <Tag color='gold' icon={<FiClock className='mr-1 inline' />}>{t('Not verified yet')}</Tag>
 }
 
+const ART_COLOR = { on_sale: STATE.good, in_review: STATE.warning, changes: STATE.critical, draft: STATE.neutral, archived: STATE.neutral }
 const ART_STATUS = { on_sale: 'On sale', in_review: 'Waiting for review', changes: 'Needs changes', draft: 'Drafts', archived: 'Archived' }
 const ARTIST_PARCEL = { pending: 'Waiting for you to confirm' }
 
@@ -79,23 +70,23 @@ export default function Dashboard({ artist, stats, commission, balance, fee, pay
       </div>
 
       <div className='grid grid-cols-2 gap-3 lg:grid-cols-4'>
-        <StatCard icon={<FiTrendingUp />} label={t('Sales')} value={taka(overview.stats.sales.value)} stat={overview.stats.sales} />
-        <StatCard icon={<FiDollarSign />} label={t('Your earnings')} value={taka(overview.stats.earnings.value)} stat={overview.stats.earnings} />
-        <StatCard icon={<FiPackage />} label={t('Artworks sold')} value={n(overview.stats.sold.value)} stat={overview.stats.sold} />
-        <StatCard icon={<FiHeart />} label={t('New followers')} value={n(overview.stats.followers.value)} stat={overview.stats.followers} hint={t(':count in total', { count: n(stats.followers) })} />
+        <StatCard icon={<FiTrendingUp />} hue='blue' label={t('Sales')} value={taka(overview.stats.sales.value)} stat={overview.stats.sales} />
+        <StatCard icon={<FiDollarSign />} hue='green' label={t('Your earnings')} value={taka(overview.stats.earnings.value)} stat={overview.stats.earnings} />
+        <StatCard icon={<FiPackage />} hue='orange' label={t('Artworks sold')} value={n(overview.stats.sold.value)} stat={overview.stats.sold} />
+        <StatCard icon={<FiHeart />} hue='magenta' label={t('New followers')} value={n(overview.stats.followers.value)} stat={overview.stats.followers} hint={t(':count in total', { count: n(stats.followers) })} />
       </div>
 
       <div className='mt-3 grid grid-cols-2 gap-3 lg:grid-cols-3'>
-        <Stat label={t('Available to withdraw')} value={taka(balance.available)}
+        <StatCard hue='green' icon={<FiCreditCard />} label={t('Available to withdraw')} value={taka(balance.available)}
           hint={<>{balance.total > balance.available && <>{t(':amount still on hold', { amount: taka(balance.total - balance.available) })} · </>}<Link href='/artist/earnings' className='underline'>{t('See earnings')}</Link></>} />
-        <Stat label={t('Artworks on sale')} value={n(stats.published)} />
-        <Stat label={t('Rating')} value={stats.ratings > 0 ? n(stats.rating, { maximumFractionDigits: 1 }) : '—'}
+        <StatCard hue='magenta' icon={<FiImage />} label={t('Artworks on sale')} value={n(stats.published)} />
+        <StatCard hue='amber' icon={<FiStar />} label={t('Rating')} value={stats.ratings > 0 ? n(stats.rating, { maximumFractionDigits: 1 }) : '—'}
           hint={stats.ratings > 0 ? t(':count reviews', { count: n(stats.ratings) }) : t('No reviews yet')} />
       </div>
 
       <div className='mt-5 grid gap-5 lg:grid-cols-3'>
         <Panel className='lg:col-span-2' title={t('Your earnings over time')}>
-          <TrendChart data={overview.series} monthly={overview.monthly} format={taka}
+          <TrendChart hue='green' data={overview.series} monthly={overview.monthly} format={taka}
             countLabel={(c) => t(':count artworks sold', { count: n(c) })} emptyText={t('No sales in this period yet')} />
         </Panel>
         <Panel title={t('Needs your attention')}>
@@ -105,10 +96,10 @@ export default function Dashboard({ artist, stats, commission, balance, fee, pay
 
       <div className='mt-5 grid gap-5 md:grid-cols-2 xl:grid-cols-3'>
         <Panel title={t('Your artworks')} action={<Link href='/artist/artworks' className='text-sm font-medium text-sage-700 hover:underline'>{t('See all')}</Link>}>
-          <BarList rows={overview.artworkStatus.map((r) => ({ key: r.key, label: t(ART_STATUS[r.key]), value: r.count, display: n(r.count) }))} emptyText={t('No artworks yet')} />
+          <BarList rows={overview.artworkStatus.map((r) => ({ key: r.key, label: t(ART_STATUS[r.key]), value: r.count, display: n(r.count), color: ART_COLOR[r.key] }))} emptyText={t('No artworks yet')} />
         </Panel>
         <Panel title={t('Most viewed artworks')}>
-          <BarList rows={overview.topArtworks.map((a) => ({ key: a.slug, label: a.title, value: a.views, display: t(':count views', { count: n(a.views) }) + (a.saved ? ' · ' + t(':count saved', { count: n(a.saved) }) : '') }))} emptyText={t('No views yet')} />
+          <BarList hue='violet' rows={overview.topArtworks.map((a) => ({ key: a.slug, label: a.title, value: a.views, display: t(':count views', { count: n(a.views) }) + (a.saved ? ' · ' + t(':count saved', { count: n(a.saved) }) : '') }))} emptyText={t('No views yet')} />
         </Panel>
         <Panel title={t('Latest orders')} action={<Link href='/artist/orders' className='text-sm font-medium text-sage-700 hover:underline'>{t('See all')}</Link>}>
           {overview.recentOrders.length === 0 ? <p className='py-6 text-center text-sm text-ink-muted'>{t('No orders yet')}</p> : (
