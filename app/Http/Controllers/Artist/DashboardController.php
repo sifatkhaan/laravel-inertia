@@ -7,6 +7,7 @@ use App\Models\ArtistProfile;
 use App\Models\Artwork;
 use App\Services\ArtistAgreement;
 use App\Services\Commission;
+use App\Services\Dashboard;
 use App\Services\Ledger;
 use App\Support\Bangladesh;
 use Illuminate\Http\Request;
@@ -17,7 +18,7 @@ use Illuminate\Http\Request;
  */
 class DashboardController extends Controller
 {
-    public function index(Request $request, Commission $commission, ArtistAgreement $agreement, Ledger $ledger)
+    public function index(Request $request, Commission $commission, ArtistAgreement $agreement, Ledger $ledger, Dashboard $dashboard)
     {
         /** @var ArtistProfile $artist */
         $artist = $request->attributes->get('artistProfile');
@@ -64,6 +65,7 @@ class DashboardController extends Controller
                 'verified' => $payout->verified_at !== null,
             ] : null,
             'identity_verified' => $artist->verification()->first()?->status === 'verified',
+            'overview' => $dashboard->artist($artist, Dashboard::period($request->query('period'))),
         ]);
     }
 }

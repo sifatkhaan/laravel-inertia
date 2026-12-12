@@ -259,9 +259,7 @@ Route::middleware(['auth', 'verified', 'artist'])->prefix('artist')->name('artis
 });
 
 Route::middleware(['auth', 'admin'])->group(function () {
-    Route::get('/admin/dashboard', function () {
-        return Inertia::render('Admin/Dashboard');
-    })->name('admin.dashboard');
+    Route::get('/admin/dashboard', [\App\Http\Controllers\Admin\DashboardController::class, 'index'])->name('admin.dashboard');
     Route::get('/admin/items', [AdminArtworkController::class, 'index'])->name('admin.item.index');
     Route::inertia('/admin/design', 'Admin/DesignSystem')->name('admin.design');
     Route::get('/admin/activity', [ActivityLogController::class, 'index'])
