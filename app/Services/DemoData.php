@@ -30,14 +30,15 @@ use Illuminate\Support\Str;
 use RuntimeException;
 
 /**
- * Demo accounts for walking through the whole shop by hand: one admin, one artist and one customer, with
- * their own artworks and one finished older sale (so a withdrawal can be tried at once). Nothing existing is
- * changed. Everything they create, and everything created around them, is removed by clean().
+ * Demo accounts for walking through the whole shop by hand: one admin, two artists and two customers. Each
+ * artist has their own artworks and one finished older sale (so a withdrawal can be tried at once). Nothing
+ * existing is changed. reset() clears every order, payment and message made with them but keeps the accounts;
+ * clean() removes the accounts too.
  *
  * Demo emails use the reserved ".test" domain: they are never sent, but saved under storage/app/demo/emails
  * (see App\Listeners\KeepTestDomainMail).
  *
- *   php artisan demo:setup     php artisan demo:clean
+ *   php artisan demo:setup     php artisan demo:reset     php artisan demo:clean
  */
 class DemoData
 {
@@ -47,6 +48,23 @@ class DemoData
         'admin' => 'demo-admin@' . self::DOMAIN,
         'artist' => 'demo-artist@' . self::DOMAIN,
         'customer' => 'demo-customer@' . self::DOMAIN,
+        'artist2' => 'demo-artist2@' . self::DOMAIN,
+        'customer2' => 'demo-customer2@' . self::DOMAIN,
+    ];
+
+    /** Name, role, phone, and for customers the home address [division, district, area]. */
+    private const ACCOUNTS = [
+        'admin' => ['Demo Admin', Role::Admin, '01900000001'],
+        'artist' => ['Demo Artist', Role::Artist, '01900000002'],
+        'customer' => ['Demo Customer', Role::Customer, '01900000003', ['Dhaka', 'Dhaka', 'Dhanmondi']],
+        'artist2' => ['Demo Artist Two', Role::Artist, '01900000004'],
+        'customer2' => ['Demo Customer Two', Role::Customer, '01900000005', ['Chattogram', 'Chattogram', 'Agrabad']],
+    ];
+
+    /** Shop name and district of each demo artist. */
+    private const ARTISTS = [
+        'artist' => ['ডেমো শিল্পী (Demo Artist)', 'demo-artist', 'Dhaka', 'Dhaka'],
+        'artist2' => ['ডেমো শিল্পী দুই (Demo Artist Two)', 'demo-artist-two', 'Chattogram', 'Chattogram'],
     ];
 
     /** Shown on every demo artwork, so they can't be mistaken for real ones. */
@@ -59,71 +77,162 @@ class DemoData
         ['Demo: Grand Canvas', 'ডেমো: বড় ক্যানভাস', 'sunrise', 65000, 'painting', 'canvas', 90, 60, true, 'Nature'],
     ];
 
+    /** The second artist's artworks. */
+    private const ARTWORKS2 = [
+        ['Demo: Monsoon Boats', 'ডেমো: বর্ষার নৌকা', 'river', 4200, 'painting', 'canvas', 50, 35, false, 'Countryside'],
+        ['Demo: Spring Blossoms', 'ডেমো: বসন্তের ফুল', 'flowers', 3000, 'painting', 'paper', 35, 45, false, 'Flowers'],
+        ['Demo: Paddy Field', 'ডেমো: ধানক্ষেত', 'village', 7500, 'painting', 'board', 60, 40, false, 'Village Life'],
+        ['Demo: City Lights', 'ডেমো: শহরের আলো', 'abstract', 12000, 'painting', 'canvas', 60, 60, true, 'Mixed Media'],
+    ];
+
+    /** The finished older sale of each artist, so a withdrawal can be tried at once. */
+    private const PAST_SALES = [
+        'artist' => [['Demo: Old Mosque (sold)', 'ডেমো: পুরনো মসজিদ (বিক্রি হয়েছে)', 'mosque', 5000, 'sketch', 'paper', 30, 40, false, 'Pen Sketch'], 'customer'],
+        'artist2' => [['Demo: Old Fort (sold)', 'ডেমো: পুরনো দুর্গ (বিক্রি হয়েছে)', 'mosque', 4000, 'sketch', 'paper', 30, 40, false, 'Pen Sketch'], 'customer2'],
+    ];
+
     public function path(string $file = ''): string
     {
         return storage_path('app/demo' . ($file ? '/' . $file : ''));
     }
 
-    /** @return array{password: string, users: array<string, User>} */
+    /**
+     * Makes the demo accounts that are missing. On a first run all five; when some exist already (an older
+     * demo with three accounts), only the new ones, with the same password as the old ones.
+     *
+     * @return array{password: string, users: array<string, User>, added: list<string>}
+     */
     public function setup(): array
     {
         if (app()->isProduction()) {
             throw new RuntimeException('Demo data is not allowed on the live site.');
         }
-        if (User::whereIn('email', self::EMAILS)->exists()) {
-            throw new RuntimeException('Demo data already exists. Run "php artisan demo:clean" first.');
+        $existing = User::whereIn('email', self::EMAILS)->get()->keyBy('email');
+        if ($existing->count() === count(self::EMAILS)) {
+            throw new RuntimeException('Demo data already exists. Use "php artisan demo:reset" to start the walkthrough again, or "php artisan demo:clean" to remove it.');
         }
-        $password = Str::password(16, symbols: false);
+        $password = $existing->isEmpty() ? Str::password(16, symbols: false) : $this->savedPassword($existing->first());
+        $added = [];
 
-        $users = DB::transaction(function () use ($password) {
-            $make = function (string $name, string $key, Role $role, string $phone) use ($password) {
-                $user = User::create(['name' => $name, 'email' => self::EMAILS[$key], 'password' => Hash::make($password), 'phone' => $phone]);
-                $user->forceFill(['email_verified_at' => now()])->save();
-                $user->assignRole($role->value);
+        $users = DB::transaction(function () use ($password, $existing, &$added) {
+            $users = [];
+            foreach (self::ACCOUNTS as $key => $account) {
+                [$name, $role, $phone] = $account;
+                $user = $existing->get(self::EMAILS[$key]);
+                if (!$user) {
+                    $user = User::create(['name' => $name, 'email' => self::EMAILS[$key], 'password' => Hash::make($password), 'phone' => $phone]);
+                    $user->forceFill(['email_verified_at' => now()])->save();
+                    $user->assignRole($role->value);
+                    if (isset($account[3])) {
+                        [$division, $district, $area] = $account[3];
+                        $user->addresses()->create([
+                            'label' => 'Home', 'recipient_name' => $name, 'phone' => $phone, 'division' => $division,
+                            'district' => $district, 'area' => $area, 'address_line' => 'House 1, Road 1 (demo address)', 'is_default' => true,
+                        ]);
+                    }
+                    if ($role === Role::Artist) {
+                        $this->makeArtist($user, $key);
+                    }
+                    $added[] = $key;
+                }
+                $users[$key] = $user;
+            }
 
-                return $user;
-            };
-            $admin = $make('Demo Admin', 'admin', Role::Admin, '01900000001');
-            $artistUser = $make('Demo Artist', 'artist', Role::Artist, '01900000002');
-            $customer = $make('Demo Customer', 'customer', Role::Customer, '01900000003');
-            $customer->addresses()->create([
-                'label' => 'Home', 'recipient_name' => 'Demo Customer', 'phone' => '01900000003', 'division' => 'Dhaka',
-                'district' => 'Dhaka', 'area' => 'Dhanmondi', 'address_line' => 'House 1, Road 1 (demo address)', 'is_default' => true,
-            ]);
-
-            $artist = ArtistProfile::forceCreate([
-                'user_id' => $artistUser->id, 'slug' => 'demo-artist-' . Str::lower(Str::random(4)), 'display_name' => 'ডেমো শিল্পী (Demo Artist)',
-                'bio' => 'This is a demo artist for trying the shop. Not a real person.', 'division' => 'Dhaka', 'district' => 'Dhaka',
-                'status' => ArtistStatus::Approved, 'reviewed_at' => now(), 'submitted_at' => now()->subDays(20), 'commission_rate' => 15,
-            ]);
-            app(ArtistAgreement::class)->accept($artistUser, $artist, 'Demo Artist', request());
-            $method = PayoutMethod::forceCreate([
-                'artist_profile_id' => $artist->id, 'type' => 'bkash', 'account_name' => 'Demo Artist',
-                'account_number' => '01900000002', 'is_default' => true,
-            ]);
-            $method->forceFill(['verified_at' => now()->subDays(14)])->save(); // past the cool-down for automatic withdrawals
-
-            return compact('admin', 'artistUser', 'customer', 'artist');
+            return $users;
         });
 
-        foreach (self::ARTWORKS as $i => $a) {
-            $this->artwork($users['artist'], $a, $i);
+        foreach (array_intersect(array_keys(self::ARTISTS), $added) as $key) {
+            $this->stockShop($key);
         }
-        $this->pastSale($users['artist'], $users['customer'], $users['admin']);
+        $this->writeAccounts($password);
 
+        return ['password' => $password, 'users' => $users, 'added' => $added];
+    }
+
+    /**
+     * Starts the walkthrough again: every order, payment, parcel, return, withdrawal, ledger line, message,
+     * offer, request, review and follow made with the demo accounts goes, and each demo artist gets their
+     * starting artworks and older sale back. The five accounts, their addresses and payout details stay, and
+     * so does the password. Nothing that isn't demo is touched.
+     *
+     * @return array<string, int>
+     */
+    public function reset(): array
+    {
+        if (app()->isProduction()) {
+            throw new RuntimeException('Demo data is not allowed on the live site.');
+        }
+        if (!User::whereIn('email', self::EMAILS)->exists()) {
+            throw new RuntimeException('There is no demo data yet. Run "php artisan demo:setup" first.');
+        }
+        $counts = $this->wipe(keepAccounts: true);
+        DB::table('artist_profiles')->whereIn('user_id', User::whereIn('email', self::EMAILS)->pluck('id'))
+            ->update(['rating_avg' => 0, 'rating_count' => 0, 'followers_count' => 0]);
+        foreach (array_keys(self::ARTISTS) as $key) {
+            if (User::where('email', self::EMAILS[$key])->exists()) {
+                $this->stockShop($key);
+            }
+        }
+        File::deleteDirectory($this->path('emails'));
+        File::ensureDirectoryExists($this->path('emails'));
+
+        return $counts;
+    }
+
+    private function makeArtist(User $user, string $key): ArtistProfile
+    {
+        [$display, $slug, $division, $district] = self::ARTISTS[$key];
+        $artist = ArtistProfile::forceCreate([
+            'user_id' => $user->id, 'slug' => $slug . '-' . Str::lower(Str::random(4)), 'display_name' => $display,
+            'bio' => 'This is a demo artist for trying the shop. Not a real person.', 'division' => $division, 'district' => $district,
+            'status' => ArtistStatus::Approved, 'reviewed_at' => now(), 'submitted_at' => now()->subDays(20), 'commission_rate' => 15,
+        ]);
+        app(ArtistAgreement::class)->accept($user, $artist, $user->name, request());
+        $method = PayoutMethod::forceCreate([
+            'artist_profile_id' => $artist->id, 'type' => 'bkash', 'account_name' => $user->name,
+            'account_number' => $user->phone, 'is_default' => true,
+        ]);
+        $method->forceFill(['verified_at' => now()->subDays(14)])->save(); // past the cool-down for automatic withdrawals
+
+        return $artist;
+    }
+
+    /** The artist's starting artworks and their older sale. */
+    private function stockShop(string $key): void
+    {
+        $artist = ArtistProfile::where('user_id', User::where('email', self::EMAILS[$key])->value('id'))->firstOrFail();
+        foreach ($key === 'artist' ? self::ARTWORKS : self::ARTWORKS2 as $i => $a) {
+            $this->artwork($artist, $a, $i + ($key === 'artist' ? 0 : 10));
+        }
+        [$sold, $buyer] = self::PAST_SALES[$key];
+        $this->pastSale($artist, User::where('email', self::EMAILS[$buyer])->firstOrFail(), User::where('email', self::EMAILS['admin'])->firstOrFail(), $sold);
+    }
+
+    private function savedPassword(User $user): string
+    {
+        $text = File::exists($this->path('accounts.txt')) ? File::get($this->path('accounts.txt')) : '';
+        if (preg_match('/^Password[^:]*:\s*(\S+)/m', $text, $m) && Hash::check($m[1], $user->password)) {
+            return $m[1];
+        }
+        throw new RuntimeException('The saved demo password (storage/app/demo/accounts.txt) is missing or no longer matches. Run "php artisan demo:clean" and then "php artisan demo:setup".');
+    }
+
+    private function writeAccounts(string $password): void
+    {
         File::ensureDirectoryExists($this->path('emails'));
         File::put($this->path('accounts.txt'), implode(PHP_EOL, [
-            'Borno Bilash demo accounts (made ' . now()->toDateTimeString() . '). Remove with: php artisan demo:clean',
+            'Borno Bilash demo accounts (updated ' . now()->toDateTimeString() . ').',
+            'Start again: php artisan demo:reset   Remove: php artisan demo:clean',
             '',
-            'Admin:    ' . self::EMAILS['admin'],
-            'Artist:   ' . self::EMAILS['artist'],
-            'Customer: ' . self::EMAILS['customer'],
-            'Password (all three): ' . $password,
+            'Admin:       ' . self::EMAILS['admin'],
+            'Artist:      ' . self::EMAILS['artist'],
+            'Artist two:  ' . self::EMAILS['artist2'],
+            'Customer:    ' . self::EMAILS['customer'] . '  (Dhaka)',
+            'Customer two:' . ' ' . self::EMAILS['customer2'] . '  (Chattogram)',
+            'Password (all five): ' . $password,
             '',
             'Emails to these accounts are not sent; they are saved in storage/app/demo/emails.',
         ]) . PHP_EOL);
-
-        return ['password' => $password, 'users' => $users];
     }
 
     private function artwork(ArtistProfile $artist, array $a, int $i, int $stock = 1): Artwork
@@ -160,33 +269,35 @@ class DemoData
     }
 
     /** An older order, delivered 12 days ago and past its holding time, so the artist has money to withdraw. */
-    private function pastSale(ArtistProfile $artist, User $customer, User $admin): void
+    private function pastSale(ArtistProfile $artist, User $customer, User $admin, array $sold): void
     {
-        $artwork = $this->artwork($artist, ['Demo: Old Mosque (sold)', 'ডেমো: পুরনো মসজিদ (বিক্রি হয়েছে)', 'mosque', 5000, 'sketch', 'paper', 30, 40, false, 'Pen Sketch'], 6, 0);
+        $artwork = $this->artwork($artist, $sold, 6, 0);
+        $price = (int) $sold[3];
+        $commission = round($price * 0.15, 2);
         $variant = $artwork->variants()->first();
         $variant->forceFill(['editions_sold' => 1])->save();
         $artwork->forceFill(['sold_count' => 1])->save();
         $address = $customer->addresses()->first()->only(['recipient_name', 'phone', 'division', 'district', 'area', 'address_line']);
 
-        DB::transaction(function () use ($artist, $customer, $admin, $artwork, $variant, $address) {
+        DB::transaction(function () use ($artist, $customer, $admin, $artwork, $variant, $address, $price, $commission) {
             $placed = now()->subDays(16);
             $order = Order::create([
-                'number' => 'TMP-' . Str::random(10), 'user_id' => $customer->id, 'email' => $customer->email, 'phone' => '01900000003',
-                'status' => 'processing', 'payment_status' => 'paid', 'payment_method' => 'cod',
-                'subtotal' => 5000, 'shipping_total' => 70, 'grand_total' => 5070, 'shipping_address' => $address, 'placed_at' => $placed,
+                'number' => 'TMP-' . Str::random(10), 'user_id' => $customer->id, 'email' => $customer->email,
+                'status' => 'processing', 'payment_status' => 'paid', 'payment_method' => 'cod', 'phone' => $customer->phone,
+                'subtotal' => $price, 'shipping_total' => 70, 'grand_total' => $price + 70, 'shipping_address' => $address, 'placed_at' => $placed,
             ]);
             $order->forceFill(['number' => sprintf('ART-%s-%05d', $placed->format('ym'), $order->id), 'created_at' => $placed])->save();
             $shipment = $order->shipments()->create([
-                'artist_profile_id' => $artist->id, 'status' => 'delivered', 'shipping_fee' => 70, 'declared_value' => 5000,
-                'courier' => 'pathao', 'tracking_number' => 'DEMO-0001', 'confirmed_at' => now()->subDays(15),
+                'artist_profile_id' => $artist->id, 'status' => 'delivered', 'shipping_fee' => 70, 'declared_value' => $price,
+                'courier' => 'pathao', 'tracking_number' => 'DEMO-' . $artist->id, 'confirmed_at' => now()->subDays(15),
                 'packed_at' => now()->subDays(14), 'shipped_at' => now()->subDays(14), 'delivered_at' => now()->subDays(12),
             ]);
             $order->items()->create([
                 'shipment_id' => $shipment->id, 'artwork_variant_id' => $variant->id, 'artist_profile_id' => $artist->id,
-                'title' => $artwork->title, 'unit_price' => 5000, 'quantity' => 1, 'line_total' => 5000,
-                'commission_rate' => 15, 'commission_amount' => 750, 'artist_earning' => 4250,
+                'title' => $artwork->title, 'unit_price' => $price, 'quantity' => 1, 'line_total' => $price,
+                'commission_rate' => 15, 'commission_amount' => $commission, 'artist_earning' => $price - $commission,
             ]);
-            $order->payments()->create(['gateway' => 'cod', 'amount' => 5070, 'status' => 'success', 'paid_at' => now()->subDays(12),
+            $order->payments()->create(['gateway' => 'cod', 'amount' => $price + 70, 'status' => 'success', 'paid_at' => now()->subDays(12),
                 'verified_by' => $admin->id, 'verified_at' => now()->subDays(12)]);
             foreach ([['pending', 'confirmed', 15], ['confirmed', 'packed', 14], ['packed', 'picked_up', 14], ['picked_up', 'delivered', 12]] as [$from, $to, $days]) {
                 $shipment->statusHistory()->create(['from_status' => $from, 'to_status' => $to, 'changed_by' => $admin->id])
@@ -318,6 +429,23 @@ class DemoData
      */
     public function clean(): array
     {
+        $counts = $this->wipe(keepAccounts: false);
+        if ($counts) {
+            File::delete($this->path('accounts.txt'));
+            File::deleteDirectory($this->path('emails'));
+        }
+
+        return $counts;
+    }
+
+    /**
+     * Removes what was made with the demo accounts. With keepAccounts the accounts, artist profiles,
+     * addresses, payout details and coupons stay; their artworks go (reset() makes fresh ones).
+     *
+     * @return array<string, int>
+     */
+    private function wipe(bool $keepAccounts): array
+    {
         $users = User::whereIn('email', self::EMAILS)->pluck('id')->all();
         if (!$users) {
             return [];
@@ -374,10 +502,10 @@ class DemoData
         foreach (Artwork::withTrashed()->whereIn('id', $artworks)->get() as $a) {
             $a->media()->get()->each->delete();
         }
-        foreach (ArtistProfile::whereIn('id', $artists)->get() as $p) {
+        foreach ($keepAccounts ? [] : ArtistProfile::whereIn('id', $artists)->get() as $p) {
             $p->media()->get()->each->delete();
         }
-        foreach ($verifications as $v) {
+        foreach ($keepAccounts ? [] : $verifications as $v) {
             foreach (Arr::flatten((array) $v->documents) as $path) {
                 if (is_string($path)) {
                     app(IdentityDocuments::class)->delete($path);
@@ -385,7 +513,7 @@ class DemoData
             }
         }
 
-        DB::transaction(function () use (&$counts, $since, $users, $artists, $artworks, $orderIds, $shipments, $items, $returns, $registrations,
+        DB::transaction(function () use ($keepAccounts, &$counts, $since, $users, $artists, $artworks, $orderIds, $shipments, $items, $returns, $registrations,
             $payments, $refunds, $payouts, $methods, $verifications, $conversations, $offers, $viewings, $variants, $reviews, $questions, $reports) {
             $subjects = [
                 User::class => $users, ArtistProfile::class => $artists, Artwork::class => $artworks, Order::class => $orderIds,
@@ -426,9 +554,16 @@ class DemoData
             DB::table('shipments')->whereIn('id', $shipments)->delete();
             DB::table('viewing_appointments')->whereIn('id', $viewings)->delete();
             $counts['conversations'] = DB::table('conversations')->whereIn('id', $conversations)->delete();
+            $counts['custom artwork requests'] = DB::table('commission_requests')->whereIn('user_id', $users)->orWhereIn('artist_profile_id', $artists)->delete();
+            DB::table('artist_follows')->whereIn('user_id', $users)->orWhereIn('artist_profile_id', $artists)->delete();
+            DB::table('wishlists')->whereIn('user_id', $users)->delete();
+            DB::table('carts')->whereIn('user_id', $users)->delete(); // their items go with them
+            $counts['artworks'] = DB::table('artworks')->whereIn('id', $artworks)->delete();
+            if ($keepAccounts) {
+                return;
+            }
             // A coupon only for a demo customer would otherwise become open to everyone.
             DB::table('coupons')->whereIn('user_id', $users)->delete();
-            $counts['artworks'] = DB::table('artworks')->whereIn('id', $artworks)->delete();
             DB::table('artist_profiles')->whereIn('id', $artists)->delete();
             DB::table('model_has_roles')->where('model_type', (new User)->getMorphClass())->whereIn('model_id', $users)->delete();
             DB::table('model_has_permissions')->where('model_type', (new User)->getMorphClass())->whereIn('model_id', $users)->delete();
@@ -440,8 +575,6 @@ class DemoData
         foreach (Artwork::whereIn('id', $rated)->get() as $a) {
             \App\Services\FeedbackDesk::refreshRatings($a);
         }
-        File::delete($this->path('accounts.txt'));
-        File::deleteDirectory($this->path('emails'));
 
         return $counts;
     }
