@@ -2374,5 +2374,8 @@
     "Your withdrawal of :amount was sent to :account.": "আপনার :amount :account-এ পাঠানো হয়েছে।",
     "Your work, your name": "আপনার কাজ, আপনার নাম",
     "Zones and weight": "এলাকা আর ওজন",
-    "Zoom in on image :number": ":number নম্বর ছবি বড় করে দেখুন"
+    "Zoom in on image :number": ":number নম্বর ছবি বড় করে দেখুন",
+    ":count of :max photos added": ":max-টার মধ্যে :countটা ছবি যোগ হয়েছে",
+    ":count of :max photos added. Add more": ":max-টার মধ্যে :countটা ছবি যোগ হয়েছে। আরও যোগ করুন",
+    "Add :count more photos of the artwork itself.": "শিল্পকর্মের আরও :countটা ছবি যোগ করুন।"
 }

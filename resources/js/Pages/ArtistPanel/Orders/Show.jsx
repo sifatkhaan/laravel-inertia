@@ -78,7 +78,7 @@ function Confirm({ parcel }) {
   )
 }
 
-/** Chosen photos with small previews. */
+/** Chosen photos with small previews. Each pick adds to the list (a phone camera gives one photo at a time); each photo can be removed. */
 function PhotoPicker({ label, files, max, onChange }) {
   const { t, n } = useT()
   const [previews, setPreviews] = useState([])
@@ -87,20 +87,37 @@ function PhotoPicker({ label, files, max, onChange }) {
     setPreviews(urls)
     return () => urls.forEach((u) => URL.revokeObjectURL(u))
   }, [files])
+  const full = files.length >= max
+  const add = (e) => {
+    const picked = Array.from(e.target.files ?? [])
+    e.target.value = ''
+    const key = (f) => f.name + ':' + f.size + ':' + f.lastModified
+    const seen = new Set(files.map(key))
+    onChange([...files, ...picked.filter((f) => !seen.has(key(f)))].slice(0, max))
+  }
 
   return (
     <>
-      <label className='block text-sm font-medium'>
+      <label className={'block text-sm font-medium' + (full ? '' : ' cursor-pointer')}>
         {label}
-        <span className='mt-1 flex cursor-pointer items-center justify-center gap-2 rounded border border-dashed border-paper-400 p-4 text-ink-muted hover:border-sage-600'>
-          <FiCamera aria-hidden /> {files.length ? t(':count photos chosen', { count: n(files.length) }) : t('Take or choose photos')}
-          <input type='file' accept='image/jpeg,image/png,image/webp' multiple className='sr-only'
-            onChange={(e) => onChange(Array.from(e.target.files ?? []).slice(0, max))} />
+        <span className={'mt-1 flex items-center justify-center gap-2 rounded border border-dashed p-4 text-ink-muted ' + (full ? 'border-paper-300 opacity-60' : 'border-paper-400 hover:border-sage-600')}>
+          <FiCamera aria-hidden />
+          {full ? t(':count of :max photos added', { count: n(files.length), max: n(max) })
+            : files.length ? t(':count of :max photos added. Add more', { count: n(files.length), max: n(max) }) : t('Take or choose photos')}
+          <input type='file' accept='image/jpeg,image/png,image/webp' multiple className='sr-only' disabled={full} onChange={add} />
         </span>
       </label>
       {previews.length > 0 && (
         <div className='mt-2 grid grid-cols-4 gap-2'>
-          {previews.map((src) => <img key={src} src={src} alt='' className='aspect-square w-full rounded object-cover' />)}
+          {previews.map((src, i) => (
+            <div key={src} className='relative'>
+              <img src={src} alt='' className='aspect-square w-full rounded object-cover' />
+              <button type='button' onClick={() => onChange(files.filter((_, j) => j !== i))} aria-label={t('Remove photo :number', { number: n(i + 1) })}
+                className='absolute right-1 top-1 flex h-7 w-7 items-center justify-center rounded-full bg-ink/70 text-paper-50 hover:bg-ink'>
+                <FiX aria-hidden />
+              </button>
+            </div>
+          ))}
         </div>
       )}
     </>
@@ -111,7 +128,9 @@ function Pack({ parcel, maxPhotos, conditionPhotos }) {
   const { t, n, taka } = useT()
   const valuable = parcel.tier !== 'standard'
   const form = useForm({ photos: [], condition_photos: [], declared_value: parcel.value })
-  const ready = form.data.photos.length > 0 && (!valuable || form.data.condition_photos.length >= conditionPhotos.min)
+  const needCondition = valuable ? Math.max(0, conditionPhotos.min - form.data.condition_photos.length) : 0
+  const needPacked = form.data.photos.length > 0 ? 0 : 1
+  const ready = needCondition === 0 && needPacked === 0
 
   return (
     <Card className='mb-5 border-clay-600/30'>
@@ -139,6 +158,13 @@ function Pack({ parcel, maxPhotos, conditionPhotos }) {
           <Button type='submit' variant='secondary' loading={form.processing} disabled={!ready}><FiCheck aria-hidden /> {t('It is packed')}</Button>
           <Decline id={parcel.id} />
         </div>
+        {!ready && (
+          <p className='mt-2 text-sm text-ink-muted' role='status'>
+            {needCondition > 0 && t('Add :count more photos of the artwork itself.', { count: n(needCondition) })}
+            {needCondition > 0 && needPacked > 0 && ' '}
+            {needPacked > 0 && t('Add at least one photo of the packed parcel.')}
+          </p>
+        )}
       </form>
     </Card>
   )
