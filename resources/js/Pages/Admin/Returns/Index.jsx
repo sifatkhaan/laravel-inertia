@@ -35,18 +35,50 @@ function FullNumber({ url, masked }) {
   )
 }
 
-function Refund({ action, amountMax, withAmount }) {
+/** How the refund is worked out: what the order was, what came in, and what this artwork's return pays back. */
+function Breakdown({ q }) {
   const { t, taka } = useT()
-  const form = useForm({ reference: '', amount: amountMax })
+  const row = (label, value, opts = {}) => (
+    <div className={'flex justify-between gap-3 py-0.5' + (opts.total ? ' mt-1 border-t border-paper-300 pt-1 font-semibold' : '')}>
+      <span className={opts.muted ? 'text-ink-muted' : ''}>{label}</span>
+      <span className={'tabular-nums ' + (opts.minus ? 'text-red-700' : '')}>{opts.minus ? '− ' : ''}{taka(value)}</span>
+    </div>
+  )
+  return (
+    <div className='rounded border border-paper-300 bg-paper-50 p-3 text-sm'>
+      <p className='mb-1 font-medium'>{t('How the refund is worked out')}</p>
+      {row(t('Order total'), q.order_total, { muted: true })}
+      {row(t('Received for this order'), q.received, { muted: true })}
+      {q.refunded > 0 && row(t('Already sent back on this order'), q.refunded, { muted: true, minus: true })}
+      <div className='my-2 border-t border-dashed border-paper-300' />
+      {row(t('Artwork price'), q.price)}
+      {q.gift_wrap > 0 && row(t('Gift wrap'), q.gift_wrap)}
+      {q.coupon > 0 && row(t('Coupon discount on this artwork'), q.coupon, { minus: true })}
+      {row(t('Can be refunded'), q.max, { total: true })}
+      {q.delivery > 0 && (
+        <div className='mt-1 flex justify-between gap-3 text-ink-muted'>
+          <span>{t('Delivery, packing and insurance (the customer pays these; not refunded)')}</span>
+          <span className='tabular-nums line-through'>{taka(q.delivery)}</span>
+        </div>
+      )}
+      {q.max < q.full && <p className='mt-1 text-xs text-ink-muted'>{t('Limited to what was received and not yet sent back on this order.')}</p>}
+      <p className='mt-1 text-xs text-ink-muted'>{t('The customer gets back what they paid for the artwork. Give less only as agreed with the customer, for example when they keep the artwork.')}</p>
+    </div>
+  )
+}
+
+function Refund({ action, amountMax, withAmount, initial }) {
+  const { t, taka } = useT()
+  const form = useForm({ reference: '', amount: initial ?? amountMax })
   return (
     <form className='space-y-2' onSubmit={(e) => { e.preventDefault(); form.post(action, { preserveScroll: true }) }}>
       {withAmount && (
         <label className='block text-sm'>
           {t('Amount to send back (up to :max)', { max: taka(amountMax) })}
           <InputNumber className='mt-1 block w-full' min={1} max={amountMax} step={1} value={form.data.amount} onChange={(v) => form.setData('amount', v)} />
-          <InputError message={form.errors.amount} />
         </label>
       )}
+      <InputError message={form.errors.amount} />
       <Input maxLength={50} placeholder={t('Transaction ID, e.g. 9JK4ABCD12')} value={form.data.reference} onChange={(e) => form.setData('reference', e.target.value)} aria-label={t('Transaction ID')} />
       <InputError message={form.errors.reference || form.errors.refund || form.errors.return} />
       <Button type='primary' htmlType='submit' icon={<CheckOutlined />} loading={form.processing}>{t('Money sent back')}</Button>
@@ -57,14 +89,15 @@ function Refund({ action, amountMax, withAmount }) {
 function Decide({ r }) {
   const { t, taka } = useT()
   const [mode, setMode] = useState(null)
-  const approve = useForm({ amount: r.max, needs_return: true, note: '' })
+  const approve = useForm({ amount: r.quote.max, needs_return: true, note: '' })
   const reject = useForm({ note: '' })
   if (mode === 'approve') {
     return (
       <form className='space-y-2' onSubmit={(e) => { e.preventDefault(); approve.post(`/admin/returns/${r.id}/approve`, { preserveScroll: true }) }}>
+        <Breakdown q={r.quote} />
         <label className='block text-sm'>
-          {t('Amount to refund (up to :max)', { max: taka(r.max) })}
-          <InputNumber className='mt-1 block w-full' min={1} max={r.max} step={1} value={approve.data.amount} onChange={(v) => approve.setData('amount', v)} />
+          {t('Amount to refund (up to :max)', { max: taka(r.quote.max) })}
+          <InputNumber className='mt-1 block w-full' min={1} max={r.quote.max} step={1} value={approve.data.amount} onChange={(v) => approve.setData('amount', v)} />
         </label>
         <InputError message={approve.errors.amount} />
         <Checkbox checked={approve.data.needs_return} onChange={(e) => approve.setData('needs_return', e.target.checked)}>{t('The artwork must come back before the refund')}</Checkbox>
@@ -127,7 +160,7 @@ function ReturnCard({ r, canRefund }) {
       </div>
       <p className='mt-1 text-sm'>
         <Link href={`/admin/orders/${r.order.id}`} className='font-mono hover:underline'>{r.order.number}</Link>
-        {' · '}{r.customer}{r.artist && ` · ${t('Artist')}: ${r.artist}`}{' · '}{taka(r.line_total)}
+        {' · '}{r.customer}{r.artist && ` · ${t('Artist')}: ${r.artist}`}
       </p>
       <div className='mt-2 rounded bg-paper-100 p-2 text-sm'>
         <p className='font-medium'>{t(RETURN_REASONS[r.reason] ?? r.reason)}</p>
@@ -151,8 +184,10 @@ function ReturnCard({ r, canRefund }) {
           {r.status === 'approved' && <Received r={r} />}
           {r.status === 'received' && (canRefund ? (
             <div className='space-y-2'>
-              <p className='text-sm'>{t('Send :amount to', { amount: taka(r.amount) })} <FullNumber url={`/admin/returns/${r.id}/number`} masked={r.to} /></p>
-              <Refund action={`/admin/returns/${r.id}/refund`} />
+              <Breakdown q={r.quote} />
+              {r.amount > r.quote.max && <Alert type='warning' showIcon message={t('The agreed :agreed is more than can be refunded. Send :max or less, and correct the amount below.', { agreed: taka(r.amount), max: taka(r.quote.max) })} />}
+              <p className='text-sm'>{t('Send it back to')} <FullNumber url={`/admin/returns/${r.id}/number`} masked={r.to} /></p>
+              <Refund action={`/admin/returns/${r.id}/refund`} amountMax={r.quote.max} initial={Math.min(r.amount, r.quote.max)} withAmount />
             </div>
           ) : <p className='text-xs text-ink-muted'>{t('A team member who handles payouts sends the refund.')}</p>)}
         </div>

@@ -72,12 +72,14 @@ class Reports
 
         $refunds = Refund::where('status', 'done')->whereBetween('processed_at', [$from, $to]);
         $commissionBack = 0.0;
-        (clone $refunds)->whereNotNull('return_id')->with('returnRequest.orderItem.shipment:id,delivered_at')->get()
-            ->each(function (Refund $r) use (&$commissionBack) {
+        $couponBack = 0.0;
+        (clone $refunds)->whereNotNull('return_id')->with(['returnRequest.orderItem.shipment:id,delivered_at', 'returnRequest.orderItem.order'])->get()
+            ->each(function (Refund $r) use (&$commissionBack, &$couponBack) {
                 $item = $r->returnRequest?->orderItem;
-                $sold = (float) $item?->line_total;
-                if ($item && $sold > 0 && $item->shipment?->delivered_at) {
-                    $commissionBack += round((float) $item->commission_amount * min((float) $r->amount, $sold) / $sold, 2);
+                if ($item && $item->shipment?->delivered_at) {
+                    $split = ReturnDesk::split($item, (float) $r->amount);
+                    $commissionBack += $split['commission'];
+                    $couponBack += $split['coupon'];
                 }
             });
 
@@ -107,7 +109,8 @@ class Reports
             'refunds_count' => (clone $refunds)->count(),
             'payouts' => round((float) (clone $payouts)->sum('amount'), 2),
             'payouts_count' => (clone $payouts)->count(),
-            'net' => round($commission + $advanceCommission - $commissionBack + $fees - $discounts, 2),
+            'coupon_back' => round($couponBack, 2),
+            'net' => round($commission + $advanceCommission - $commissionBack + $couponBack + $fees - $discounts, 2),
         ];
     }
 

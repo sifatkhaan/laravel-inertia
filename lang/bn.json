@@ -2377,5 +2377,14 @@
     "Zoom in on image :number": ":number নম্বর ছবি বড় করে দেখুন",
     ":count of :max photos added": ":max-টার মধ্যে :countটা ছবি যোগ হয়েছে",
     ":count of :max photos added. Add more": ":max-টার মধ্যে :countটা ছবি যোগ হয়েছে। আরও যোগ করুন",
-    "Add :count more photos of the artwork itself.": "শিল্পকর্মের আরও :countটা ছবি যোগ করুন।"
+    "Add :count more photos of the artwork itself.": "শিল্পকর্মের আরও :countটা ছবি যোগ করুন।",
+    "How the refund is worked out": "ফেরতের টাকা কীভাবে হিসাব হলো",
+    "Order total": "অর্ডারের মোট দাম",
+    "Received for this order": "এই অর্ডারে টাকা এসেছে",
+    "Already sent back on this order": "এই অর্ডারে আগেই ফেরত দেওয়া",
+    "Artwork price": "শিল্পকর্মের দাম",
+    "Coupon discount on this artwork": "এই শিল্পকর্মে কুপনের ছাড়",    "Can be refunded": "ফেরত দেওয়া যাবে",
+    "Limited to what was received and not yet sent back on this order.": "এই অর্ডারে যত টাকা এসেছে আর এখনো ফেরত যায়নি, তার বেশি নয়।",    "The agreed :agreed is more than can be refunded. Send :max or less, and correct the amount below.": "ঠিক করা :agreed ফেরতযোগ্য টাকার চেয়ে বেশি। :max বা তার কম পাঠান, আর নিচে পরিমাণটা ঠিক করে দিন।",
+    "Delivery, packing and insurance (the customer pays these; not refunded)": "Delivery, প্যাকিং আর বীমা (ক্রেতার খরচ, ফেরত হবে না)",
+    "The customer gets back what they paid for the artwork. Give less only as agreed with the customer, for example when they keep the artwork.": "ক্রেতা শিল্পকর্মের জন্য যা দিয়েছিলেন, সেটাই ফেরত পান। কম দেবেন শুধু ক্রেতার সাথে কথা বলে, যেমন তিনি শিল্পকর্মটা রেখে দিলে।"
 }

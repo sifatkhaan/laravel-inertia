@@ -34,12 +34,12 @@ class ReturnController extends Controller
             ->latest('id')->paginate(20)->withQueryString()
             ->through(fn (ReturnRequest $r) => [
                 'id' => $r->id,
+                'quote' => in_array($r->status, [ReturnStatus::Requested, ReturnStatus::Approved, ReturnStatus::Received], true) ? ReturnDesk::quote($r->orderItem) : null,
                 'status' => $r->status->value,
                 'reason' => $r->reason,
                 'details' => $r->details,
                 'title' => $r->orderItem->title,
                 'line_total' => (float) $r->orderItem->line_total,
-                'max' => ReturnDesk::maxRefund($r->orderItem),
                 'amount' => $r->refund_amount !== null ? (float) $r->refund_amount : null,
                 'needs_return' => $r->needs_return,
                 'note' => $r->decision_note,
@@ -139,8 +139,12 @@ class ReturnController extends Controller
 
     public function refund(Request $request, int $return)
     {
-        $data = $request->validate(['reference' => ['required', 'string', 'max:50']]);
-        $this->desk->refund(ReturnRequest::findOrFail($return), $request->user(), $data['reference']);
+        $data = $request->validate([
+            'reference' => ['required', 'string', 'max:50'],
+            'amount' => ['nullable', 'numeric', 'min:1', 'decimal:0,2'],
+        ]);
+        $this->desk->refund(ReturnRequest::findOrFail($return), $request->user(), $data['reference'],
+            isset($data['amount']) ? (float) $data['amount'] : null);
 
         return back()->with('success', __('Refund recorded. The customer and the artist have been emailed.'));
     }

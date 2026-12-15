@@ -78,6 +78,88 @@ class ReturnDesk
         return round((float) $item->line_total + (float) $item->gift_wrap_fee - (float) $item->commission_amount, 2);
     }
 
+    /** The line's share of the order's coupon. Checkout took the coupon off the artworks' price, so it is spread by price. */
+    public static function couponShare(OrderItem $item, Order $order): float
+    {
+        $discount = (float) $order->discount_total;
+        $subtotal = (float) $order->subtotal;
+
+        return $discount > 0 && $subtotal > 0 ? round($discount * (float) $item->line_total / $subtotal, 2) : 0.0;
+    }
+
+    /** The line's share of its parcel's delivery, packing and insurance charges, spread by price. */
+    public static function deliveryShare(OrderItem $item, ?Shipment $shipment): float
+    {
+        if (!$shipment) {
+            return 0.0;
+        }
+        $fees = (float) $shipment->shipping_fee + (float) $shipment->packaging_fee + (float) $shipment->insurance_fee;
+        $lines = (float) $shipment->items()->sum('line_total');
+
+        return $fees > 0 && $lines > 0 ? round($fees * (float) $item->line_total / $lines, 2) : 0.0;
+    }
+
+    /** Money received for the order (bKash, Nagad, cash on delivery, an advance moved onto it). */
+    public static function paidIn(Order $order): float
+    {
+        return round((float) $order->payments()->where('status', PaymentStatus::Success->value)->sum('amount'), 2);
+    }
+
+    /** Money already sent back on the order. */
+    public static function paidBack(Order $order): float
+    {
+        return round((float) Refund::whereIn('payment_id', $order->payments()->select('id'))->sum('amount'), 2);
+    }
+
+    /**
+     * What a return pays back, worked out from the order rather than typed in: what the customer paid for the
+     * artwork itself, its price and gift wrap less its share of any coupon. Delivery, packing and insurance are
+     * the customer's cost and are not refunded; their share is shown so the team can see it. It is never more
+     * than the money received on the order and not yet sent back.
+     *
+     * @return array{price: float, gift_wrap: float, coupon: float, delivery: float, artwork: float, full: float,
+     *     order_total: float, received: float, refunded: float, left: float, max: float}
+     */
+    public static function quote(OrderItem $item): array
+    {
+        $order = $item->order;
+        $price = round((float) $item->line_total, 2);
+        $wrap = round((float) $item->gift_wrap_fee, 2);
+        $coupon = self::couponShare($item, $order);
+        $delivery = self::deliveryShare($item, $item->shipment);
+        $artwork = max(0, round($price + $wrap - $coupon, 2));
+        $full = $artwork;
+        $received = self::paidIn($order);
+        $refunded = self::paidBack($order);
+        $left = max(0, round($received - $refunded, 2));
+
+        return [
+            'price' => $price, 'gift_wrap' => $wrap, 'coupon' => $coupon, 'delivery' => $delivery,
+            'artwork' => $artwork, 'full' => $full,
+            'order_total' => round((float) $order->grand_total, 2), 'received' => $received, 'refunded' => $refunded,
+            'left' => $left, 'max' => round(min($full, $left), 2),
+        ];
+    }
+
+    /**
+     * Who gives back what when a return pays back an amount. The part that covers the artwork comes back from
+     * the artist (their share) and from us (our commission, and the coupon we paid for).
+     *
+     * @return array{artist: float, commission: float, coupon: float}
+     */
+    public static function split(OrderItem $item, float $amount): array
+    {
+        $coupon = $item->order ? self::couponShare($item, $item->order) : 0.0;
+        $artworkPaid = round((float) $item->line_total + (float) $item->gift_wrap_fee - $coupon, 2);
+        $f = $artworkPaid > 0 ? min(1, max(0, $amount) / $artworkPaid) : 0;
+
+        return [
+            'artist' => round(self::artistNet($item) * $f, 2),
+            'commission' => round((float) $item->commission_amount * $f, 2),
+            'coupon' => round($coupon * $f, 2),
+        ];
+    }
+
     /**
      * @param  array{reason: string, details: string, refund_to_type: string, refund_to_number: string}  $data
      * @param  UploadedFile[]  $photos
@@ -126,7 +208,7 @@ class ReturnDesk
     {
         $amount = round($amount, 2);
         $this->settle($return, $by, [ReturnStatus::Requested], function (ReturnRequest $r) use ($by, $amount, $needsReturn, $note) {
-            $max = self::maxRefund($r->orderItem);
+            $max = self::quote($r->orderItem)['max'];
             if ($amount < 1 || $amount > $max) {
                 throw ValidationException::withMessages(['amount' => __('Choose an amount from :min to :max.', ['min' => LocalNumber::taka(1), 'max' => LocalNumber::taka($max)])]);
             }
@@ -160,15 +242,26 @@ class ReturnDesk
     }
 
     /** The money has been sent back to the customer: record the transaction ID and settle the artist's ledger. */
-    public function refund(ReturnRequest $return, User $by, string $reference): Refund
+    public function refund(ReturnRequest $return, User $by, string $reference, ?float $amount = null): Refund
     {
         $reference = $this->reference($reference);
         $refund = null;
-        $this->settle($return, $by, [ReturnStatus::Received], function (ReturnRequest $r) use ($by, $reference, &$refund) {
+        $this->settle($return, $by, [ReturnStatus::Received], function (ReturnRequest $r) use ($by, $reference, $amount, &$refund) {
             $item = $r->orderItem;
             $order = Order::whereKey($item->order_id)->lockForUpdate()->firstOrFail();
-            $amount = (float) $r->refund_amount;
+            $agreed = (float) $r->refund_amount;
+            $amount = round($amount ?? $agreed, 2);
+            $max = self::quote($item)['max'];
+            if ($amount < 1 || $amount > $max) {
+                throw ValidationException::withMessages(['amount' => __('Choose an amount from :min to :max.', ['min' => LocalNumber::taka(1), 'max' => LocalNumber::taka($max)])]);
+            }
             $this->roomToRefund($order, $amount);
+            if (abs($amount - $agreed) >= 0.01) {
+                $r->update(['refund_amount' => $amount]);
+                $order->statusHistory()->create(['from_status' => $order->status->value, 'to_status' => $order->status->value,
+                    'note' => 'Refund amount changed from ' . LocalNumber::taka($agreed) . ' to ' . LocalNumber::taka($amount) . " for: {$item->title}",
+                    'changed_by' => $by->id]);
+            }
             $refund = Refund::create([
                 'payment_id' => $this->paymentOf($order)->id, 'return_id' => $r->id, 'amount' => $amount,
                 'refund_to_type' => $r->refund_to_type, 'refund_to_number' => $r->refund_to_number,
@@ -176,11 +269,9 @@ class ReturnDesk
             ]);
             $r->update(['status' => ReturnStatus::Refunded, 'resolved_by' => $by->id, 'resolved_at' => now()]);
             $this->release($r);
-            // The artist gives back their share of what was refunded; the platform gives back its commission on it.
+            // The artist gives back their share of the refunded artwork; we give back our commission and the coupon.
             $artist = $item->artist;
-            $sold = (float) $item->line_total;
-            $commissionBack = $sold > 0 ? round((float) $item->commission_amount * min($amount, $sold) / $sold, 2) : 0;
-            $share = round($amount - $commissionBack, 2);
+            $share = self::split($item, $amount)['artist'];
             if ($artist && $share > 0 && $this->wasCredited($item)) {
                 ArtistTransaction::record($artist, TransactionType::Refund, -$share, [
                     'entry_key' => "refund:return:{$r->id}",
@@ -205,11 +296,16 @@ class ReturnDesk
             ->whereNotExists(fn ($q) => $q->select(DB::raw(1))->from('refunds')->whereColumn('refunds.shipment_id', 'shipments.id'));
     }
 
-    /** What a cancelled parcel cost the customer: its artworks, gift wrap, delivery, packing and insurance. */
+    /** What a cancelled parcel cost the customer: its artworks and gift wrap less their share of any coupon, plus delivery, packing and insurance. */
     public static function parcelTotal(Shipment $shipment): float
     {
-        return round((float) $shipment->items()->sum(DB::raw('line_total + gift_wrap_fee'))
-            + (float) $shipment->shipping_fee + (float) $shipment->packaging_fee + (float) $shipment->insurance_fee, 2);
+        $order = $shipment->order;
+        $lines = (float) $shipment->items()->sum('line_total');
+        $coupon = $order && (float) $order->discount_total > 0 && (float) $order->subtotal > 0
+            ? round((float) $order->discount_total * $lines / (float) $order->subtotal, 2) : 0.0;
+
+        return max(0, round((float) $shipment->items()->sum(DB::raw('line_total + gift_wrap_fee')) - $coupon
+            + (float) $shipment->shipping_fee + (float) $shipment->packaging_fee + (float) $shipment->insurance_fee, 2));
     }
 
     /** Pays back a cancelled parcel, to the number the customer paid from. The artist was never credited for it. */
@@ -323,10 +419,7 @@ class ReturnDesk
     /** What has been paid and not yet refunded. */
     private function refundable(Order $order): float
     {
-        $paid = (float) $order->payments()->where('status', PaymentStatus::Success->value)->sum('amount');
-        $refunded = (float) Refund::whereIn('payment_id', $order->payments()->select('id'))->sum('amount');
-
-        return max(0, round($paid - $refunded, 2));
+        return max(0, round(self::paidIn($order) - self::paidBack($order), 2));
     }
 
     private function roomToRefund(Order $order, float $amount): void

@@ -7,6 +7,7 @@ use App\Models\ArtistProfile;
 use App\Models\ArtistTransaction;
 use App\Models\Artwork;
 use App\Models\ArtworkVariant;
+use App\Models\Coupon;
 use App\Models\Order;
 use App\Models\Refund;
 use App\Models\ReturnRequest;
@@ -146,6 +147,9 @@ class ReturnTest extends TestCase
             ->assertInertia(fn ($page) => $page->where('counts.open', 1)->where('returns.data.0.to', 'bKash •••• 3344'));
         $this->post("/admin/returns/{$return->id}/number")->assertNotFound(); // not before it is accepted
 
+        // Up to what was paid for the artwork (2000); the 70 delivery is the customer's cost.
+        $this->get('/admin/returns')->assertInertia(fn ($page) => $page->where('returns.data.0.quote.price', 2000)->where('returns.data.0.quote.delivery', 70)
+            ->where('returns.data.0.quote.coupon', 0)->where('returns.data.0.quote.max', 2000));
         $this->post("/admin/returns/{$return->id}/approve", ['amount' => 2001, 'needs_return' => true])->assertSessionHasErrors('amount');
         $this->post("/admin/returns/{$return->id}/approve", ['amount' => 2000, 'needs_return' => true, 'note' => 'Keep the box'])->assertSessionHasNoErrors();
         Notification::assertSentTo($this->buyer, ReturnUpdate::class, fn ($n) => $n->event === ReturnUpdate::APPROVED);
@@ -176,6 +180,48 @@ class ReturnTest extends TestCase
             $html = (string) (new ReturnUpdate($event, $return->fresh()))->toMail($this->buyer)->render();
             $this->assertStringNotContainsString('01911223344', $html);
         }
+    }
+
+    public function test_the_refund_is_worked_out_from_what_was_paid_and_a_too_high_amount_can_be_corrected(): void
+    {
+        // 2000 artwork, 10% coupon (200), 70 delivery: the customer paid 1870 by bKash.
+        Coupon::create(['code' => 'NEW10', 'scope' => Coupon::SCOPE_ORDER, 'type' => Coupon::TYPE_PERCENT, 'value' => 10, 'is_active' => true]);
+        $this->actingAs($this->buyer)->post('/cart/items', ['variant_id' => $this->variant->id])->assertSessionHasNoErrors();
+        $this->post('/checkout/coupon', ['code' => 'NEW10'])->assertSessionHasNoErrors();
+        $this->post('/checkout', ['address_id' => $this->buyer->addresses()->value('id'), 'method' => 'manual_bkash', 'expected_total' => 1870,
+            'transaction_id' => 'TRX12345AB', 'sender_number' => '01812345678'])->assertSessionHasNoErrors();
+        $order = Order::sole();
+        $this->asAdmin()->post("/admin/orders/{$order->id}/payment/verify", ['amount' => 1870])->assertSessionHasNoErrors();
+        $shipment = $order->shipments()->sole();
+        $this->actingAs($this->artist->user)->post("/artist/orders/{$shipment->id}/confirm")->assertSessionHasNoErrors();
+        $this->post("/artist/orders/{$shipment->id}/pack", ['photos' => [UploadedFile::fake()->image('a.jpg', 800, 600)], 'declared_value' => 2000])->assertSessionHasNoErrors();
+        $this->post("/artist/orders/{$shipment->id}/ship", ['courier' => 'pathao', 'tracking_number' => 'DP1234-5678'])->assertSessionHasNoErrors();
+        $this->asAdmin()->post("/admin/orders/{$order->id}/shipments/{$shipment->id}/delivered")->assertSessionHasNoErrors();
+        $this->askToReturn($shipment->fresh())->assertSessionHasNoErrors();
+        $return = ReturnRequest::sole();
+
+        // The breakdown: the coupon comes off, delivery stays with the customer: 2000 − 200 = 1800.
+        $this->asAdmin()->get('/admin/returns')->assertInertia(fn ($page) => $page
+            ->where('returns.data.0.quote.order_total', 1870)->where('returns.data.0.quote.received', 1870)
+            ->where('returns.data.0.quote.price', 2000)->where('returns.data.0.quote.coupon', 200)
+            ->where('returns.data.0.quote.delivery', 70)->where('returns.data.0.quote.max', 1800));
+        $this->post("/admin/returns/{$return->id}/approve", ['amount' => 1801, 'needs_return' => false])->assertSessionHasErrors('amount');
+        $this->post("/admin/returns/{$return->id}/approve", ['amount' => 1800, 'needs_return' => false])->assertSessionHasNoErrors();
+
+        // A return agreed before this check, at the full artwork price, is no longer stuck: the amount is corrected when sending.
+        $return->update(['refund_amount' => 2000]);
+        $this->post("/admin/returns/{$return->id}/refund", ['reference' => 'RFD12345'])->assertSessionHasErrors('amount');
+        $this->post("/admin/returns/{$return->id}/refund", ['reference' => 'RFD12345', 'amount' => 1801])->assertSessionHasErrors('amount');
+        $this->post("/admin/returns/{$return->id}/refund", ['reference' => 'RFD12345', 'amount' => 1800])->assertSessionHasNoErrors();
+
+        $this->assertEquals(1800, (float) Refund::sole()->amount);
+        $this->assertEquals(1800, (float) $return->fresh()->refund_amount);
+        $this->assertSame('partially_refunded', $order->fresh()->payment_status->value); // the 70 delivery stays paid
+        $this->assertTrue($order->statusHistory()->where('note', 'like', 'Refund amount changed%')->exists());
+        // The artist gives back all they were credited (2000 − 300); we cover the coupon.
+        $this->assertEquals(1700, $this->summary()['refunds']);
+        $this->travel(8)->days();
+        $this->assertEquals(0, $this->summary()['balance']);
     }
 
     public function test_a_turned_down_return_releases_the_artists_money(): void
