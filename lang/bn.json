@@ -2383,8 +2383,15 @@
     "Received for this order": "এই অর্ডারে টাকা এসেছে",
     "Already sent back on this order": "এই অর্ডারে আগেই ফেরত দেওয়া",
     "Artwork price": "শিল্পকর্মের দাম",
-    "Coupon discount on this artwork": "এই শিল্পকর্মে কুপনের ছাড়",    "Can be refunded": "ফেরত দেওয়া যাবে",
-    "Limited to what was received and not yet sent back on this order.": "এই অর্ডারে যত টাকা এসেছে আর এখনো ফেরত যায়নি, তার বেশি নয়।",    "The agreed :agreed is more than can be refunded. Send :max or less, and correct the amount below.": "ঠিক করা :agreed ফেরতযোগ্য টাকার চেয়ে বেশি। :max বা তার কম পাঠান, আর নিচে পরিমাণটা ঠিক করে দিন।",
-    "Delivery, packing and insurance (the customer pays these; not refunded)": "Delivery, প্যাকিং আর বীমা (ক্রেতার খরচ, ফেরত হবে না)",
-    "The customer gets back what they paid for the artwork. Give less only as agreed with the customer, for example when they keep the artwork.": "ক্রেতা শিল্পকর্মের জন্য যা দিয়েছিলেন, সেটাই ফেরত পান। কম দেবেন শুধু ক্রেতার সাথে কথা বলে, যেমন তিনি শিল্পকর্মটা রেখে দিলে।"
+    "Coupon discount on this artwork": "এই শিল্পকর্মে কুপনের ছাড়",
+    "Can be refunded": "ফেরত দেওয়া যাবে",
+    "Limited to what was received and not yet sent back on this order.": "এই অর্ডারে যত টাকা এসেছে আর এখনো ফেরত যায়নি, তার বেশি নয়।",
+    "The agreed :agreed is more than can be refunded. Send :max or less, and correct the amount below.": "ঠিক করা :agreed ফেরতযোগ্য টাকার চেয়ে বেশি। :max বা তার কম পাঠান, আর নিচে পরিমাণটা ঠিক করে দিন।",
+    "Delivery charge": "Delivery চার্জ",
+    "Packing charge": "প্যাকিং চার্জ",
+    "Insurance": "বীমা",
+    "Paid for this artwork": "এই শিল্পকর্মের জন্য ক্রেতা দিয়েছেন",
+    "Delivery charge kept (the customer pays it)": "Delivery চার্জ কাটা (ক্রেতার খরচ)",
+    "Packing charge kept (the customer pays it)": "প্যাকিং চার্জ কাটা (ক্রেতার খরচ)",
+    "Delivery and packing are kept; the rest, insurance included, goes back. Give less only as agreed with the customer, for example when they keep the artwork.": "Delivery আর প্যাকিং চার্জ কাটা হয়; বাকিটা, বীমাসহ, ফেরত যায়। কম দেবেন শুধু ক্রেতার সাথে কথা বলে, যেমন তিনি শিল্পকর্মটা রেখে দিলে।"
 }

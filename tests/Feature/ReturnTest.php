@@ -147,9 +147,16 @@ class ReturnTest extends TestCase
             ->assertInertia(fn ($page) => $page->where('counts.open', 1)->where('returns.data.0.to', 'bKash •••• 3344'));
         $this->post("/admin/returns/{$return->id}/number")->assertNotFound(); // not before it is accepted
 
-        // Up to what was paid for the artwork (2000); the 70 delivery is the customer's cost.
+        // Paid for it: 2000 artwork + 70 delivery. Delivery is kept, so up to 2000.
         $this->get('/admin/returns')->assertInertia(fn ($page) => $page->where('returns.data.0.quote.price', 2000)->where('returns.data.0.quote.delivery', 70)
-            ->where('returns.data.0.quote.coupon', 0)->where('returns.data.0.quote.max', 2000));
+            ->where('returns.data.0.quote.coupon', 0)->where('returns.data.0.quote.paid', 2070)->where('returns.data.0.quote.max', 2000));
+        // With a packing charge (30) and insurance (100) on the parcel: each counted once, packing kept, insurance paid back.
+        $shipment->update(['packaging_fee' => 30, 'insurance_fee' => 100]);
+        $order->payments()->update(['amount' => 2200]);
+        $this->get('/admin/returns')->assertInertia(fn ($page) => $page->where('returns.data.0.quote.packing', 30)->where('returns.data.0.quote.insurance', 100)
+            ->where('returns.data.0.quote.paid', 2200)->where('returns.data.0.quote.max', 2100));
+        $shipment->update(['packaging_fee' => 0, 'insurance_fee' => 0]);
+        $order->payments()->update(['amount' => 2070]);
         $this->post("/admin/returns/{$return->id}/approve", ['amount' => 2001, 'needs_return' => true])->assertSessionHasErrors('amount');
         $this->post("/admin/returns/{$return->id}/approve", ['amount' => 2000, 'needs_return' => true, 'note' => 'Keep the box'])->assertSessionHasNoErrors();
         Notification::assertSentTo($this->buyer, ReturnUpdate::class, fn ($n) => $n->event === ReturnUpdate::APPROVED);

@@ -54,15 +54,15 @@ function Breakdown({ q }) {
       {row(t('Artwork price'), q.price)}
       {q.gift_wrap > 0 && row(t('Gift wrap'), q.gift_wrap)}
       {q.coupon > 0 && row(t('Coupon discount on this artwork'), q.coupon, { minus: true })}
+      {q.delivery > 0 && row(t('Delivery charge'), q.delivery)}
+      {q.packing > 0 && row(t('Packing charge'), q.packing)}
+      {q.insurance > 0 && row(t('Insurance'), q.insurance)}
+      {row(t('Paid for this artwork'), q.paid, { total: true })}
+      {q.delivery > 0 && row(t('Delivery charge kept (the customer pays it)'), q.delivery, { minus: true })}
+      {q.packing > 0 && row(t('Packing charge kept (the customer pays it)'), q.packing, { minus: true })}
       {row(t('Can be refunded'), q.max, { total: true })}
-      {q.delivery > 0 && (
-        <div className='mt-1 flex justify-between gap-3 text-ink-muted'>
-          <span>{t('Delivery, packing and insurance (the customer pays these; not refunded)')}</span>
-          <span className='tabular-nums line-through'>{taka(q.delivery)}</span>
-        </div>
-      )}
       {q.max < q.full && <p className='mt-1 text-xs text-ink-muted'>{t('Limited to what was received and not yet sent back on this order.')}</p>}
-      <p className='mt-1 text-xs text-ink-muted'>{t('The customer gets back what they paid for the artwork. Give less only as agreed with the customer, for example when they keep the artwork.')}</p>
+      <p className='mt-1 text-xs text-ink-muted'>{t('Delivery and packing are kept; the rest, insurance included, goes back. Give less only as agreed with the customer, for example when they keep the artwork.')}</p>
     </div>
   )
 }

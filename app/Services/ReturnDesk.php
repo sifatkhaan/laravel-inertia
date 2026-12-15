@@ -87,16 +87,21 @@ class ReturnDesk
         return $discount > 0 && $subtotal > 0 ? round($discount * (float) $item->line_total / $subtotal, 2) : 0.0;
     }
 
-    /** The line's share of its parcel's delivery, packing and insurance charges, spread by price. */
-    public static function deliveryShare(OrderItem $item, ?Shipment $shipment): float
+    /**
+     * The line's share of its parcel's charges, spread by price.
+     *
+     * @return array{delivery: float, packing: float, insurance: float}
+     */
+    public static function parcelShares(OrderItem $item, ?Shipment $shipment): array
     {
-        if (!$shipment) {
-            return 0.0;
-        }
-        $fees = (float) $shipment->shipping_fee + (float) $shipment->packaging_fee + (float) $shipment->insurance_fee;
-        $lines = (float) $shipment->items()->sum('line_total');
+        $lines = $shipment ? (float) $shipment->items()->sum('line_total') : 0.0;
+        $share = fn ($fee) => $lines > 0 && (float) $fee > 0 ? round((float) $fee * (float) $item->line_total / $lines, 2) : 0.0;
 
-        return $fees > 0 && $lines > 0 ? round($fees * (float) $item->line_total / $lines, 2) : 0.0;
+        return [
+            'delivery' => $share($shipment?->shipping_fee),
+            'packing' => $share($shipment?->packaging_fee),
+            'insurance' => $share($shipment?->insurance_fee),
+        ];
     }
 
     /** Money received for the order (bKash, Nagad, cash on delivery, an advance moved onto it). */
@@ -112,13 +117,14 @@ class ReturnDesk
     }
 
     /**
-     * What a return pays back, worked out from the order rather than typed in: what the customer paid for the
-     * artwork itself, its price and gift wrap less its share of any coupon. Delivery, packing and insurance are
-     * the customer's cost and are not refunded; their share is shown so the team can see it. It is never more
-     * than the money received on the order and not yet sent back.
+     * What a return pays back, worked out from the order rather than typed in. Start from what the customer paid
+     * for this artwork (price and gift wrap, less its coupon share, plus its share of the parcel's delivery,
+     * packing and insurance), then keep back the delivery and packing: those are the customer's cost. Insurance
+     * is paid back. Each charge is counted once, added in and then taken off, never taken off a total that
+     * didn't include it. It is never more than the money received on the order and not yet sent back.
      *
-     * @return array{price: float, gift_wrap: float, coupon: float, delivery: float, artwork: float, full: float,
-     *     order_total: float, received: float, refunded: float, left: float, max: float}
+     * @return array{price: float, gift_wrap: float, coupon: float, delivery: float, packing: float, insurance: float,
+     *     paid: float, artwork: float, full: float, order_total: float, received: float, refunded: float, left: float, max: float}
      */
     public static function quote(OrderItem $item): array
     {
@@ -126,16 +132,18 @@ class ReturnDesk
         $price = round((float) $item->line_total, 2);
         $wrap = round((float) $item->gift_wrap_fee, 2);
         $coupon = self::couponShare($item, $order);
-        $delivery = self::deliveryShare($item, $item->shipment);
+        ['delivery' => $delivery, 'packing' => $packing, 'insurance' => $insurance] = self::parcelShares($item, $item->shipment);
         $artwork = max(0, round($price + $wrap - $coupon, 2));
-        $full = $artwork;
+        $paid = round($artwork + $delivery + $packing + $insurance, 2);
+        $full = max(0, round($paid - $delivery - $packing, 2));
         $received = self::paidIn($order);
         $refunded = self::paidBack($order);
         $left = max(0, round($received - $refunded, 2));
 
         return [
-            'price' => $price, 'gift_wrap' => $wrap, 'coupon' => $coupon, 'delivery' => $delivery,
-            'artwork' => $artwork, 'full' => $full,
+            'price' => $price, 'gift_wrap' => $wrap, 'coupon' => $coupon,
+            'delivery' => $delivery, 'packing' => $packing, 'insurance' => $insurance,
+            'paid' => $paid, 'artwork' => $artwork, 'full' => $full,
             'order_total' => round((float) $order->grand_total, 2), 'received' => $received, 'refunded' => $refunded,
             'left' => $left, 'max' => round(min($full, $left), 2),
         ];
@@ -143,7 +151,8 @@ class ReturnDesk
 
     /**
      * Who gives back what when a return pays back an amount. The part that covers the artwork comes back from
-     * the artist (their share) and from us (our commission, and the coupon we paid for).
+     * the artist (their share) and from us (our commission, and the coupon we paid for); the insurance part
+     * comes from us, since we collected it.
      *
      * @return array{artist: float, commission: float, coupon: float}
      */
@@ -269,7 +278,8 @@ class ReturnDesk
             ]);
             $r->update(['status' => ReturnStatus::Refunded, 'resolved_by' => $by->id, 'resolved_at' => now()]);
             $this->release($r);
-            // The artist gives back their share of the refunded artwork; we give back our commission and the coupon.
+            // The artist gives back their share of the refunded artwork; we give back our commission, the coupon
+            // and the insurance.
             $artist = $item->artist;
             $share = self::split($item, $amount)['artist'];
             if ($artist && $share > 0 && $this->wasCredited($item)) {
