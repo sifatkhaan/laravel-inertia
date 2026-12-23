@@ -60,7 +60,7 @@ class Category extends Model
     public static function menu(): \Illuminate\Database\Eloquent\Collection
     {
         return \Illuminate\Support\Facades\Cache::rememberForever(self::MENU_CACHE, fn () => static::topLevel()
-            ->with('children:id,name,name_bn,slug,parent_id')->get(['id', 'name', 'name_bn', 'slug']));
+            ->with(['children' => fn ($q) => $q->where('is_active', true)->select('id', 'name', 'name_bn', 'slug', 'parent_id')])->get(['id', 'name', 'name_bn', 'slug']));
     }
 
     protected static function booted(): void

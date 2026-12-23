@@ -161,6 +161,13 @@
 - শিল্পীর dashboard শুধু তাঁর নিজের অর্ডার, আয় আর শিল্পকর্ম গোনে। ক্রেতার নাম, ফোন বা ঠিকানা কোনো dashboard-এ নেই; admin-এর সাম্প্রতিক অর্ডারে শুধু ক্রেতার নাম।
 - সময়কাল (`?period=`) শুধু ৭d/৩০d/৯০d/১২m-এর একটা হতে পারে; অন্য কিছু দিলে ৩০ দিন ধরা হয়। সব পাতা শুধু পড়ে, কিছু বদলায় না।
 
+### Live করার আগের ছোট কাজ (2026-12-23)
+- **পুরনো এক-ক্লিকের বিক্রি সরানো:** `/sell-item` দিয়ে login করা যে কেউ অর্ডার আর টাকা ছাড়াই শিল্পকর্ম "বিক্রি হয়ে গেছে" করতে পারত, আর মূল শিল্পকর্মের "এখনই কিনুন" বোতাম সেখানেই যেত। Route, code আর পাতা মোছা হয়েছে; বোতামটা এখন checkout-এ যায়।
+- **টিম (`/admin/team`):** "manage users" অনুমতি আর নতুন করে পাসওয়ার্ড লাগে। শুধু যাচাই করা email-এর সক্রিয় ক্রেতা account moderator হতে পারে, শিল্পী নয়। Admin বানানো বা সরানো সাইট থেকে করা যায় না। প্রতিটা বদল নিরাপত্তা log-এ যায়, আর মানুষটা email পান।
+- **Account মোছা:** ক্রেতা নিজের পাসওয়ার্ড দিয়ে অনুরোধ করেন, মোছে admin। অর্ডার, ফেরত, refund বা অনুরোধের শিল্পকর্ম খোলা থাকলে, কিংবা শিল্পী বা টিমের account হলে মোছা যায় না। নাম, email, ফোন, ঠিকানা, পছন্দের তালিকা, টিমকে পাঠানো বার্তা আর change log-এর পুরনো মান মোছে; অর্ডার (ঠিকানাসহ), টাকা আর নিরাপত্তা log থাকে।
+- **ভুলের email:** live-এ কিছু ভাঙলে admin-রা email পান: কোন ভুল, কোন ফাইলে, কোন পাতায়। ভুলের নিজের বার্তা পাঠানো হয় না, কারণ database-এর ভুলে মানুষের তথ্য থাকতে পারে। একই ভুল ঘণ্টায় একবার, মোট ঘণ্টায় ১০টার বেশি নয়।
+- **Category:** শিল্পকর্ম বা subcategory থাকলে মোছা যায় না, শুধু বন্ধ করা যায়।
+
 ### নজরদারি
 - Activity log: শিল্পকর্ম, দাম, শিল্পী, user, setting, টাকা পাওয়ার তথ্য ও NID (শুধু শেষ ৪ সংখ্যা), coupon আর registration fee কে কখন বদলেছে; login, ব্যর্থ login, role বদল।
 
@@ -171,12 +178,10 @@
 - [ ] Database-এর আলাদা user, শুধু এই database-এ অনুমতি; root password দেওয়া
 - [ ] `storage` আর `.env` বাইরে থেকে দেখা যায় না (web root শুধু `public/`)
 - [ ] Backup কম্পিউটারের বাইরে কপি, `BACKUP_ARCHIVE_PASSWORD` দেওয়া
-- [ ] Admin-দের জন্য 2FA (পরিকল্পনায় আছে)
+- [x] Admin-দের জন্য 2FA (ধাপ ৬.৪)
 - [ ] Payment gateway-এর callback-এ signature যাচাই (gateway যোগ করার ধাপে)
 - [ ] `php.ini`-এ `expose_php=Off`, `display_errors=Off`
 - [ ] `composer audit` ও `npm audit` চালিয়ে দেখা
-- [ ] Content-Security-Policy header (Vite build-এর সাথে মিলিয়ে)
+- [x] Content-Security-Policy header (ধাপ ৬.৪)
 - [ ] Server-এ FFmpeg install, `.env`-এ `FFMPEG_PATH`/`FFPROBE_PATH`; `php.ini`-এ `upload_max_filesize` আর `post_max_size` কমপক্ষে 8M (ভিডিওর টুকরো ৫MB); `queue:work` সবসময় চালু (supervisor দিয়ে) আর `schedule:run` cron-এ
-
-## এখনো বাকি (পরের ধাপে)
-- পুরনো quick-sale route (`/sell-item`) এখনো আছে (login লাগে); Phase 3-এ আসল cart/checkout এলে এটা সরানো হবে।
+- [ ] ভুলের email: live-এ নিজে চালু থাকে। অন্য ঠিকানায় চাইলে `.env`-এ `ERROR_NOTIFY_EMAIL`

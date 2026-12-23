@@ -418,7 +418,7 @@ export default function ItemShow({ item: listed, artistCard, delivery, deal, edi
                                 </p>
                             )}
                             <div className='grid grid-cols-2 gap-3'>
-                                <Button size="lg" variant='outline' onClick={() => (isPrint || madeForYou ? addToCart(true) : router.get(`/sell-item/${item.id}`))}>{t('Buy now')}</Button>
+                                <Button size="lg" variant='outline' onClick={() => addToCart(true)}>{t('Buy now')}</Button>
                                 <SaveButton artworkId={item.id} />
                             </div>
                         </div>

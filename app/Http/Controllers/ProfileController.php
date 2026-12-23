@@ -17,6 +17,9 @@ class ProfileController extends Controller
             'profile' => $user->only('name', 'email', 'phone', 'locale') + [
                 'email_verified' => $user->hasVerifiedEmail(),
             ],
+            'canAskDeletion' => !$user->canAccessAdminPanel(),
+            'deletionAskedAt' => \App\Models\AccountDeletionRequest::where('user_id', $user->id)
+                ->where('status', \App\Models\AccountDeletionRequest::OPEN)->first()?->created_at?->toIso8601String(),
             'status' => session('status'),
         ]);
     }

@@ -6,6 +6,7 @@ import {
   FileTextOutlined,
   PictureOutlined,
   DashboardOutlined,
+  AppstoreOutlined,
   AuditOutlined,
   BgColorsOutlined, CarOutlined, SafetyCertificateOutlined, StarOutlined,
   HistoryOutlined,
@@ -18,6 +19,8 @@ import {
   ShoppingOutlined,
   TagOutlined,
   TeamOutlined,
+  UserDeleteOutlined,
+  UserSwitchOutlined,
   FileAddOutlined,
   VideoCameraOutlined,
   WalletOutlined,
@@ -43,6 +46,8 @@ function AdminLayout({ children }) {
     can(auth?.user, PERMISSIONS.MANAGE_ORDERS) &&
       { key: '/admin/returns', icon: <RollbackOutlined />, label: <Link href='/admin/returns'>{t('Returns and refunds')}</Link> },
     { key: '/admin/items', icon: <VideoCameraOutlined />, label: <Link href='/admin/items'>{t('Artworks')}</Link> },
+    can(auth?.user, PERMISSIONS.MANAGE_CATALOG) &&
+      { key: '/admin/categories', icon: <AppstoreOutlined />, label: <Link href='/admin/categories'>{t('Categories')}</Link> },
     can(auth?.user, PERMISSIONS.REVIEW_ARTWORKS) &&
       { key: '/admin/reviews', icon: <AuditOutlined />, label: <Link href='/admin/reviews'>{t('Artwork reviews')}</Link> },
     can(auth?.user, PERMISSIONS.MANAGE_ARTISTS) &&
@@ -75,6 +80,10 @@ function AdminLayout({ children }) {
       { key: '/admin/settings/money-rules', icon: <BankOutlined />, label: <Link href='/admin/settings/money-rules'>{t('Withdrawals and advances')}</Link> },
     can(auth?.user, PERMISSIONS.MANAGE_SETTINGS) &&
       { key: '/admin/settings/payments', icon: <WalletOutlined />, label: <Link href='/admin/settings/payments'>{t('Payment settings')}</Link> },
+    can(auth?.user, PERMISSIONS.MANAGE_USERS) &&
+      { key: '/admin/team', icon: <UserSwitchOutlined />, label: <Link href='/admin/team'>{t('Team')}</Link> },
+    can(auth?.user, PERMISSIONS.MANAGE_USERS) &&
+      { key: '/admin/account-deletions', icon: <UserDeleteOutlined />, label: <Link href='/admin/account-deletions'>{t('Account deletion')}</Link> },
     can(auth?.user, PERMISSIONS.VIEW_ACTIVITY_LOG) &&
       { key: '/admin/activity', icon: <HistoryOutlined />, label: <Link href='/admin/activity'>{t('Activity log')}</Link> },
     { key: '/admin/design', icon: <BgColorsOutlined />, label: <Link href='/admin/design'>{t('Design system')}</Link> },

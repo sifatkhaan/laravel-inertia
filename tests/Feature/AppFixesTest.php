@@ -8,7 +8,6 @@ use App\Models\Category;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
-use Illuminate\Support\Facades\Mail;
 use Tests\TestCase;
 
 class AppFixesTest extends TestCase
@@ -92,51 +91,21 @@ class AppFixesTest extends TestCase
         $this->assertGuest();
     }
 
-    public function test_quick_sale_updates_stock_and_sold_count()
-    {
-        Mail::fake();
-        $artwork = $this->makeArtwork();
-
-        $this->actingAs($this->buyer())->postJson('/sell-item', ['artwork_id' => $artwork->id, 'quantity' => 2])
-            ->assertOk();
-
-        $this->assertSame(3, $artwork->mainVariant()->first()->stock);
-        $this->assertSame(2, $artwork->fresh()->sold_count);
-        Mail::assertSent(\App\Mail\SaleNotification::class);
-    }
-
-    public function test_sale_fails_when_stock_is_insufficient()
-    {
-        $artwork = $this->makeArtwork([], 1);
-
-        $this->actingAs($this->buyer())->postJson('/sell-item', ['artwork_id' => $artwork->id, 'quantity' => 2])
-            ->assertStatus(400);
-
-        $this->assertSame(1, $artwork->mainVariant()->first()->stock);
-        $this->assertSame(0, $artwork->fresh()->sold_count);
-    }
-
-    public function test_sale_survives_mail_failure()
-    {
-        Mail::shouldReceive('to')->andThrow(new \RuntimeException('SMTP down'));
-        $artwork = $this->makeArtwork();
-
-        $this->actingAs($this->buyer())->postJson('/sell-item', ['artwork_id' => $artwork->id, 'quantity' => 1])->assertOk();
-        $this->assertSame(4, $artwork->mainVariant()->first()->stock);
-    }
-
     private function buyer(): User
     {
         return User::factory()->customer()->create();
     }
 
-    public function test_quick_sale_needs_a_signed_in_buyer()
+    /** The old one-click sale took an artwork off sale with no order and no payment. It must never come back. */
+    public function test_an_artwork_cannot_be_sold_without_an_order()
     {
         $artwork = $this->makeArtwork();
+        $this->actingAs($this->buyer());
 
-        $this->get("/sell-item/{$artwork->id}")->assertRedirect('/login');
-        $this->postJson('/sell-item', ['artwork_id' => $artwork->id, 'quantity' => 1])->assertUnauthorized();
+        $this->get("/sell-item/{$artwork->id}")->assertNotFound();
+        $this->postJson('/sell-item', ['artwork_id' => $artwork->id, 'quantity' => 1])->assertNotFound();
         $this->assertSame(5, $artwork->mainVariant()->first()->stock);
+        $this->assertSame(0, $artwork->fresh()->sold_count);
     }
 
     public function test_draft_artworks_cannot_be_seen_or_bought()
@@ -145,8 +114,8 @@ class AppFixesTest extends TestCase
         ArtworkVariant::factory()->create(['artwork_id' => $artwork->id]);
 
         $this->get("/art/{$artwork->slug}")->assertNotFound();
-        $this->actingAs($this->buyer())->get("/sell-item/{$artwork->id}")->assertNotFound();
-        $this->actingAs($this->buyer())->postJson('/sell-item', ['artwork_id' => $artwork->id, 'quantity' => 1])->assertNotFound();
+        $this->actingAs($this->buyer())->post('/cart/items', ['variant_id' => $artwork->mainVariant()->first()->id, 'quantity' => 1]);
+        $this->assertDatabaseCount('cart_items', 0);
     }
 
     public function test_item_page_works_without_media_or_stock_and_hides_artist_contacts()

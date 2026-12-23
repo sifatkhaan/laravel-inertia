@@ -9,4 +9,11 @@ return [
 
     // How long a browser marked "trust this browser" skips the code.
     'staff_trust_days' => 30,
+
+    /*
+     * Email when something breaks on the site: on by itself on the live server. It goes to ERROR_NOTIFY_EMAIL,
+     * or to every admin when that is empty.
+     */
+    'error_alerts' => (bool) env('ERROR_ALERTS', env('APP_ENV') === 'production'),
+    'error_email' => env('ERROR_NOTIFY_EMAIL'),
 ];

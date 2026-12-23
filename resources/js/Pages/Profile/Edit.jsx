@@ -1,4 +1,4 @@
-import { Head, Link, useForm } from '@inertiajs/react';
+import { Head, Link, router, useForm } from '@inertiajs/react';
 import FormField, { inputClass } from '../../components/FormField';
 import InputLabel from '../../components/InputLabel';
 import SubmitButton from '../../components/SubmitButton';
@@ -11,7 +11,33 @@ const STATUS_TEXT = {
     'profile-updated': 'Your profile has been saved.',
     'profile-updated-verify-email': 'Saved. We sent a confirmation link to your new email address.',
     'password-updated': 'Your password has been changed.',
+    'deletion-requested': 'We got your request to delete the account.',
+    'deletion-withdrawn': 'Your account stays. The request is taken back.',
 };
+
+function DeleteAccount({ askedAt }) {
+    const { t, date } = useT();
+    const form = useForm({ current_password: '' });
+    const ask = (e) => {
+        e.preventDefault();
+        form.post('/profile/deletion', { preserveScroll: true, errorBag: 'deletion', onFinish: () => form.reset() });
+    };
+    if (askedAt) {
+        return (
+            <div className="text-sm">
+                <p className="mb-3">{t('You asked on :date. We delete the account once nothing is open on it, and email you.', { date: date(askedAt) })}</p>
+                <button type="button" className="underline" onClick={() => router.delete('/profile/deletion', { preserveScroll: true })}>{t('Keep my account')}</button>
+            </div>
+        );
+    }
+    return (
+        <form onSubmit={ask}>
+            <FormField id="deletion_password" type="password" label={t('Current password')} autoComplete="current-password" required
+                value={form.data.current_password} onChange={(e) => form.setData('current_password', e.target.value)} error={form.errors.current_password} />
+            <SubmitButton processing={form.processing} busyText={t('Saving…')} block={false}>{t('Ask to delete my account')}</SubmitButton>
+        </form>
+    );
+}
 
 function Section({ title, subtitle, children }) {
     return (
@@ -23,7 +49,7 @@ function Section({ title, subtitle, children }) {
     );
 }
 
-export default function Edit({ profile, status }) {
+export default function Edit({ profile, status, canAskDeletion, deletionAskedAt }) {
     const { t } = useT();
     const details = useForm({
         name: profile.name ?? '',
@@ -95,6 +121,12 @@ export default function Edit({ profile, status }) {
                         <SubmitButton processing={password.processing} busyText={t('Saving…')} block={false}>{t('Change password')}</SubmitButton>
                     </form>
                 </Section>
+
+                {canAskDeletion && (
+                    <Section title={t('Delete account')} subtitle={t('We remove your profile, addresses, saved artworks and messages to our team. Order and payment records stay as long as the law asks.')}>
+                        <DeleteAccount askedAt={deletionAskedAt} />
+                    </Section>
+                )}
             </div>
         </div>
     );

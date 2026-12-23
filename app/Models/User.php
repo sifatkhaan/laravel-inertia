@@ -101,6 +101,12 @@ class User extends Authenticatable implements HasLocalePreference, HasMedia, Mus
         return $this->status === 'blocked';
     }
 
+    /** A deleted account (deleted-7@deleted.invalid) gets no mail. */
+    public function routeNotificationForMail(): ?string
+    {
+        return str_ends_with((string) $this->email, '.invalid') ? null : $this->email;
+    }
+
     /** A mail outage must not break sign-up; the user can ask for the link again. */
     public function sendEmailVerificationNotification(): void
     {

@@ -70,7 +70,7 @@ function ReturnBox({ item, number, until }) {
             <div className='mt-2 rounded-md bg-paper-100 p-3 text-xs'>
                 <Badge tone={tone}>{t(label)}</Badge>
                 {r.status === 'requested' && <p className='mt-1 text-ink-muted'>{t('Our team will look at it and email you within 2 working days.')}</p>}
-                {r.status === 'approved' && <p className='mt-1'>{t('We will refund :amount to :account.', { amount: taka(r.amount), account: r.to })} {t('Please keep the artwork safe in its packing. Our team will call you to collect it; the money is sent once it is back.')}</p>}
+                {r.status === 'approved' && <p className='mt-1'>{t('We will refund :amount to :account.', { amount: taka(r.amount), account: r.to })} {t('Please keep the artwork safe in its packing. Our team will call you to collect it, and we pay the courier; the money is sent once it is back.')}</p>}
                 {r.status === 'received' && <p className='mt-1'>{t('We will refund :amount to :account.', { amount: taka(r.amount), account: r.to })} {t('The money is sent soon.')}</p>}
                 {r.status === 'refunded' && <p className='mt-1'>{t('We sent :amount to :account.', { amount: taka(r.amount), account: r.to })} {t('Transaction ID: :reference', { reference: r.reference })}</p>}
                 {r.note && <p className='mt-1 text-ink-muted'>{r.status === 'rejected' ? t('Reason: :note', { note: r.note }) : t('Note from our team: :note', { note: r.note })}</p>}

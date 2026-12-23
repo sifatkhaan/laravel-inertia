@@ -30,6 +30,7 @@ class LaunchCheck extends Command
             ['Session cookie hidden from scripts', (bool) config('session.http_only')],
             ['Team sign-in code is on (STAFF_TWO_STEP)', (bool) config('security.staff_two_step')],
             ['Emails really go out (MAIL_MAILER is not log/array)', !in_array(config('mail.default'), ['log', 'array'], true)],
+            ['Errors are emailed to the admins (ERROR_ALERTS)', (bool) config('security.error_alerts')],
             ['Background jobs use a queue, not "sync"', config('queue.default') !== 'sync'],
             ['LOG_LEVEL is not debug', config('logging.channels.' . config('logging.default') . '.level', 'debug') !== 'debug'
                 && config('logging.channels.single.level', 'debug') !== 'debug'],

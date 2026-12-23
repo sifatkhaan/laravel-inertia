@@ -42,5 +42,6 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->redirectUsersTo('/');
     })
     ->withExceptions(function (Exceptions $exceptions) {
-        //
+        // Tells the admins by email when the live site breaks; the error is logged as usual too.
+        $exceptions->report(fn (Throwable $e) => \App\Support\ErrorAlert::send($e));
     })->create();

@@ -50,7 +50,6 @@ use App\Http\Controllers\BlogController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\LocaleController;
 use App\Http\Controllers\ProfileController;
-use App\Http\Controllers\SellController;
 use App\Http\Controllers\AddressController;
 use App\Http\Controllers\CartController;
 use App\Http\Controllers\CheckoutController;
@@ -113,6 +112,9 @@ Route::middleware('auth')->group(function () {
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::patch('/profile', [ProfileController::class, 'update'])->middleware('throttle:10,1,profile')->name('profile.update');
     Route::put('/profile/password', [ProfileController::class, 'updatePassword'])->middleware('throttle:6,1,password')->name('profile.password');
+    // Ask for the account to be deleted, or take that back (privacy policy).
+    Route::post('/profile/deletion', [\App\Http\Controllers\AccountDeletionController::class, 'store'])->middleware('throttle:5,1,account-deletion')->name('profile.deletion');
+    Route::delete('/profile/deletion', [\App\Http\Controllers\AccountDeletionController::class, 'destroy'])->middleware('throttle:10,1,account-deletion-undo')->name('profile.deletion.undo');
 });
 
 // Becoming an artist (step 1.1). Needs a confirmed email: artists are paid, so the account must be real.
@@ -269,6 +271,27 @@ Route::middleware(['auth', 'admin'])->group(function () {
         Route::get('/admin/item/create', [AdminArtworkController::class, 'create'])->name('admin.item.create');
         Route::post('/admin/item/store', [AdminArtworkController::class, 'store'])->middleware('throttle:20,1,admin-item')->name('admin.item.store');
         Route::post('/admin/item/upload-video', [AdminArtworkController::class, 'uploadVideo'])->middleware('throttle:10,1,admin-item-video')->name('admin.item.uploadVideo');
+    });
+
+    // The shop's categories.
+    Route::middleware('permission:' . Permission::ManageCatalog->value)->group(function () {
+        Route::get('/admin/categories', [\App\Http\Controllers\Admin\CategoryController::class, 'index'])->name('admin.categories.index');
+        Route::middleware('throttle:30,1,admin-category')->group(function () {
+            Route::post('/admin/categories', [\App\Http\Controllers\Admin\CategoryController::class, 'store'])->name('admin.categories.store');
+            Route::put('/admin/categories/{category}', [\App\Http\Controllers\Admin\CategoryController::class, 'update'])->whereNumber('category')->name('admin.categories.update');
+            Route::delete('/admin/categories/{category}', [\App\Http\Controllers\Admin\CategoryController::class, 'destroy'])->whereNumber('category')->name('admin.categories.destroy');
+        });
+    });
+
+    // Who is on the team, and requests to delete an account: password asked again first.
+    Route::middleware(['permission:' . Permission::ManageUsers->value, 'password.confirm'])->group(function () {
+        Route::get('/admin/team', [\App\Http\Controllers\Admin\TeamController::class, 'index'])->name('admin.team.index');
+        Route::get('/admin/account-deletions', [\App\Http\Controllers\Admin\AccountDeletionController::class, 'index'])->name('admin.deletions.index');
+        Route::middleware('throttle:10,1,admin-users')->group(function () {
+            Route::post('/admin/team', [\App\Http\Controllers\Admin\TeamController::class, 'store'])->name('admin.team.store');
+            Route::delete('/admin/team/{user}', [\App\Http\Controllers\Admin\TeamController::class, 'destroy'])->whereNumber('user')->name('admin.team.destroy');
+            Route::post('/admin/account-deletions/{deletion}/erase', [\App\Http\Controllers\Admin\AccountDeletionController::class, 'erase'])->whereNumber('deletion')->name('admin.deletions.erase');
+        });
     });
 
     // Buyers' reviews and questions about artworks (step 5.1): check reviews before they show, hide what breaks the rules.
@@ -590,9 +613,4 @@ Route::middleware('auth')->group(function () {
     Route::get('/wishlist', [WishlistController::class, 'index'])->name('wishlist.index');
     Route::post('/wishlist/{artwork}', [WishlistController::class, 'store'])->whereNumber('artwork')->middleware('throttle:60,1')->name('wishlist.store');
     Route::delete('/wishlist/{artwork}', [WishlistController::class, 'destroy'])->whereNumber('artwork')->middleware('throttle:60,1')->name('wishlist.destroy');
-});
-// Quick sale (replaced by the real cart in Phase 3). Signed-in buyers only, so nobody can empty stock anonymously.
-Route::middleware('auth')->group(function () {
-    Route::get('/sell-item/{artwork}', [SellController::class, 'show'])->whereNumber('artwork')->name('sell.show');
-    Route::post('/sell-item', [SellController::class, 'sellItem'])->middleware('throttle:10,1,sell')->name('sell.store');
 });

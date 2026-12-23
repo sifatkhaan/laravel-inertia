@@ -11,6 +11,7 @@ export const PERMISSIONS = {
   HANDLE_COPYRIGHT_REPORTS: 'handle copyright reports',
   MANAGE_PAYOUTS: 'manage payouts',
   MANAGE_SETTINGS: 'manage settings',
+  MANAGE_USERS: 'manage users',
   REVIEW_ARTWORKS: 'review artworks',
   VERIFY_PAYMENTS: 'verify payments',
   VIEW_REPORTS: 'view reports',
