@@ -186,7 +186,7 @@ Ask from your order page, with photos of the problem. Please keep the packing.
 
 ## What happens next
 1. Our team looks at your request, usually within 2 working days.
-2. If we agree, we tell you whether to send the artwork back, and how.
+2. If we agree, we tell you whether the artwork has to come back. If it does, our team arranges it with you and we pay the courier.
 3. Once it is back (or if no return is needed), we send the refund to your bKash or Nagad number within 10 days and give you the transaction ID. We don't charge you for sending the money.
 
 ## How much you get back
@@ -222,7 +222,7 @@ MD,
 
 ## এরপর
 ১. আমাদের দল সাধারণত ২ কর্মদিবসের মধ্যে অনুরোধ দেখে।
-২. রাজি হলে জানাই শিল্পকর্ম ফেরত পাঠাতে হবে কি না, আর কীভাবে।
+২. রাজি হলে জানাই শিল্পকর্ম ফেরত আসতে হবে কি না। লাগলে আমাদের দল আপনার সাথে কথা বলে ব্যবস্থা করে, আর courier-এর খরচ আমরা দিই।
 ৩. ফেরত এলে (বা ফেরত লাগবে না হলে) ১০ দিনের মধ্যে আপনার bKash বা Nagad নম্বরে টাকা পাঠিয়ে transaction ID জানাই। টাকা পাঠানোর জন্য কোনো চার্জ কাটা হয় না।
 
 ## কত টাকা ফেরত পাবেন

@@ -123,7 +123,7 @@ function ReturnBox({ item, number, until }) {
                 {err('refund_to_number')}
             </fieldset>
             {err('return')}
-            <p className='text-xs text-ink-muted'>{t('While we look into it, the artist is not paid for this artwork. If we accept, we may ask you to send it back in its packing.')}</p>
+            <p className='text-xs text-ink-muted'>{t('While we look into it, the artist is not paid for this artwork. If we accept, it may have to come back in its packing; we pay the courier.')}</p>
             <div className='flex flex-wrap gap-2'>
                 <Button type='submit' size='sm' loading={form.processing}>{t('Ask to return it')}</Button>
                 <Button type='button' size='sm' variant='outline' onClick={() => setOpen(false)}>{t('Back')}</Button>

@@ -83,7 +83,7 @@ class ReturnUpdate extends Notification implements ShouldQueue
                 ->subject(__('Your return of :title is accepted', ['title' => $title]))
                 ->line(__('We will refund :amount to :account.', ['amount' => $amount, 'account' => $r->maskedRefundTo()]))
                 ->line($r->needs_return
-                    ? __('Please keep the artwork safe in its packing. Our team will call you to collect it; the money is sent once it is back.')
+                    ? __('Please keep the artwork safe in its packing. Our team will call you to collect it, and we pay the courier; the money is sent once it is back.')
                     : __('You do not need to send it back. The money is sent soon.'))
                 ->when($r->decision_note, fn ($m) => $m->line(__('Note from our team: :note', ['note' => $r->decision_note])))
                 ->action(__('See your order'), $toOrder),
