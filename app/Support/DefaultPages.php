@@ -187,7 +187,17 @@ Ask from your order page, with photos of the problem. Please keep the packing.
 ## What happens next
 1. Our team looks at your request, usually within 2 working days.
 2. If we agree, we tell you whether to send the artwork back, and how.
-3. Once it is back (or if no return is needed), we send the refund to your bKash or Nagad number within 10 days and give you the transaction ID. You pay no charge for it.
+3. Once it is back (or if no return is needed), we send the refund to your bKash or Nagad number within 10 days and give you the transaction ID. We don't charge you for sending the money.
+
+## How much you get back
+For a return after delivery:
+- **Refunded:** what you paid for the artwork (after any coupon discount), plus gift wrap and insurance if you paid for them.
+- **Not refunded:** the delivery charge and the packing charge.
+- If you return one artwork from an order, only that artwork's money comes back.
+
+Example: artwork ৳7,500, coupon discount ৳750, delivery ৳130. You paid ৳6,880 and get back ৳6,750.
+
+If the order is cancelled before it is sent, or you cancel because it didn't arrive in time, you get everything back, including the delivery charge.
 
 ## Not returnable
 - A change of mind, when the artwork is as described.
@@ -213,7 +223,17 @@ MD,
 ## এরপর
 ১. আমাদের দল সাধারণত ২ কর্মদিবসের মধ্যে অনুরোধ দেখে।
 ২. রাজি হলে জানাই শিল্পকর্ম ফেরত পাঠাতে হবে কি না, আর কীভাবে।
-৩. ফেরত এলে (বা ফেরত লাগবে না হলে) ১০ দিনের মধ্যে আপনার bKash বা Nagad নম্বরে টাকা পাঠিয়ে transaction ID জানাই। এর জন্য আপনার কোনো খরচ নেই।
+৩. ফেরত এলে (বা ফেরত লাগবে না হলে) ১০ দিনের মধ্যে আপনার bKash বা Nagad নম্বরে টাকা পাঠিয়ে transaction ID জানাই। টাকা পাঠানোর জন্য কোনো চার্জ কাটা হয় না।
+
+## কত টাকা ফেরত পাবেন
+পৌঁছানোর পরে ফেরত নিলে:
+- **ফেরত পাবেন:** শিল্পকর্মের জন্য আপনি যা দিয়েছেন (কুপনের ছাড় বাদে), সাথে উপহার মোড়ক আর বীমার টাকা, যদি নিয়ে থাকেন।
+- **ফেরত হয় না:** delivery চার্জ আর প্যাকিং চার্জ।
+- কোনো অর্ডারের একটা শিল্পকর্ম ফেরত দিলে শুধু সেটার টাকা ফেরত আসে।
+
+উদাহরণ: শিল্পকর্ম ৳৭,৫০০, কুপনে ছাড় ৳৭৫০, delivery ৳১৩০। আপনি দিয়েছেন ৳৬,৮৮০, ফেরত পাবেন ৳৬,৭৫০।
+
+পাঠানোর আগে বাতিল হলে, বা সময়মতো না পৌঁছানোয় বাতিল করলে, delivery চার্জসহ পুরো টাকা ফেরত পাবেন।
 
 ## যা ফেরত হয় না
 - মত বদলালে, যখন শিল্পকর্ম বিবরণ অনুযায়ীই আছে।
