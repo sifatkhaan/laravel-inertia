@@ -37,6 +37,7 @@ class LaunchCheck extends Command
             ['public/storage link exists', file_exists(public_path('storage'))],
             ['No "npm run dev" file left (public/hot)', !is_file(public_path('hot'))],
             ['Built front end exists (public/build)', is_file(public_path('build/manifest.json'))],
+            ['Online payment uses live keys, not the sandbox (SSLCZ_SANDBOX=false)', blank(config('services.sslcommerz.store_id')) || !config('services.sslcommerz.sandbox')],
             ['No .env inside public/', !is_file(public_path('.env'))],
         ];
 

@@ -191,7 +191,7 @@ class Dashboard
         };
 
         $add($can(Permission::ManageOrders) || $can(Permission::VerifyPayments), 'payments', 'Payments to check', '/admin/orders?tab=to_check',
-            fn () => Order::where('status', OrderStatus::Pending->value)->whereIn('payment_method', ['manual_bkash', 'manual_nagad'])->count());
+            fn () => Order::paymentToCheck()->count());
         $add($can(Permission::ManageOrders), 'cod', 'New cash on delivery orders', '/admin/orders?tab=cod_new',
             fn () => Order::where('status', OrderStatus::Pending->value)->where('payment_method', 'cod')->count());
         $add($can(Permission::ReviewArtworks), 'artworks', 'Artworks waiting for review', '/admin/reviews',

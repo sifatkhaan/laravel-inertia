@@ -6,13 +6,17 @@ use App\Models\Address;
 use App\Models\Order;
 use App\Services\CartService;
 use App\Services\Checkout;
+use App\Services\GatewayUnavailable;
+use App\Services\OnlinePayments;
 use App\Services\OrderMail;
 use App\Services\ReturnDesk;
+use App\Services\SslCommerz;
 use App\Support\Bangladesh;
 use App\Support\Phone;
 use App\Support\Seo;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
+use Inertia\Inertia;
 
 /**
  * Checkout and the order page (step 3.3). Signed-in, verified customers only, so every order has an
@@ -72,6 +76,7 @@ class CheckoutController extends Controller
                 + ['district_name' => Bangladesh::districtName($a->district), 'division_name' => Bangladesh::divisionName($a->division)])->values(),
             'addressId' => $chosen?->id,
             'numbers' => Checkout::paymentNumbers(),
+            'online' => OnlinePayments::offeredFor($summary['total'] - $deposit) ? ['test' => SslCommerz::testMode(), 'minutes' => OnlinePayments::HOLD_MINUTES] : null,
             'codLimit' => $codLimit,
             'codAllowed' => ($codLimit === null || $summary['total'] - $deposit <= $codLimit) && $summary['cod_allowed'],
             'codValuable' => !$summary['cod_allowed'],
@@ -79,14 +84,14 @@ class CheckoutController extends Controller
         ])->withViewData('seo', Seo::make(['title' => __('Checkout'), 'noindex' => true]));
     }
 
-    public function store(Request $request, Checkout $checkout)
+    public function store(Request $request, Checkout $checkout, OnlinePayments $online)
     {
         $user = $request->user();
         $request->merge([
             'transaction_id' => strtoupper(preg_replace('/\s+/', '', (string) $request->input('transaction_id'))) ?: null,
             'sender_number' => Phone::normalize($request->input('sender_number')) ?? $request->input('sender_number'),
         ]);
-        $manual = fn () => $request->input('method') !== 'cod';
+        $manual = fn () => in_array($request->input('method'), ['manual_bkash', 'manual_nagad'], true);
         $data = $request->validate([
             'address_id' => ['required', 'integer'],
             'method' => ['required', Rule::in(Checkout::METHODS)],
@@ -110,10 +115,35 @@ class CheckoutController extends Controller
             return redirect()->route('cart.index');
         }
         $order = $checkout->place($user, $cart, $address, $data + ['coupon' => $request->session()->get(self::COUPON_KEY)]);
-        app(OrderMail::class)->placed($order);
         $request->session()->forget([self::ADDRESS_KEY, self::COUPON_KEY]);
+        if ($order->payment_method === OnlinePayments::METHOD) {
+            return $this->toGateway($order, $request, $online); // emails go out once it is paid
+        }
+        app(OrderMail::class)->placed($order);
 
         return redirect()->route('orders.show', $order->number)->with('placed', true);
+    }
+
+    /** Pays for an online order that isn't paid yet (step 6.2): the first try failed, was closed, or never opened. */
+    public function pay(Request $request, string $number, OnlinePayments $online)
+    {
+        $order = $request->user()->orders()->where('number', $number)->where('payment_method', OnlinePayments::METHOD)->firstOrFail();
+
+        return $this->toGateway($order, $request, $online);
+    }
+
+    private function toGateway(Order $order, Request $request, OnlinePayments $online)
+    {
+        $page = redirect()->route('orders.show', $order->number);
+        try {
+            $url = $online->start($order, $request->user());
+        } catch (GatewayUnavailable) {
+            return $page->withErrors(['pay' => __('The payment page could not be opened just now. Your order is kept; please try again in a minute.')]);
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            return $page->withErrors(['pay' => $e->validator->errors()->first()]);
+        }
+
+        return $url ? Inertia::location($url) : $page;
     }
 
     /** Puts a coupon on this checkout, if it can be used now (step 5.3). */
@@ -207,6 +237,14 @@ class CheckoutController extends Controller
                 ])->values(),
             ],
             'canCancel' => CustomerOrderController::canCancel($order),
+            // Paying online (step 6.2). "held": the money arrived and our team is looking at it.
+            'online' => $method === OnlinePayments::METHOD ? [
+                'can_pay' => OnlinePayments::canPay($order),
+                'held' => OnlinePayments::hasHeld($order) && OnlinePayments::waiting($order),
+                'until' => OnlinePayments::waiting($order) ? OnlinePayments::heldUntil($order)?->toIso8601String() : null,
+                'tried' => $payment !== null && $payment->gateway === OnlinePayments::METHOD,
+                'test' => (bool) ($payment?->gateway_payload['test'] ?? SslCommerz::testMode()),
+            ] : null,
             'placed' => (bool) $request->session()->get('placed'),
             'number' => in_array($method, ['manual_bkash', 'manual_nagad'], true) ? Checkout::paymentNumbers()[$method] : null,
         ])->withViewData('seo', Seo::make(['title' => __('Order :number', ['number' => $order->number]), 'noindex' => true]));

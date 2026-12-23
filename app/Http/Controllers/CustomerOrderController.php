@@ -6,6 +6,7 @@ use App\Enums\OrderStatus;
 use App\Models\Order;
 use App\Models\ReturnRequest;
 use App\Services\Fulfilment;
+use App\Services\OnlinePayments;
 use App\Services\OrderDesk;
 use App\Services\ReturnDesk;
 use Illuminate\Validation\Rule;
@@ -70,6 +71,7 @@ class CustomerOrderController extends Controller
     public function cancel(Request $request, string $number, OrderDesk $desk)
     {
         $order = $request->user()->orders()->where('number', $number)->firstOrFail();
+        app(OnlinePayments::class)->checkBeforeCancel($order);
         $desk->cancelByCustomer($order, $request->user());
 
         return back()->with('success', __('Your order is cancelled.'));
@@ -109,9 +111,10 @@ class CustomerOrderController extends Controller
         return back()->with('success', __('Return asked for. Our team will look at it and email you within 2 working days.'));
     }
 
-    /** Only cash-on-delivery orders still waiting for our call: no money has moved, so nothing needs refunding. */
+    /** Cash-on-delivery orders still waiting for our call, and online orders not paid yet: no money has moved. */
     public static function canCancel(Order $order): bool
     {
-        return $order->status === OrderStatus::Pending && $order->payment_method === 'cod';
+        return $order->status === OrderStatus::Pending && ($order->payment_method === 'cod'
+            || (OnlinePayments::waiting($order) && !OnlinePayments::hasHeld($order)));
     }
 }

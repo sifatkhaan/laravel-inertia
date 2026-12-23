@@ -39,6 +39,10 @@ class OrderUpdate extends Notification implements ShouldQueue
 
     public const NEW_CODE = 'new_code';
 
+    public const UNPAID = 'unpaid';
+
+    public const PAID_LATE = 'paid_late';
+
     public function __construct(
         public readonly Order $order,
         public readonly string $event,
@@ -74,6 +78,11 @@ class OrderUpdate extends Notification implements ShouldQueue
                 ->line(__('We could not find your payment in our statement, so the order is cancelled.'))
                 ->when(filled($this->reason), fn ($m) => $m->line(__('Reason: :reason', ['reason' => $this->reason])))
                 ->line(__('If you did send the money, reply to this email with the Transaction ID and we will sort it out.')),
+            self::UNPAID => $mail->subject(__('Your order :number was not paid', ['number' => $number]))
+                ->line(__('We did not get an online payment for your order :number in time, so it is cancelled and the artworks are on sale again.', ['number' => $number]))
+                ->line(__('If you still want them, you can order again. If money was taken from your account, it is found automatically and sent back.')),
+            self::PAID_LATE => $mail->subject(__('We got your payment for :number too late', ['number' => $number]))
+                ->line(__('Your online payment arrived after the order was cancelled, so we will send all of it back. You don\'t have to do anything.')),
             self::CONFIRMED => $mail->subject(__('Your order :number is confirmed', ['number' => $number]))
                 ->line(__('Your order is confirmed. The artists are now preparing it.')),
             self::SHIPPED => ($this->shipment?->delivery_tier === 'white_glove'

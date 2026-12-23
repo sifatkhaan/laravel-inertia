@@ -3,7 +3,7 @@
     $digits = fn ($v) => $bn ? strtr((string) $v, ['০', '১', '২', '৩', '৪', '৫', '৬', '৭', '৮', '৯']) : (string) $v;
     $taka = fn ($v) => '৳ ' . $digits(\Illuminate\Support\Number::format((float) $v, precision: ((float) $v == floor((float) $v)) ? 0 : 2, locale: 'en_IN'));
     $day = fn ($d) => $d ? $digits($d->copy()->locale(app()->getLocale())->translatedFormat('j F Y')) : '';
-    $methods = ['cod' => __('Cash on delivery'), 'manual_bkash' => 'bKash', 'manual_nagad' => 'Nagad'];
+    $methods = ['cod' => __('Cash on delivery'), 'manual_bkash' => 'bKash', 'manual_nagad' => 'Nagad', 'sslcommerz' => __('Online payment')];
     $paymentStates = ['unpaid' => __('Not paid yet'), 'cod_pending' => __('Pay on delivery'), 'paid' => __('Paid'),
         'partially_refunded' => __('Partly refunded'), 'refunded' => __('Refunded')];
     $byParcel = $order->items->groupBy('shipment_id');

@@ -72,6 +72,7 @@ class ReturnController extends Controller
                     'total' => ReturnDesk::parcelTotal($s),
                     'to' => $payment ? ReturnRequest::mask(ReturnDesk::walletOf($payment), $payment->sender_number) : null,
                     'paid_with' => $payment?->gateway,
+                    'bank_id' => $payment?->gateway_payload['bank_tran_id'] ?? null,
                     'own' => (int) $s->order->user_id === (int) $request->user()->id,
                 ];
             });

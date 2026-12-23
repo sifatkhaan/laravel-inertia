@@ -378,6 +378,10 @@ Route::middleware(['auth', 'admin'])->group(function () {
                 Route::middleware('permission:' . Permission::VerifyPayments->value)->group(function () {
                     Route::post('/{order}/payment/verify', 'verify')->whereNumber('order')->name('verify');
                     Route::post('/{order}/payment/reject', 'reject')->whereNumber('order')->name('reject');
+                    // Online payments SSLCommerz flagged, or that came twice (step 6.2).
+                    Route::post('/{order}/payment/held/accept', 'acceptHeld')->whereNumber('order')->name('held.accept');
+                    Route::post('/{order}/payment/held/refuse', 'refuseHeld')->whereNumber('order')->name('held.refuse');
+                    Route::post('/{order}/payment/held/sent-back', 'heldSentBack')->whereNumber('order')->name('held.sent-back');
                 });
             });
         });
@@ -565,6 +569,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
         ->middleware('throttle:30,1,invoice')->name('orders.invoice');
     Route::get('/orders/{number}/invoice.pdf', [CustomerOrderController::class, 'invoicePdf'])->where('number', 'ART-\d{4}-\d{5,}')
         ->middleware('throttle:10,1,invoice-pdf')->name('orders.invoice.pdf');
+    Route::post('/orders/{number}/pay', [CheckoutController::class, 'pay'])->where('number', 'ART-\d{4}-\d{5,}')
+        ->middleware('throttle:10,1,order-pay')->name('orders.pay');
     Route::post('/orders/{number}/cancel', [CustomerOrderController::class, 'cancel'])->where('number', 'ART-\d{4}-\d{5,}')
         ->middleware('throttle:10,1,order-cancel')->name('orders.cancel');
     Route::post('/orders/{number}/parcels/{shipment}/received', [CustomerOrderController::class, 'received'])

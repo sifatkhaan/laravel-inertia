@@ -9,6 +9,7 @@ use App\Models\OrderStatusHistory;
 use App\Services\Checkout;
 use App\Services\DeliveryTier;
 use App\Services\Fulfilment;
+use App\Services\OnlinePayments;
 use App\Services\OrderDesk;
 use App\Support\Bangladesh;
 use Illuminate\Database\Eloquent\Builder;
@@ -94,7 +95,15 @@ class OrderController extends Controller
                     'division_name' => Bangladesh::divisionName($order->shipping_address['division'] ?? null),
                 ],
                 'payments' => $order->payments->sortByDesc('id')->values()->map(fn ($p) => [
+                    'id' => $p->id,
                     'gateway' => $p->gateway,
+                    // Online payments: how it was paid and the number to look for in the SSLCommerz panel.
+                    'issue' => $p->status === \App\Enums\PaymentStatus::Review ? ($p->gateway_payload['issue'] ?? null) : null,
+                    'arrived' => $p->gateway_payload['amount'] ?? null,
+                    'via' => $p->gateway_payload['card_type'] ?? null,
+                    'bank_id' => $p->gateway_payload['bank_tran_id'] ?? null,
+                    'fee' => isset($p->gateway_payload['store_amount'], $p->gateway_payload['amount']) ? round((float) $p->gateway_payload['amount'] - (float) $p->gateway_payload['store_amount'], 2) : null,
+                    'test' => (bool) ($p->gateway_payload['test'] ?? false),
                     'transaction_id' => $p->transaction_id,
                     'sender_number' => $p->sender_number,
                     'amount' => (float) $p->amount,
@@ -165,6 +174,30 @@ class OrderController extends Controller
         return back()->with('success', __('Payment marked as not found. The order is cancelled and the artworks are on sale again.'));
     }
 
+    public function acceptHeld(Request $request, Order $order, OrderDesk $desk)
+    {
+        $desk->acceptHeld($order, $request->user());
+
+        return back()->with('success', __('Payment accepted. The order goes ahead.'));
+    }
+
+    public function refuseHeld(Request $request, Order $order, OrderDesk $desk)
+    {
+        $data = $request->validate(['reason' => ['required', 'string', 'min:5', 'max:500']]);
+        $desk->refuseHeld($order, $request->user(), $data['reason']);
+
+        return back()->with('success', __('Payment refused and the order cancelled. Now send the money back from “Returns and refunds”.'));
+    }
+
+    public function heldSentBack(Request $request, Order $order, OrderDesk $desk)
+    {
+        $data = $request->validate(['payment' => ['required', 'integer'], 'reference' => ['required', 'string', 'regex:/^[A-Za-z0-9-]{4,60}$/']],
+            ['reference.regex' => __('Enter the transaction ID: letters, digits and dashes.')]);
+        $desk->heldSentBack($order, $request->user(), (int) $data['payment'], strtoupper($data['reference']));
+
+        return back()->with('success', __('Saved: the extra payment was sent back.'));
+    }
+
     public function confirm(Request $request, Order $order, OrderDesk $desk)
     {
         $data = $request->validate(['note' => ['nullable', 'string', 'max:500']]);
@@ -176,6 +209,7 @@ class OrderController extends Controller
     public function cancel(Request $request, Order $order, OrderDesk $desk)
     {
         $data = $request->validate(['reason' => ['required', 'string', 'min:5', 'max:500']]);
+        app(OnlinePayments::class)->checkBeforeCancel($order);
         $desk->cancel($order, $request->user(), $data['reason']);
 
         return back()->with('success', __('Order cancelled. The artworks are on sale again.'));
@@ -228,7 +262,7 @@ class OrderController extends Controller
     private function tab(Builder $query, string $tab): Builder
     {
         return match ($tab) {
-            'to_check' => $query->where('status', OrderStatus::Pending->value)->whereIn('payment_method', ['manual_bkash', 'manual_nagad']),
+            'to_check' => $query->paymentToCheck(),
             'cod_new' => $query->where('status', OrderStatus::Pending->value)->where('payment_method', 'cod'),
             'processing' => $query->where('status', OrderStatus::Processing->value),
             'completed' => $query->where('status', OrderStatus::Completed->value),

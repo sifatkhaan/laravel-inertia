@@ -30,7 +30,7 @@ use Illuminate\Validation\ValidationException;
  */
 class Checkout
 {
-    public const METHODS = ['cod', 'manual_bkash', 'manual_nagad'];
+    public const METHODS = ['cod', 'manual_bkash', 'manual_nagad', OnlinePayments::METHOD];
 
     /** Shown until an admin enters the real numbers. 010 is not a mobile prefix in Bangladesh, so no money can reach it. */
     public const DEMO_NUMBER = '01000000000';
@@ -149,6 +149,17 @@ class Checkout
                 throw ValidationException::withMessages(['method' => __('Cash on delivery is for orders up to :amount. Please pay with bKash or Nagad.', ['amount' => number_format($limit)])]);
             }
 
+            $online = $method === OnlinePayments::METHOD;
+            if ($online && !OnlinePayments::offeredFor($toPay)) {
+                throw ValidationException::withMessages(['method' => SslCommerz::available()
+                    ? __('Online payment is for :min to :max. Please choose another way to pay.', ['min' => \App\Support\LocalNumber::taka(SslCommerz::MIN), 'max' => \App\Support\LocalNumber::taka(SslCommerz::MAX)])
+                    : __('Online payment is not available right now. Please choose another way to pay.')]);
+            }
+            // The cart row is locked above, so two orders at once are counted one after the other.
+            if ($online && $user->orders()->where('payment_method', $method)->where('status', OrderStatus::Pending->value)->count() >= OnlinePayments::MAX_OPEN) {
+                throw ValidationException::withMessages(['method' => __('You have unpaid orders already. Pay for them or cancel them first, from “My orders”.')]);
+            }
+
             $order = Order::create([
                 'number' => 'NEW-' . bin2hex(random_bytes(8)),
                 'user_id' => $user->id,
@@ -225,15 +236,18 @@ class Checkout
                 $shipment->statusHistory()->create(['to_status' => ShipmentStatus::Pending->value, 'changed_by' => $user->id]);
             }
 
-            $order->payments()->create([
-                'gateway' => $method,
-                'transaction_id' => $method === 'cod' ? null : $input['transaction_id'],
-                'sender_number' => $method === 'cod' ? null : $input['sender_number'],
-                'amount' => $toPay,
-                'status' => PaymentStatus::Initiated,
-            ]);
+            // An online payment gets its row when the payment page is opened (OnlinePayments::start).
+            if (!$online) {
+                $order->payments()->create([
+                    'gateway' => $method,
+                    'transaction_id' => $method === 'cod' ? null : $input['transaction_id'],
+                    'sender_number' => $method === 'cod' ? null : $input['sender_number'],
+                    'amount' => $toPay,
+                    'status' => PaymentStatus::Initiated,
+                ]);
+            }
             $order->statusHistory()->create(['to_status' => OrderStatus::Pending->value, 'changed_by' => $user->id,
-                'note' => $method === 'cod' ? 'Cash on delivery' : 'Waiting for the payment to be checked']);
+                'note' => match (true) { $method === 'cod' => 'Cash on delivery', $online => 'Waiting for the online payment', default => 'Waiting for the payment to be checked' }]);
             $cart->items()->delete();
             $cart->touch();
 

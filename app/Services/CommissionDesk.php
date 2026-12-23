@@ -232,6 +232,28 @@ class CommissionDesk
         return round($total, 2);
     }
 
+    /**
+     * An order that was never paid is cancelled: the advance goes back to its request, so it still counts when the
+     * customer orders the piece again (or is settled by the usual rules if they give up on it).
+     */
+    public static function returnDeposits(Order $order): void
+    {
+        if ((float) $order->deposit_total <= 0) {
+            return;
+        }
+        $artworks = \App\Models\ArtworkVariant::whereIn('id', $order->items()->select('artwork_variant_id'))->pluck('artwork_id');
+        $requests = CommissionRequest::where('user_id', $order->user_id)->whereIn('artwork_id', $artworks)
+            ->where('deposit_outcome', CommissionRequest::DEPOSIT_APPLIED)->lockForUpdate()->get();
+        foreach ($requests as $r) {
+            $payment = $order->payments()->where('status', PaymentStatus::Success->value)->where('amount', $r->deposit_amount)
+                ->where('created_at', '<=', $order->placed_at)->lockForUpdate()->oldest('id')->first();
+            if ($payment) {
+                $payment->forceFill(['payable_type' => $r->getMorphClass(), 'payable_id' => $r->id])->save();
+                $r->forceFill(['deposit_outcome' => null, 'deposit_settled_at' => null])->save();
+            }
+        }
+    }
+
     /** Advances paid for artworks in a cart, to show at checkout before placing. */
     public static function depositsFor(User $customer, array $artworkIds): float
     {

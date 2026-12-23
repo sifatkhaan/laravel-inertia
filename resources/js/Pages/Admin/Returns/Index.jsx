@@ -238,7 +238,7 @@ function ParcelCard({ p, canRefund }) {
       {p.reason && <p className='mt-1 text-sm text-ink-muted'>{t('Cancelled: :reason', { reason: p.reason })}</p>}
       {p.own ? <Alert className='mt-3' type='info' showIcon message={t('This is your own order. Ask another team member to handle it.')} /> : canRefund && (
         <div className='mt-3 space-y-2'>
-          <p className='text-sm'>{t('Send it back to')} {p.to ? <FullNumber url={`/admin/returns/parcels/${p.id}/number`} masked={p.to} /> : t('the way the customer paid')}</p>
+          <p className='text-sm'>{t('Send it back to')} {p.to ? <FullNumber url={`/admin/returns/parcels/${p.id}/number`} masked={p.to} /> : t('the way the customer paid')}{p.bank_id && <> · {t('Number in the SSLCommerz panel')}: <span className='select-all font-mono'>{p.bank_id}</span></>}</p>
           <Refund action={`/admin/returns/parcels/${p.id}/refund`} amountMax={p.total} withAmount />
         </div>
       )}

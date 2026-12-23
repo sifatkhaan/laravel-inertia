@@ -1,6 +1,6 @@
 import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
 import { useState } from 'react';
-import { FiAlertTriangle, FiCheck, FiLock, FiMapPin, FiPlus, FiTag, FiTruck } from 'react-icons/fi';
+import { FiAlertTriangle, FiCheck, FiCreditCard, FiLock, FiMapPin, FiPlus, FiTag, FiTruck } from 'react-icons/fi';
 import ArtImage from '../components/ArtImage';
 import { inputClass } from '../components/FormField';
 import InputError from '../components/InputError';
@@ -73,23 +73,24 @@ function CouponBox({ coupon }) {
     );
 }
 
-export default function Checkout({ cart, addresses, addressId, numbers, codLimit, codAllowed, codValuable, noteMax, coupon, deposit = 0 }) {
+export default function Checkout({ cart, addresses, addressId, numbers, codLimit, codAllowed, codValuable, noteMax, coupon, deposit = 0, online = null }) {
     const { t, n, taka } = useT();
     const { errors: pageErrors } = usePage().props;
     const form = useForm({
         address_id: addressId,
-        method: codAllowed ? 'cod' : 'manual_bkash',
+        method: online ? 'sslcommerz' : codAllowed ? 'cod' : 'manual_bkash',
         transaction_id: '',
         sender_number: '',
         note: '',
     });
-    const manual = form.data.method !== 'cod';
+    const manual = form.data.method in WALLETS;
+    const payOnline = form.data.method === 'sslcommerz';
     const wallet = manual ? numbers[form.data.method] : null;
     const errors = { ...pageErrors, ...form.errors };
 
     const chooseAddress = (id) => {
         form.setData('address_id', id);
-        router.get('/checkout', { address: id }, { preserveScroll: true, preserveState: true, replace: true, only: ['cart', 'addressId', 'coupon', 'codAllowed', 'codValuable'] });
+        router.get('/checkout', { address: id }, { preserveScroll: true, preserveState: true, replace: true, only: ['cart', 'addressId', 'coupon', 'codAllowed', 'codValuable', 'online'] });
     };
     const submit = (e) => {
         e.preventDefault();
@@ -138,6 +139,12 @@ export default function Checkout({ cart, addresses, addressId, numbers, codLimit
 
                     <Step number={n(2)} title={t('Payment')}>
                         <div className='space-y-3'>
+                            {online && (
+                                <Choice name='method' value='sslcommerz' checked={payOnline} onChange={() => form.setData('method', 'sslcommerz')}>
+                                    <span className='flex items-center gap-2 font-semibold'><FiCreditCard aria-hidden /> {t('Pay online now')}</span>
+                                    <span className='block text-sm text-ink-muted'>{t('Card, bKash, Nagad or bank, on the secure page of SSLCommerz. Your order goes ahead at once.')}</span>
+                                </Choice>
+                            )}
                             <Choice name='method' value='cod' checked={form.data.method === 'cod'} disabled={!codAllowed}
                                 onChange={() => form.setData('method', 'cod')}>
                                 <span className='font-semibold'>{t('Cash on delivery')}</span>
@@ -156,6 +163,16 @@ export default function Checkout({ cart, addresses, addressId, numbers, codLimit
                             ))}
                         </div>
                         <InputError message={errors.method} className='mt-2' />
+                        {payOnline && (
+                            <div className='mt-4 space-y-2 text-sm text-ink-muted'>
+                                {online?.test && (
+                                    <p className='flex gap-2 rounded border border-amber-300 bg-amber-50 p-3 text-amber-900'>
+                                        <FiAlertTriangle aria-hidden className='mt-0.5 shrink-0' /> {t('Test mode: no real money is taken. Do not enter a real card or PIN.')}
+                                    </p>
+                                )}
+                                <p>{t('We keep the artworks for you for :minutes minutes while you pay. We never see your card number or PIN.', { minutes: n(online?.minutes ?? 45) })}</p>
+                            </div>
+                        )}
 
                         {manual && (
                             <div className='mt-5 rounded-md bg-paper-100 p-4 sm:p-5'>
@@ -252,7 +269,7 @@ export default function Checkout({ cart, addresses, addressId, numbers, codLimit
                         )}
                     </dl>
                     <Button type='submit' size='lg' block className='mt-6' loading={form.processing} disabled={!addressId || !cart.delivery}>
-                        <FiCheck aria-hidden /> {t('Place order')}
+                        {payOnline ? <><FiLock aria-hidden /> {t('Place order and pay')}</> : <><FiCheck aria-hidden /> {t('Place order')}</>}
                     </Button>
                     <p className='mt-3 flex items-center justify-center gap-1 text-center text-xs text-ink-muted'>
                         <FiLock aria-hidden /> {t('Prices and charges are checked again when you place the order.')}

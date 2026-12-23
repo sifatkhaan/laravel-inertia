@@ -86,3 +86,16 @@ Artisan::command('payouts:auto {--release-only : Only pass on withdrawals whose 
 })->purpose('Set up automatic withdrawals and pass on the ones whose time is up');
 Schedule::command('payouts:auto')->dailyAt('10:00')->timezone('Asia/Dhaka');
 Schedule::command('payouts:auto --release-only')->hourly();
+
+// Online payments (step 6.2): finds payments whose customer never came back, and lets go of orders not paid in time.
+Artisan::command('payments:check {--late : Look for money that came after an order was cancelled}', function (\App\Services\OnlinePayments $payments) {
+    if ($this->option('late')) {
+        $this->info($payments->checkLate() . ' late payment(s) found.');
+
+        return;
+    }
+    $c = $payments->checkOpen();
+    $this->info("{$c['paid']} paid, {$c['cancelled']} cancelled, {$c['unsure']} could not be checked.");
+})->purpose('Ask SSLCommerz about unfinished online payments');
+Schedule::command('payments:check')->everyFiveMinutes()->withoutOverlapping(10);
+Schedule::command('payments:check --late')->hourly()->withoutOverlapping(30);

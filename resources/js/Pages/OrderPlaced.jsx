@@ -1,7 +1,7 @@
 import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
 import { useState } from 'react';
 import { Rate } from 'antd';
-import { FiAlertTriangle, FiArrowLeft, FiAward, FiCheckCircle, FiClock, FiFileText, FiKey, FiMapPin, FiRotateCcw, FiShield, FiStar, FiXCircle } from 'react-icons/fi';
+import { FiAlertTriangle, FiArrowLeft, FiAward, FiCreditCard, FiCheckCircle, FiClock, FiFileText, FiKey, FiMapPin, FiRotateCcw, FiShield, FiStar, FiXCircle } from 'react-icons/fi';
 import ArtImage from '../components/ArtImage';
 import Badge from '../components/ui/Badge';
 import Button from '../components/ui/Button';
@@ -12,6 +12,31 @@ import { RETURN_REASONS, RETURN_STATUS } from '../lib/ledger';
 import { ORDER_STATUS, PARCEL_STATUS as PARCEL, PARCEL_STEP } from '../lib/orderStatus';
 
 const WALLETS = { manual_bkash: 'bKash', manual_nagad: 'Nagad' };
+/** An online order not paid yet (step 6.2): what happened, until when the pieces are kept, and the way to pay. */
+function PayOnline({ order, online, locale }) {
+    const { t, taka } = useT();
+    const { errors } = usePage().props;
+    const [busy, setBusy] = useState(false);
+    const pay = () => router.post(`/orders/${order.number}/pay`, {}, { preserveScroll: true, onStart: () => setBusy(true), onFinish: () => setBusy(false) });
+    if (online.held) {
+        return <p>{t('Your payment has arrived. Our team is checking it and will email you soon; please do not pay again.')}</p>;
+    }
+    return (
+        <>
+            <p className='font-semibold'>{online.tried ? t('The payment is not finished.') : t('This order is waiting for your payment.')}</p>
+            {online.can_pay ? (
+                <>
+                    <p className='mt-1'>{t('We keep the artworks for you until :time. After that the order is cancelled.', { time: when(locale, online.until) })}</p>
+                    {online.tried && <p className='mt-1'>{t('If you have just paid, wait a minute and reload this page.')}</p>}
+                    {online.test && <p className='mt-1 text-amber-900'>{t('Test mode: no real money is taken. Do not enter a real card or PIN.')}</p>}
+                    <Button className='mt-3' onClick={pay} loading={busy}><FiCreditCard aria-hidden /> {t('Pay :amount now', { amount: taka(order.grand_total - (order.deposit_total ?? 0)) })}</Button>
+                </>
+            ) : <p className='mt-1'>{t('The time to pay has ended. We are checking for a payment; if there is none, the order is cancelled.')}</p>}
+            {errors?.pay && <p className='mt-2 text-danger-text' role='alert'>{errors.pay}</p>}
+        </>
+    );
+}
+
 const COURIER = { pathao: 'Pathao', steadfast: 'Steadfast' };
 
 /** Valuable parcels (step 3.8): how it travels, the handover code while it is on its way, and "it arrived fine". */
@@ -203,7 +228,7 @@ function when(locale, value) {
     return new Date(value).toLocaleString(locale === 'bn' ? 'bn-BD' : 'en-GB', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
 }
 
-export default function OrderPlaced({ order, placed, number, canCancel }) {
+export default function OrderPlaced({ order, placed, number, canCancel, online = null }) {
     const { t, n, date, taka, locale } = useT();
     const [cancelling, setCancelling] = useState(false);
     const { errors } = usePage().props;
@@ -213,7 +238,8 @@ export default function OrderPlaced({ order, placed, number, canCancel }) {
             router.post(`/orders/${order.number}/cancel`, {}, { preserveScroll: true, onStart: () => setCancelling(true), onFinish: () => setCancelling(false) });
         }
     };
-    const manual = order.payment_method !== 'cod';
+    const cod = order.payment_method === 'cod';
+    const manual = order.payment_method in WALLETS;
     const paid = order.payment_status === 'paid';
     const a = order.address;
 
@@ -242,7 +268,8 @@ export default function OrderPlaced({ order, placed, number, canCancel }) {
             <section className={`mb-6 flex gap-3 rounded-md border p-4 sm:p-5 ${paid ? 'border-sage-300 bg-sage-50' : 'border-amber-300 bg-amber-50'}`}>
                 {paid ? <FiCheckCircle aria-hidden className='mt-0.5 shrink-0 text-sage-700' /> : <FiClock aria-hidden className='mt-0.5 shrink-0 text-amber-800' />}
                 <div className='text-sm'>
-                    {!manual && <p>{t('Cash on delivery: please keep :amount ready for the delivery person.', { amount: taka(order.grand_total - (order.deposit_total ?? 0)) })}</p>}
+                    {online && !paid && order.status === 'pending' && <PayOnline order={order} online={online} locale={locale} />}
+                    {cod && <p>{t('Cash on delivery: please keep :amount ready for the delivery person.', { amount: taka(order.grand_total - (order.deposit_total ?? 0)) })}</p>}
                     {manual && !paid && (
                         <>
                             <p className='font-semibold'>{t('We are checking your :name payment.', { name: WALLETS[order.payment_method] })}</p>
@@ -254,7 +281,7 @@ export default function OrderPlaced({ order, placed, number, canCancel }) {
                             )}
                         </>
                     )}
-                    {manual && paid && <p>{t('Payment received. Thank you!')}</p>}
+                    {!cod && paid && <p>{t('Payment received. Thank you!')}</p>}
                     {order.status !== 'pending' && <p className='mt-1 font-medium'>{t(ORDER_STATUS[order.status]?.[0] ?? order.status)}</p>}
                 </div>
             </section>
@@ -349,7 +376,7 @@ export default function OrderPlaced({ order, placed, number, canCancel }) {
             </div>
             {canCancel && (
                 <div className='mt-8 border-t border-paper-300 pt-6 text-center'>
-                    <p className='mb-3 text-sm text-ink-muted'>{t('Changed your mind? You can cancel until we call to confirm the order.')}</p>
+                    <p className='mb-3 text-sm text-ink-muted'>{online ? t('Changed your mind? You can cancel until you pay.') : t('Changed your mind? You can cancel until we call to confirm the order.')}</p>
                     <button type='button' onClick={cancel} disabled={cancelling}
                         className='rounded px-4 py-2 text-sm font-medium text-danger-text underline-offset-2 hover:bg-danger-bg hover:underline disabled:opacity-50'>
                         {t('Cancel order')}

@@ -31,4 +31,11 @@ return [
         'region' => env('AWS_DEFAULT_REGION', 'us-east-1'),
     ],
 
+    // Online payment (step 6.2). Sandbox and live have different keys; sandbox takes no real money.
+    'sslcommerz' => [
+        'store_id' => env('SSLCZ_STORE_ID'),
+        'store_password' => env('SSLCZ_STORE_PASSWORD'),
+        'sandbox' => (bool) env('SSLCZ_SANDBOX', true),
+    ],
+
 ];

@@ -17,7 +17,10 @@ export const PAYMENT_STATUS = {
   refunded: ['Refunded', 'purple'],
 }
 
-export const METHODS = { cod: 'Cash on delivery', manual_bkash: 'bKash', manual_nagad: 'Nagad' }
+export const METHODS = { cod: 'Cash on delivery', manual_bkash: 'bKash', manual_nagad: 'Nagad', sslcommerz: 'Online payment' }
+
+/** An online order that isn't paid has nothing for us to check: the customer still has to pay. */
+export const paymentLabel = (o) => (o.payment_method === 'sslcommerz' && o.payment_status === 'unpaid' ? 'Not paid yet' : PAYMENT_STATUS[o.payment_status]?.[0] ?? o.payment_status)
 
 export default function OrdersIndex({ orders, filters, counts }) {
   const { t, n, taka, date } = useT()
@@ -59,7 +62,7 @@ export default function OrdersIndex({ orders, filters, counts }) {
       render: (_, o) => (
         <span className='flex flex-wrap gap-1'>
           <Tag color={ORDER_STATUS[o.status]?.[1]}>{t(ORDER_STATUS[o.status]?.[0] ?? o.status)}</Tag>
-          <Tag color={PAYMENT_STATUS[o.payment_status]?.[1]}>{t(PAYMENT_STATUS[o.payment_status]?.[0] ?? o.payment_status)}</Tag>
+          <Tag color={PAYMENT_STATUS[o.payment_status]?.[1]}>{t(paymentLabel(o))}</Tag>
         </span>
       ),
     },

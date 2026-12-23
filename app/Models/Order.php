@@ -39,6 +39,13 @@ class Order extends Model
         ];
     }
 
+    /** bKash/Nagad payments to compare with the statement, and online payments that need a person. */
+    public function scopePaymentToCheck($query): void
+    {
+        $query->where(fn ($q) => $q->where(fn ($q) => $q->where('status', OrderStatus::Pending->value)->whereIn('payment_method', ['manual_bkash', 'manual_nagad']))
+            ->orWhereHas('payments', fn ($p) => $p->where('status', \App\Enums\PaymentStatus::Review->value)));
+    }
+
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);

@@ -4,9 +4,9 @@ import Badge from '../../components/ui/Badge'
 import { BarList, HUE, Panel, PeriodPicker, STATE, StatCard, TodoList, TrendChart, TrendKey, useTrend } from '../../components/Dashboard'
 import { useT } from '../../lib/i18n'
 
-const METHOD = { cod: 'Cash on delivery', manual_bkash: 'bKash', manual_nagad: 'Nagad', gateway: 'Online payment' }
+const METHOD = { cod: 'Cash on delivery', manual_bkash: 'bKash', manual_nagad: 'Nagad', sslcommerz: 'Online payment' }
 const STATUS_TAB = { pending: 'to_check', processing: 'processing', completed: 'completed', cancelled: 'cancelled' }
-const METHOD_COLOR = { cod: HUE.aqua.solid, manual_bkash: '#ec4647', manual_nagad: '#f2a600', gateway: HUE.blue.solid }
+const METHOD_COLOR = { cod: HUE.aqua.solid, manual_bkash: '#ec4647', manual_nagad: '#f2a600', sslcommerz: HUE.blue.solid }
 const STATUS_COLOR = { pending: STATE.warning, processing: STATE.info, completed: STATE.good, cancelled: STATE.neutral }
 const STATUS_TONE = { pending: 'warning', processing: 'info', completed: 'success', cancelled: 'neutral' }
 const STAFF_STATUS = { pending: 'Waiting', processing: 'In progress', completed: 'Completed', cancelled: 'Cancelled' }

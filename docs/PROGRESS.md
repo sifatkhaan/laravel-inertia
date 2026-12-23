@@ -2,10 +2,10 @@
 
 পুরো পরিকল্পনা: [PLAN.md](PLAN.md)। প্রতিটা ধাপ শেষ হলে এখানে টিক পড়বে, commit-এর লিংক থাকবে, আর GitHub-এ push হবে।
 
-**অগ্রগতি: 43 / 45 ধাপ (96%)**
+**অগ্রগতি: 44 / 45 ধাপ (98%)**
 
 ```
-[███████████████████████████████████████████░░] 96%
+[████████████████████████████████████████████░] 98%
 ```
 
 হিসাবের নিয়ম: প্রতিটা ধাপ সমান ধরা (মোট ৪৫টা)। কিছু ধাপ বড়, কিছু ছোট, তাই এটা মোটামুটি হিসাব।
@@ -19,7 +19,7 @@
 | 3. কেনাকাটা ও delivery | 9 / 9 |
 | 4. টাকার হিসাব | 3 / 3 |
 | 5. আস্থা ও বাড়তি | 5 / 5 |
-| 6. Launch | 2 / 5 |
+| 6. Launch | 3 / 5 |
 
 ---
 
@@ -99,7 +99,7 @@
 | # | ধাপ | অবস্থা | Commit |
 |---|---|---|---|
 | 6.1 | Legal page + CMS (banner, page, blog) | ✅ | `8d7ee6a` |
-| 6.2 | Payment gateway (SSLCommerz/bKash) | ⏸️ merchant চুক্তি দরকার | |
+| 6.2 | Payment gateway (SSLCommerz) | ✅ sandbox-এ চলছে; live key বাকি | |
 | 6.3 | Courier API (Steadfast/Pathao) স্বয়ংক্রিয় booking | ⏸️ merchant account দরকার | |
 | 6.4 | Security ও performance review | ✅ | `7de9721` |
 | 6.5 | Production server-এ deploy | ⏸️ domain/hosting দরকার | |

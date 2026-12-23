@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { Alert, Button, Card, Col, Descriptions, Input, InputNumber, Modal, Popconfirm, Row, Tag, Timeline } from 'antd'
 import { ArrowLeftOutlined, CheckOutlined, CloseOutlined, KeyOutlined, SafetyOutlined } from '@ant-design/icons'
 import { useT } from '../../../lib/i18n'
-import { METHODS, ORDER_STATUS, PAYMENT_STATUS } from './Index'
+import { METHODS, ORDER_STATUS, PAYMENT_STATUS, paymentLabel } from './Index'
 
 const SHIPMENT_STATUS = {
   pending: ['Waiting for the artist', 'gold'], confirmed: ['Artist confirmed', 'blue'], packed: ['Packed', 'blue'],
@@ -60,7 +60,46 @@ function Secured({ s, base, canAct }) {
     </div>
   )
 }
-const PAY_ROW = { initiated: ['Waiting to be checked', 'gold'], success: ['Received', 'green'], failed: ['Not found', 'red'], cancelled: ['Cancelled', 'default'], refunded: ['Refunded', 'purple'] }
+const HELD = {
+  risk: 'SSLCommerz marked this payment as risky. Call the customer and check the name and address before you accept it. The order waits until then.',
+  twice: 'The customer paid twice. Send this one back in the SSLCommerz panel, then write the refund number here.',
+  amount: 'The amount that arrived is not the amount we asked for. Send it back in the SSLCommerz panel, then write the refund number here.',
+}
+
+/** Online money that needs a person (step 6.2). */
+function HeldPayment({ p, base, canAct, onRefuse }) {
+  const { t, taka } = useT()
+  const accept = useForm({})
+  const back = useForm({ payment: p.id, reference: '' })
+  return (
+    <Card title={t('An online payment needs you')} className='mb-6 border-amber-300'>
+      <p className='mb-2 text-sm'>{t(HELD[p.issue] ?? 'This payment needs a decision.')}</p>
+      <p className='mb-4 text-sm text-ink-muted'>{t('Arrived')}: <strong>{taka(Number(p.arrived ?? p.amount))}</strong>{p.via && ` · ${p.via}`}{p.bank_id && <> · <span className='select-all font-mono'>{p.bank_id}</span></>}</p>
+      {canAct && p.issue === 'risk' && (
+        <div className='flex flex-wrap gap-3'>
+          <Popconfirm title={t('Accept this payment?')} description={t('The artists will be asked to send the order.')} okText={t('Yes')} cancelText={t('No')}
+            onConfirm={() => accept.post(`${base}/payment/held/accept`, { preserveScroll: true })}>
+            <Button type='primary' icon={<CheckOutlined />} loading={accept.processing}>{t('Accept')}</Button>
+          </Popconfirm>
+          <Button danger icon={<CloseOutlined />} onClick={onRefuse}>{t('Refuse and refund')}</Button>
+        </div>
+      )}
+      {canAct && p.issue !== 'risk' && (
+        <form className='flex flex-wrap items-start gap-2' onSubmit={(e) => { e.preventDefault(); back.post(`${base}/payment/held/sent-back`, { preserveScroll: true }) }}>
+          <Input style={{ maxWidth: 260 }} maxLength={60} placeholder={t('Refund number from SSLCommerz')} value={back.data.reference}
+            onChange={(e) => back.setData('reference', e.target.value)} status={back.errors.reference && 'error'} />
+          <Button htmlType='submit' type='primary' loading={back.processing} disabled={!back.data.reference}>{t('Sent back')}</Button>
+          {back.errors.reference && <span className='w-full text-sm text-danger-text'>{back.errors.reference}</span>}
+        </form>
+      )}
+    </Card>
+  )
+}
+
+const PAY_ROW = { initiated: ['Waiting to be checked', 'gold'], success: ['Received', 'green'], failed: ['Not found', 'red'], cancelled: ['Cancelled', 'default'], refunded: ['Refunded', 'purple'], review: ['Needs a decision', 'volcano'] }
+const ONLINE_ROW = { initiated: ['Not finished', 'gold'], failed: ['Did not go through', 'red'] }
+
+const payRow = (p) => (p.gateway === 'sslcommerz' && ONLINE_ROW[p.status]) || PAY_ROW[p.status]
 
 function ReasonModal({ open, title, okText, url, hint, onClose }) {
   const { t } = useT()
@@ -82,7 +121,8 @@ export default function OrderShow({ order, demoNumbers, ownOrder, canVerify }) {
   const [modal, setModal] = useState(null)
   const base = `/admin/orders/${order.id}`
   const payment = order.payments[0]
-  const manual = order.payment_method !== 'cod'
+  const manual = ['manual_bkash', 'manual_nagad'].includes(order.payment_method)
+  const held = order.payments.filter((p) => p.status === 'review')
   const pending = order.status === 'pending'
   const waitingPayment = manual && pending && payment?.status === 'initiated'
   const canCancel = ['pending', 'processing'].includes(order.status) && order.payment_status !== 'paid'
@@ -98,13 +138,15 @@ export default function OrderShow({ order, demoNumbers, ownOrder, canVerify }) {
       <div className='mb-6 flex flex-wrap items-center gap-3'>
         <h1 className='font-mono text-2xl font-semibold sm:text-3xl'>{order.number}</h1>
         <Tag color={ORDER_STATUS[order.status]?.[1]}>{t(ORDER_STATUS[order.status]?.[0] ?? order.status)}</Tag>
-        <Tag color={PAYMENT_STATUS[order.payment_status]?.[1]}>{t(PAYMENT_STATUS[order.payment_status]?.[0] ?? order.payment_status)}</Tag>
+        <Tag color={PAYMENT_STATUS[order.payment_status]?.[1]}>{t(paymentLabel(order))}</Tag>
         <span className='text-sm text-ink-muted'>{order.placed_at && date(order.placed_at)}</span>
       </div>
 
       {flash?.success && <Alert type='success' showIcon className='mb-4' message={flash.success} />}
       {(errors.order || errors.amount || errors.shipment || errors.reason) && <Alert type='error' showIcon className='mb-4' message={errors.order || errors.amount || errors.shipment || errors.reason} />}
       {ownOrder && <Alert type='info' showIcon className='mb-4' message={t('This is your own order, so another team member has to handle it.')} />}
+
+      {held.map((p) => <HeldPayment key={p.id} p={p} base={base} canAct={!ownOrder && canVerify} onRefuse={() => setModal('refuse')} />)}
 
       {!ownOrder && waitingPayment && canVerify && (
         <Card title={t('Check the :name payment', { name: METHODS[order.payment_method] })} className='mb-6 border-amber-300'>
@@ -132,7 +174,7 @@ export default function OrderShow({ order, demoNumbers, ownOrder, canVerify }) {
         <Alert type='info' showIcon className='mb-4' message={t('Waiting for someone who can check payments.')} />
       )}
 
-      {!ownOrder && !manual && pending && (
+      {!ownOrder && order.payment_method === 'cod' && pending && (
         <Card title={t('Confirm this cash-on-delivery order')} className='mb-6 border-sky-300'>
           <p className='mb-3 text-sm text-ink-muted'>{t('Call the customer to check the order and address, then confirm. The artists are then asked to send it.')}</p>
           <div className='flex flex-col gap-3 sm:flex-row'>
@@ -236,13 +278,17 @@ export default function OrderShow({ order, demoNumbers, ownOrder, canVerify }) {
           </Card>
 
           <Card title={t('Payment')} className='mb-6'>
+            {order.payments.length === 0 && <p className='text-sm text-ink-muted'>{t('The customer has not opened the payment page yet.')}</p>}
             {order.payments.map((p, i) => (
               <div key={i} className='mb-3 text-sm last:mb-0'>
                 <div className='flex items-center justify-between gap-2'>
                   <span>{t(METHODS[p.gateway] ?? p.gateway)} · {taka(p.amount)}</span>
-                  <Tag color={PAY_ROW[p.status]?.[1]}>{t(PAY_ROW[p.status]?.[0] ?? p.status)}</Tag>
+                  <Tag color={payRow(p)?.[1]}>{t(payRow(p)?.[0] ?? p.status)}</Tag>
                 </div>
-                {p.transaction_id && <p className='text-ink-muted'>{t('Transaction ID')}: <span className='font-mono'>{p.transaction_id}</span> · {p.sender_number}</p>}
+                {p.test && <Tag color='gold'>{t('Test payment, not real money')}</Tag>}
+                {p.transaction_id && <p className='text-ink-muted'>{t('Transaction ID')}: <span className='font-mono'>{p.transaction_id}</span>{p.sender_number && ` · ${p.sender_number}`}</p>}
+                {p.bank_id && <p className='text-ink-muted'>{p.via && `${p.via} · `}{t('Number in the SSLCommerz panel')}: <span className='select-all font-mono'>{p.bank_id}</span></p>}
+                {p.fee > 0 && <p className='text-xs text-ink-muted'>{t('SSLCommerz kept :amount as its charge.', { amount: taka(p.fee) })}</p>}
                 {p.verified_by && <p className='text-xs text-ink-muted'>{t('Checked by :name, :date', { name: p.verified_by, date: date(p.verified_at) })}</p>}
               </div>
             ))}
@@ -268,6 +314,8 @@ export default function OrderShow({ order, demoNumbers, ownOrder, canVerify }) {
       <ReasonModal open={modal === 'reject'} title={t('Payment not found')} okText={t('Cancel the order')} url={`${base}/payment/reject`}
         hint={t('The order is cancelled and the artworks go back on sale. Only do this after checking the statement carefully.')}
         onClose={() => setModal(null)} />
+      <ReasonModal open={modal === 'refuse'} title={t('Refuse this payment')} okText={t('Refuse and refund')} url={`${base}/payment/held/refuse`}
+        hint={t('The order is cancelled, the artworks go back on sale, and the money goes on the refund list.')} onClose={() => setModal(null)} />
       <ReasonModal open={modal === 'cancel'} title={t('Cancel order')} okText={t('Cancel the order')} url={`${base}/cancel`}
         hint={t('The artworks go back on sale.')} onClose={() => setModal(null)} />
       <CodeModal open={modal?.kind === 'code'} url={`${base}/shipments/${modal?.id}/delivered`} triesLeft={order.shipments.find((x) => x.id === modal?.id)?.code_tries_left ?? 0} onClose={() => setModal(null)} />

@@ -31,9 +31,10 @@ class NewOrderForStaff extends Notification implements ShouldQueue
 
         return (new MailMessage)
             ->subject(__('New order :number (:total)', ['number' => $o->number, 'total' => LocalNumber::taka($o->grand_total)]))
-            ->line($cod ? __('Cash on delivery: call the customer to confirm it.') : __('Paid by :wallet: check the payment in the statement.', [
+            ->line($cod ? __('Cash on delivery: call the customer to confirm it.') : ($o->payment_method === \App\Services\OnlinePayments::METHOD
+                ? __('Paid online. There is nothing to check; the artists have been told.') : __('Paid by :wallet: check the payment in the statement.', [
                 'wallet' => ['manual_bkash' => 'bKash', 'manual_nagad' => 'Nagad'][$o->payment_method] ?? $o->payment_method,
-            ]))
+            ])))
             ->action(__('Open the order'), route('admin.orders.show', $o->id));
     }
 }

@@ -27,6 +27,14 @@ class OrderMail
         Notification::send($staff, new NewOrderForStaff($order));
     }
 
+    /** Paid online (step 6.2): the order is placed and goes ahead at once, so nobody has to check anything. */
+    public function paidOnline(Order $order): void
+    {
+        $this->goingAhead($order, OrderUpdate::PAYMENT_RECEIVED);
+        $staff = User::permission(Permission::ManageOrders->value)->where('status', 'active')->whereKeyNot($order->user_id)->get();
+        Notification::send($staff, new NewOrderForStaff($order));
+    }
+
     /** The order goes ahead: the customer hears, and every artist gets their parcel to confirm. */
     public function goingAhead(Order $order, string $event): void
     {
