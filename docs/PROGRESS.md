@@ -99,7 +99,7 @@
 | # | ধাপ | অবস্থা | Commit |
 |---|---|---|---|
 | 6.1 | Legal page + CMS (banner, page, blog) | ✅ | `8d7ee6a` |
-| 6.2 | Payment gateway (SSLCommerz) | ✅ sandbox-এ চলছে; live key বাকি | |
+| 6.2 | Payment gateway (SSLCommerz) | ✅ sandbox-এ চলছে; live key বাকি | `9468e7d` |
 | 6.3 | Courier API (Steadfast/Pathao) স্বয়ংক্রিয় booking | ⏸️ merchant account দরকার | |
 | 6.4 | Security ও performance review | ✅ | `7de9721` |
 | 6.5 | Production server-এ deploy | ⏸️ domain/hosting দরকার | |
