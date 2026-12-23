@@ -21,6 +21,9 @@ class ReturnController extends Controller
 {
     public const TABS = ['open', 'cancelled', 'closed'];
 
+    /** What we paid to bring an artwork back. */
+    private const COURIER_COST = ['nullable', 'numeric', 'min:0', 'max:100000', 'decimal:0,2'];
+
     public function __construct(private ReturnDesk $desk) {}
 
     public function index(Request $request)
@@ -42,6 +45,7 @@ class ReturnController extends Controller
                 'line_total' => (float) $r->orderItem->line_total,
                 'amount' => $r->refund_amount !== null ? (float) $r->refund_amount : null,
                 'needs_return' => $r->needs_return,
+                'courier_cost' => $r->return_courier_cost !== null ? (float) $r->return_courier_cost : null,
                 'note' => $r->decision_note,
                 'to' => $r->maskedRefundTo(),
                 'reference' => $r->refunds->last()?->gateway_refund_id,
@@ -123,10 +127,19 @@ class ReturnController extends Controller
 
     public function received(Request $request, int $return)
     {
-        $data = $request->validate(['restock' => ['required', 'boolean']]);
-        $this->desk->received(ReturnRequest::findOrFail($return), $request->user(), (bool) $data['restock']);
+        $data = $request->validate(['restock' => ['required', 'boolean'], 'courier_cost' => self::COURIER_COST]);
+        $this->desk->received(ReturnRequest::findOrFail($return), $request->user(), (bool) $data['restock'],
+            isset($data['courier_cost']) ? (float) $data['courier_cost'] : null);
 
         return back()->with('success', __('Marked as back with us. Now send the refund.'));
+    }
+
+    public function courierCost(Request $request, int $return)
+    {
+        $data = $request->validate(['courier_cost' => self::COURIER_COST]);
+        $this->desk->courierCost(ReturnRequest::findOrFail($return), $request->user(), isset($data['courier_cost']) ? (float) $data['courier_cost'] : null);
+
+        return back()->with('success', __('Courier cost saved.'));
     }
 
     public function reject(Request $request, int $return)

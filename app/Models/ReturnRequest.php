@@ -31,6 +31,7 @@ class ReturnRequest extends Model implements HasMedia
         return [
             'status' => ReturnStatus::class,
             'refund_amount' => 'decimal:2',
+            'return_courier_cost' => 'decimal:2',
             'refund_to_number' => 'encrypted',
             'needs_return' => 'boolean',
             'resolved_at' => 'datetime',
@@ -40,7 +41,7 @@ class ReturnRequest extends Model implements HasMedia
 
     protected function activityAttributes(): array
     {
-        return ['status', 'reason', 'refund_amount', 'needs_return', 'decision_note', 'received_at', 'resolved_by'];
+        return ['status', 'reason', 'refund_amount', 'return_courier_cost', 'needs_return', 'decision_note', 'received_at', 'resolved_by'];
     }
 
     public function registerMediaCollections(): void

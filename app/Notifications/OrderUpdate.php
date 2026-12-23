@@ -53,7 +53,8 @@ class OrderUpdate extends Notification implements ShouldQueue
         return ['mail'];
     }
 
-    public function toMail(object $notifiable): MailMessage
+    /** The message without the PDF; the bell uses its subject and link. */
+    public function notice(object $notifiable): MailMessage
     {
         $order = $this->order->fresh(['items', 'shipments.artist']) ?? $this->order;
         $number = $order->number;
@@ -103,16 +104,24 @@ class OrderUpdate extends Notification implements ShouldQueue
                 ->when($order->payment_status->value === 'paid', fn ($m) => $m->line(__('We will send your money back; the team will contact you.'))),
         };
 
+        return $mail->action(__('See your order'), route('orders.show', $number));
+    }
+
+    public function toMail(object $notifiable): MailMessage
+    {
+        $mail = $this->notice($notifiable);
+        $order = $this->order->fresh() ?? $this->order;
+
         // Once the order goes ahead, the invoice comes with the email as a PDF (only ever to the order's own customer).
         if (in_array($this->event, [self::PAYMENT_RECEIVED, self::CONFIRMED], true) && (int) $notifiable->getKey() === (int) $order->user_id) {
             try {
-                $mail->attachData(\App\Services\Pdf::invoice($order, $notifiable), "invoice-{$number}.pdf", ['mime' => 'application/pdf']);
+                $mail->attachData(\App\Services\Pdf::invoice($order, $notifiable), "invoice-{$order->number}.pdf", ['mime' => 'application/pdf']);
             } catch (\Throwable $e) {
                 report($e); // the email still goes; the invoice is on the order page
             }
         }
 
-        return $mail->action(__('See your order'), route('orders.show', $number));
+        return $mail;
     }
 
     private function courierName(?string $courier): string

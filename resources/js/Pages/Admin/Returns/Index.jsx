@@ -132,11 +132,15 @@ function Decide({ r }) {
 
 function Received({ r }) {
   const { t } = useT()
-  const form = useForm({ restock: false })
+  const form = useForm({ restock: false, courier_cost: null })
   return (
     <form className='space-y-2' onSubmit={(e) => { e.preventDefault(); form.post(`/admin/returns/${r.id}/received`, { preserveScroll: true }) }}>
       <Checkbox checked={form.data.restock} onChange={(e) => form.setData('restock', e.target.checked)}>{t('It is in good condition: put it back on sale')}</Checkbox>
-      <InputError message={form.errors.return} />
+      <label className='block text-sm'>
+        {t('What we paid the courier to bring it back (you can add it later)')}
+        <InputNumber className='mt-1 block w-full max-w-[12rem]' min={0} max={100000} addonBefore='৳' value={form.data.courier_cost} onChange={(v) => form.setData('courier_cost', v)} />
+      </label>
+      <InputError message={form.errors.courier_cost || form.errors.return} />
       <div className='flex flex-wrap gap-2'>
         <Button type='primary' htmlType='submit' icon={<RollbackOutlined />} loading={form.processing}>{t('The artwork is back')}</Button>
         <Button danger onClick={() => {
@@ -144,6 +148,31 @@ function Received({ r }) {
           if (note) router.post(`/admin/returns/${r.id}/reject`, { note }, { preserveScroll: true })
         }}>{t('Turn down')}</Button>
       </div>
+    </form>
+  )
+}
+
+/** The return courier's bill: we pay it, and the reports take it off what we kept. */
+function CourierCost({ r }) {
+  const { t, taka } = useT()
+  const [open, setOpen] = useState(false)
+  const form = useForm({ courier_cost: r.courier_cost })
+  if (!open) {
+    return (
+      <p className='mt-2 text-sm'>
+        {r.courier_cost !== null ? t('Return courier: :amount (paid by us)', { amount: taka(r.courier_cost) }) : t('Return courier cost not entered yet')}{' '}
+        {!r.own && <Button size='small' type='link' className='!px-1' onClick={() => setOpen(true)}>{r.courier_cost !== null ? t('Change') : t('Add')}</Button>}
+      </p>
+    )
+  }
+  return (
+    <form className='mt-2 space-y-1' onSubmit={(e) => { e.preventDefault(); form.post(`/admin/returns/${r.id}/courier-cost`, { preserveScroll: true, onSuccess: () => setOpen(false) }) }}>
+      <div className='flex flex-wrap items-center gap-2'>
+        <InputNumber min={0} max={100000} addonBefore='৳' className='w-40' value={form.data.courier_cost} onChange={(v) => form.setData('courier_cost', v)} aria-label={t('Return courier cost')} />
+        <Button htmlType='submit' type='primary' loading={form.processing}>{t('Save')}</Button>
+        <Button onClick={() => setOpen(false)}>{t('Back')}</Button>
+      </div>
+      <InputError message={form.errors.courier_cost || form.errors.return} />
     </form>
   )
 }
@@ -176,6 +205,7 @@ function ReturnCard({ r, canRefund }) {
       {r.amount !== null && <p className='mt-2 text-sm'>{t('Refund: :amount', { amount: taka(r.amount) })}{r.status === 'approved' && ` · ${t('Waiting for the artwork to come back')}`}</p>}
       {r.note && <p className='mt-1 text-sm text-ink-muted'>{t('Note: :note', { note: r.note })}</p>}
       {r.reference && <p className='mt-1 text-sm'>{t('Transaction ID: :reference', { reference: r.reference })}</p>}
+      {r.received_at && ['received', 'refunded'].includes(r.status) && <CourierCost r={r} />}
       {r.own ? (
         ['requested', 'approved', 'received'].includes(r.status) && <Alert className='mt-3' type='info' showIcon message={t('This is your own order. Ask another team member to handle it.')} />
       ) : (

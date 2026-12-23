@@ -166,6 +166,8 @@ Route::middleware(['auth', 'verified', 'artist'])->prefix('artist')->name('artis
         Route::post('/{artwork}/submit', 'submit')->whereNumber('artwork')->middleware('throttle:10,1,artist-artwork-status')->name('submit');
         Route::post('/{artwork}/withdraw', 'withdraw')->whereNumber('artwork')->middleware('throttle:10,1,artist-artwork-status')->name('withdraw');
         Route::post('/{artwork}/archive', 'archive')->whereNumber('artwork')->middleware('throttle:10,1,artist-artwork-status')->name('archive');
+        Route::post('/{artwork}/sold-elsewhere', 'soldElsewhere')->whereNumber('artwork')->middleware('throttle:10,1,artist-artwork-status')->name('sold-elsewhere');
+        Route::delete('/{artwork}/sold-elsewhere', 'notSoldElsewhere')->whereNumber('artwork')->middleware('throttle:10,1,artist-artwork-status')->name('not-sold-elsewhere');
         Route::post('/{artwork}/restore', 'restore')->whereNumber('artwork')->middleware('throttle:10,1,artist-artwork-status')->name('restore');
     });
 
@@ -210,6 +212,7 @@ Route::middleware(['auth', 'verified', 'artist'])->prefix('artist')->name('artis
         ->prefix('orders')->name('orders.')->group(function () {
             Route::get('/', 'index')->name('index');
             Route::get('/{shipment}', 'show')->whereNumber('shipment')->name('show');
+            Route::get('/{shipment}/slip.pdf', 'slip')->whereNumber('shipment')->middleware('throttle:10,1,artist-slip')->name('slip');
             Route::get('/{shipment}/photos/{media}', 'photo')->whereNumber(['shipment', 'media'])->middleware('throttle:120,1,artist-parcel-photo')->name('photo');
             Route::middleware('throttle:30,1,artist-parcel')->group(function () {
                 Route::post('/{shipment}/confirm', 'confirm')->whereNumber('shipment')->name('confirm');
@@ -388,6 +391,7 @@ Route::middleware(['auth', 'admin'])->group(function () {
             Route::middleware('throttle:30,1,admin-return')->group(function () {
                 Route::post('/{return}/approve', 'approve')->whereNumber('return')->name('approve');
                 Route::post('/{return}/received', 'received')->whereNumber('return')->name('received');
+                Route::post('/{return}/courier-cost', 'courierCost')->whereNumber('return')->name('courier-cost');
                 Route::post('/{return}/reject', 'reject')->whereNumber('return')->name('reject');
             });
             Route::middleware('permission:' . Permission::ManagePayouts->value)->group(function () {
@@ -549,6 +553,12 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('/checkout/coupon', [CheckoutController::class, 'applyCoupon'])->middleware('throttle:10,1,checkout-coupon')->name('checkout.coupon');
     Route::delete('/checkout/coupon', [CheckoutController::class, 'removeCoupon'])->middleware('throttle:20,1,checkout-coupon-remove')->name('checkout.coupon.remove');
     Route::get('/orders/{number}', [CheckoutController::class, 'order'])->where('number', 'ART-\d{4}-\d{5,}')->name('orders.show');
+    // The bell: notices for the signed-in member.
+    Route::controller(\App\Http\Controllers\NoticeController::class)->prefix('notifications')->name('notices.')->group(function () {
+        Route::get('/', 'index')->name('index');
+        Route::post('/read-all', 'readAll')->middleware('throttle:20,1,notices-read')->name('read-all');
+        Route::post('/{notice}/open', 'open')->whereUuid('notice')->middleware('throttle:60,1,notice-open')->name('open');
+    });
     // The customer's own orders (step 3.6).
     Route::get('/orders', [CustomerOrderController::class, 'index'])->name('orders.index');
     Route::get('/orders/{number}/invoice', [CustomerOrderController::class, 'invoice'])->where('number', 'ART-\d{4}-\d{5,}')

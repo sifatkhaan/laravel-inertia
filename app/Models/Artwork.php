@@ -30,7 +30,7 @@ class Artwork extends Model implements HasMedia
     /** Fields whose changes are written to the activity log. */
     protected function activityAttributes(): array
     {
-        return ['title', 'title_bn', 'status', 'category_id', 'artist_profile_id', 'published_at', 'deleted_at'];
+        return ['title', 'title_bn', 'status', 'category_id', 'artist_profile_id', 'published_at', 'sold_elsewhere_at', 'deleted_at'];
     }
 
     /**
@@ -56,7 +56,7 @@ class Artwork extends Model implements HasMedia
     public const SURFACES = ['paper', 'canvas', 'board', 'wood', 'metal', 'other'];
 
     // Status, review and counters only ever change through server code, never from a form.
-    protected $guarded = ['id', 'status', 'reviewed_by', 'reviewed_at', 'published_at', 'rating_avg',
+    protected $guarded = ['id', 'status', 'reviewed_by', 'reviewed_at', 'published_at', 'sold_elsewhere_at', 'rating_avg',
         'rating_count', 'views_count', 'sold_count', 'rejection_reason', 'submitted_at', 'perceptual_hash'];
 
     protected function casts(): array
@@ -74,6 +74,7 @@ class Artwork extends Model implements HasMedia
             'has_3d' => 'boolean',
             'reviewed_at' => 'datetime',
             'published_at' => 'datetime',
+            'sold_elsewhere_at' => 'datetime',
             'submitted_at' => 'datetime',
         ];
     }

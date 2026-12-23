@@ -70,8 +70,7 @@ class OrderController extends Controller
         $s = $this->parcel($request, $shipment);
         $s->load(['order', 'items.variant.artwork.media', 'items.returns', 'statusHistory']);
         $address = $s->order->shipping_address;
-        $showAddress = in_array($s->status, [ShipmentStatus::Confirmed, ShipmentStatus::Packed, ShipmentStatus::PickedUp,
-            ShipmentStatus::InTransit, ShipmentStatus::OutForDelivery, ShipmentStatus::DeliveryFailed], true);
+        $showAddress = self::showsAddress($s);
 
         return inertia('ArtistPanel/Orders/Show', [
             'parcel' => [
@@ -88,9 +87,8 @@ class OrderController extends Controller
                 'consignment_id' => $s->consignment_id,
                 'declared_value' => (float) $s->declared_value,
                 'cod' => $s->order->payment_method === 'cod',
-                // The courier collects this parcel's share: its pieces plus its delivery and packaging charge.
-                'cod_amount' => $s->order->payment_method === 'cod'
-                    ? round((float) $s->items->sum('line_total') + (float) $s->shipping_fee + (float) $s->packaging_fee, 2) : null,
+                // The courier collects this parcel's share.
+                'cod_amount' => $s->codAmount(),
                 'note' => $s->order->note,
                 'cancel_reason' => $s->cancel_reason,
                 'district' => Bangladesh::districtName($address['district'] ?? null),
@@ -116,6 +114,27 @@ class OrderController extends Controller
             'maxPhotos' => Fulfilment::MAX_PHOTOS,
             'conditionPhotos' => ['min' => Fulfilment::MIN_CONDITION_PHOTOS, 'max' => Fulfilment::MAX_CONDITION_PHOTOS],
             'securedMin' => DeliveryTier::securedMin(),
+        ]);
+    }
+
+    /** Confirmed and not yet delivered: only then the artist needs the customer's name, phone and address. */
+    private static function showsAddress(Shipment $s): bool
+    {
+        return in_array($s->status, [ShipmentStatus::Confirmed, ShipmentStatus::Packed, ShipmentStatus::PickedUp,
+            ShipmentStatus::InTransit, ShipmentStatus::OutForDelivery, ShipmentStatus::DeliveryFailed], true);
+    }
+
+    /** Label and packing list to print. */
+    public function slip(Request $request, int $shipment)
+    {
+        $s = $this->parcel($request, $shipment);
+        abort_unless(self::showsAddress($s), 404);
+
+        return response(\App\Services\Pdf::packingSlip($s), 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => 'attachment; filename="packing-slip-' . $s->order->number . '.pdf"',
+            'Cache-Control' => 'private, no-store',
+            'X-Robots-Tag' => 'noindex, nofollow',
         ]);
     }
 

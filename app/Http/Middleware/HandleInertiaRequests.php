@@ -55,6 +55,8 @@ class HandleInertiaRequests extends Middleware
             'saved' => fn () => $request->user()?->wishlist()->pluck('artworks.id') ?? [],
             // Conversations with a message not read yet (step 3.9), for the menus.
             'unreadMessages' => fn () => $request->user() ? \App\Services\Messenger::unreadCount($request->user()) : 0,
+            // Notices not read yet, for the bell.
+            'noticeCount' => fn () => $request->user()?->unreadNotifications()->count() ?? 0,
             // What waits for an approved artist in their dashboard: unread messages, offers and viewing requests
             // to answer. Shown on the shop's menu too, with links to the dashboard pages (not the customer ones).
             'artistAlerts' => fn () => $this->artistAlerts($request),

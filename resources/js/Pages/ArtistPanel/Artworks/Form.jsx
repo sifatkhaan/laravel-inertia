@@ -788,6 +788,22 @@ export default function ArtworkForm({ artwork, categories, materials, styles = [
           {artwork.status === 'archived' && (
             <Button loading={busy} onClick={() => action('restore')}>{t('Put back on sale')}</Button>
           )}
+          {artwork.can_mark_sold && (
+            <div className='mt-5 border-t border-paper-200 pt-4'>
+              <h2 className='font-semibold'>{t('Sold it somewhere else?')}</h2>
+              <p className='mt-1 text-sm text-ink-muted'>{t('If the original was sold outside this site, tell us right away, so nobody here orders a piece that is gone. Prints stay on sale.')}</p>
+              <Button className='mt-3' variant='outline' loading={busy} onClick={() => action('sold-elsewhere', t('Mark the original as sold elsewhere? Buyers will see it as sold, and open offers on it end.'))}>{t('It was sold elsewhere')}</Button>
+            </div>
+          )}
+          {artwork.sold_elsewhere && (
+            <div className='mt-5 border-t border-paper-200 pt-4'>
+              <p className='text-sm'>{t('You marked the original as sold elsewhere. Buyers see it as sold.')}</p>
+              <Button className='mt-3' variant='outline' loading={busy}
+                onClick={() => window.confirm(t('Is the original still with you? It can be bought here again.')) && router.delete(`/artist/artworks/${artwork.id}/sold-elsewhere`, { preserveScroll: true })}>
+                {t('It is not sold after all')}
+              </Button>
+            </div>
+          )}
           {canDelete && (
             <div className={artwork.editable ? 'mt-6 border-t border-paper-200 pt-4' : 'mt-4'}>
               <button type='button' onClick={destroy} className='inline-flex items-center gap-2 text-sm font-medium text-danger-text hover:underline'>

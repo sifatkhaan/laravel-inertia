@@ -29,6 +29,8 @@ class AppServiceProvider extends ServiceProvider
         // Listeners are registered here (event discovery is off in bootstrap/app.php).
         // Demo and test accounts (".test" addresses): mail is saved to a file, never sent.
         Event::listen(MessageSending::class, KeepTestDomainMail::class);
+        // Emails to members also show under the bell on the site.
+        Event::listen(\Illuminate\Notifications\Events\NotificationSending::class, \App\Listeners\KeepSiteNotice::class);
         Event::listen(Login::class, [RecordSecurityActivity::class, 'login']);
         Event::listen(Logout::class, [RecordSecurityActivity::class, 'logout']);
         Event::listen(Failed::class, [RecordSecurityActivity::class, 'failed']);

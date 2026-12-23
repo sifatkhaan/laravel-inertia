@@ -81,11 +81,12 @@ export default function Reports({ from, to, maxDays, platform: p, artists }) {
         {stat('Commission earned', taka(p.commission), p.commission_back ? t(':amount given back on refunds', { amount: taka(p.commission_back) }) : null)}
         {stat('Coupon discounts', taka(p.discounts), t('paid by us, not the artist'))}
         {stat('Refunds paid', taka(p.refunds), t(':count refunds', { count: n(p.refunds_count) }))}
+        {stat('Return courier cost', taka(p.return_courier ?? 0), t('paid by us when an artwork comes back'))}
         {stat('Sent to artists', taka(p.payouts), t(':count withdrawals', { count: n(p.payouts_count) }))}
       </div>
       <Card size='small' className='mb-6 border-sage-600'>
         <Statistic title={t('What we kept')} value={taka(p.net)} />
-        <div className='mt-1 text-xs text-ink-muted'>{t('Commission earned (with commission on kept advances), less commission given back, plus registration fees, less coupon discounts. Delivery charges are not counted.')}</div>
+        <div className='mt-1 text-xs text-ink-muted'>{t('Commission earned (with commission on kept advances), less commission given back, plus registration fees, less coupon discounts and return courier costs. Delivery charges are not counted.')}</div>
       </Card>
 
       <div className='mb-2 flex flex-wrap items-center justify-between gap-2'>

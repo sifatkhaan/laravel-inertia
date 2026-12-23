@@ -74,6 +74,23 @@ class Shipment extends Model implements HasMedia
         return $this->hasMany(OrderItem::class);
     }
 
+    /**
+     * What the courier collects for this parcel (null when it is already paid): its artworks and gift wrap less their
+     * share of a coupon, its delivery, packing and insurance, less an advance already paid on a piece in it.
+     */
+    public function codAmount(): ?float
+    {
+        if ($this->order->payment_method !== 'cod') {
+            return null;
+        }
+        $advance = (float) $this->order->deposit_total <= 0 ? 0.0 : (float) CommissionRequest::where('user_id', $this->order->user_id)
+            ->where('deposit_outcome', CommissionRequest::DEPOSIT_APPLIED)
+            ->whereIn('artwork_id', ArtworkVariant::whereIn('id', $this->items()->select('artwork_variant_id'))->select('artwork_id'))
+            ->sum('deposit_amount');
+
+        return max(0, round(\App\Services\ReturnDesk::parcelTotal($this) - $advance, 2));
+    }
+
     public function statusHistory(): MorphMany
     {
         return $this->morphMany(OrderStatusHistory::class, 'statusable');

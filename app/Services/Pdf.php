@@ -49,6 +49,19 @@ class Pdf
         return $pdf->Output('', Destination::STRING_RETURN);
     }
 
+    /** The label and packing list for one artist's parcel. Shows the customer's address: only once the artist has confirmed it. */
+    public static function packingSlip(\App\Models\Shipment $shipment): string
+    {
+        $shipment->loadMissing(['order', 'artist', 'items.variant.artwork']);
+        $address = $shipment->order->shipping_address;
+
+        return self::make(view('pdf.packing-slip', [
+            'shipment' => $shipment,
+            'address' => $address + ['district_name' => \App\Support\Bangladesh::districtName($address['district'] ?? null)],
+            'codAmount' => $shipment->codAmount(),
+        ])->render(), __('Packing slip') . ' ' . $shipment->order->number);
+    }
+
     /** An order's invoice, for its own customer. */
     public static function invoice(\App\Models\Order $order, \App\Models\User $customer): string
     {

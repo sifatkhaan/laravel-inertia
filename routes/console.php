@@ -60,6 +60,13 @@ Artisan::command('mail:test {to : Address to send the test mail to}', function (
     return 0;
 })->purpose('Send a test mail to check the mail settings');
 
+// Notices under the bell older than 90 days.
+Artisan::command('notices:prune', function () {
+    $days = \App\Http\Controllers\NoticeController::KEEP_DAYS;
+    $this->info(\Illuminate\Notifications\DatabaseNotification::where('created_at', '<', now()->subDays($days))->delete() . ' notice(s) removed.');
+})->purpose('Remove old notices');
+Schedule::command('notices:prune')->daily();
+
 // Parcels an artist didn't confirm in time are cancelled and go back on sale (step 3.5).
 Schedule::command('shipments:expire')->hourly();
 

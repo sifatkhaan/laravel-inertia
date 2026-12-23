@@ -6,6 +6,7 @@ use App\Enums\ArtworkStatus;
 use App\Http\Controllers\Controller;
 use App\Models\ArtistProfile;
 use App\Models\Artwork;
+use App\Models\ArtworkVariant;
 use App\Models\Category;
 use App\Models\Material;
 use App\Models\Tag;
@@ -14,6 +15,7 @@ use App\Services\ArtworkImages;
 use App\Services\ArtworkModels;
 use App\Services\ArtworkVideos;
 use App\Services\Commission;
+use App\Services\OfferDesk;
 use Closure;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
@@ -117,6 +119,8 @@ class ArtworkController extends Controller
                 'editable' => $artwork->isEditableByArtist(),
                 'price_editable' => $artwork->priceEditableByArtist(),
                 'can_delete' => $this->deletable($artwork),
+                'sold_elsewhere' => $artwork->sold_elsewhere_at !== null,
+                'can_mark_sold' => self::canMarkSold($artwork, $artwork->mainVariant),
                 'reason' => in_array($artwork->status, [ArtworkStatus::ChangesRequested, ArtworkStatus::Rejected], true)
                     ? $artwork->rejection_reason : null,
                 'submitted_at' => $artwork->submitted_at?->toIso8601String(),
@@ -371,6 +375,49 @@ class ArtworkController extends Controller
         return back()->with('success', __('Back on sale.'));
     }
 
+    /**
+     * The original was sold outside the site: it shows as sold, so nobody orders a piece that is gone.
+     * Prints of it stay on sale. A piece in an order here, or made for one customer, can't be marked.
+     */
+    public function soldElsewhere(Request $request, int $artwork)
+    {
+        $artist = $this->artist($request);
+        $id = $this->find($artist, $artwork)->id;
+
+        DB::transaction(function () use ($artist, $id) {
+            $artwork = $this->lock($artist, $id);
+            $original = $artwork->variants()->where('type', 'original')->lockForUpdate()->first();
+            abort_unless(self::canMarkSold($artwork, $original), 409, __('This artwork changed while you were editing. Please reload the page.'));
+            $original->update(['stock' => 0]);
+            $artwork->forceFill(['sold_elsewhere_at' => now()])->save();
+            OfferDesk::closeFor($original);
+        });
+
+        return back()->with('success', __('Marked as sold elsewhere. Buyers now see it as sold.'));
+    }
+
+    /** Marked by mistake, or the outside sale fell through. */
+    public function notSoldElsewhere(Request $request, int $artwork)
+    {
+        $artist = $this->artist($request);
+        $id = $this->find($artist, $artwork)->id;
+
+        DB::transaction(function () use ($artist, $id) {
+            $artwork = $this->lock($artist, $id);
+            abort_unless($artwork->sold_elsewhere_at !== null, 409, __('This artwork changed while you were editing. Please reload the page.'));
+            $artwork->variants()->where('type', 'original')->lockForUpdate()->firstOrFail()->update(['stock' => 1]);
+            $artwork->forceFill(['sold_elsewhere_at' => null])->save();
+        });
+
+        return back()->with('success', __('The original can be bought again.'));
+    }
+
+    private static function canMarkSold(Artwork $artwork, ?ArtworkVariant $original): bool
+    {
+        return in_array($artwork->status, [ArtworkStatus::Approved, ArtworkStatus::Archived], true) && $artwork->reviewed_at !== null
+            && $artwork->sold_elsewhere_at === null && !$artwork->isReserved() && $original !== null && $original->stock > 0;
+    }
+
     /** Drafts never sent, and rejected work, can be removed. Their photos are deleted with them. */
     public function destroy(Request $request, int $artwork)
     {
@@ -586,6 +633,7 @@ class ArtworkController extends Controller
             'reason' => in_array($artwork->status, [ArtworkStatus::ChangesRequested, ArtworkStatus::Rejected], true) ? $artwork->rejection_reason : null,
             'updated_at' => $artwork->updated_at?->toIso8601String(),
             'can_delete' => $this->deletable($artwork),
+            'sold_elsewhere' => $artwork->sold_elsewhere_at !== null,
         ];
     }
 

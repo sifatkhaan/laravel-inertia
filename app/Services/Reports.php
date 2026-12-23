@@ -83,6 +83,8 @@ class Reports
                 }
             });
 
+        // Bringing returned artworks back is on us.
+        $returnCourier = round((float) \App\Models\ReturnRequest::whereBetween('received_at', [$from, $to])->sum('return_courier_cost'), 2);
         $discounts = round((float) (clone $kept)->sum('discount_total'), 2);
         $fees = $received((new ArtistRegistration)->getMorphClass());
         $payouts = Payout::where('status', PayoutStatus::Paid->value)->whereBetween('processed_at', [$from, $to]);
@@ -109,8 +111,9 @@ class Reports
             'refunds_count' => (clone $refunds)->count(),
             'payouts' => round((float) (clone $payouts)->sum('amount'), 2),
             'payouts_count' => (clone $payouts)->count(),
+            'return_courier' => $returnCourier,
             'coupon_back' => round($couponBack, 2),
-            'net' => round($commission + $advanceCommission - $commissionBack + $couponBack + $fees - $discounts, 2),
+            'net' => round($commission + $advanceCommission - $commissionBack + $couponBack + $fees - $discounts - $returnCourier, 2),
         ];
     }
 
@@ -232,11 +235,12 @@ class Reports
                     self::time($r->processed_at), $payable instanceof Order ? $payable->number : '',
                     $r->returnRequest?->orderItem?->title ?? '', $r->return_id ? 'return' : 'cancelled',
                     (float) $r->amount, (string) $r->gateway_refund_id,
+                    $r->returnRequest?->return_courier_cost !== null ? (float) $r->returnRequest->return_courier_cost : '',
                 ];
             }
         };
 
-        return self::csv('refunds', $from, $to, ['Refunded on', 'Order', 'Artwork', 'Why', 'Amount', 'Transaction ID'], $rows);
+        return self::csv('refunds', $from, $to, ['Refunded on', 'Order', 'Artwork', 'Why', 'Amount', 'Transaction ID', 'Return courier cost'], $rows);
     }
 
     /**

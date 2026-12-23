@@ -230,13 +230,22 @@ class ReturnDesk
     }
 
     /** The artwork is back. Original pieces can go back on sale if they are in good condition. */
-    public function received(ReturnRequest $return, User $by, bool $restock): void
+    public function received(ReturnRequest $return, User $by, bool $restock, ?float $courierCost = null): void
     {
-        $this->settle($return, $by, [ReturnStatus::Approved], function (ReturnRequest $r) use ($restock) {
-            $r->update(['status' => ReturnStatus::Received, 'received_at' => now()]);
+        $this->settle($return, $by, [ReturnStatus::Approved], function (ReturnRequest $r) use ($restock, $courierCost) {
+            $r->update(['status' => ReturnStatus::Received, 'received_at' => now(), 'return_courier_cost' => $courierCost]);
             if ($restock) {
                 Fulfilment::restock([$r->orderItem]);
             }
+        });
+    }
+
+    /** What we paid the courier to bring it back (we bear it). The bill may come late, so it can be set after the refund too. */
+    public function courierCost(ReturnRequest $return, User $by, ?float $cost): void
+    {
+        $this->settle($return, $by, [ReturnStatus::Received, ReturnStatus::Refunded], function (ReturnRequest $r) use ($cost) {
+            abort_unless($r->received_at !== null, 404); // nothing came back
+            $r->update(['return_courier_cost' => $cost]);
         });
     }
 

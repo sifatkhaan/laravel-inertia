@@ -66,6 +66,7 @@ export default function ArtworksIndex({ artworks, tab, counts }) {
                   <div className='flex flex-wrap items-center gap-2'>
                     <Link href={`/artist/artworks/${artwork.id}/edit`} className='truncate font-semibold text-ink hover:underline'>{artwork.title}</Link>
                     <Badge tone={status.tone}>{t(status.label)}</Badge>
+                    {artwork.sold_elsewhere && <Badge tone='clay'>{t('Sold elsewhere')}</Badge>}
                   </div>
                   {artwork.price !== null && (
                     <p className='mt-1 text-sm'>

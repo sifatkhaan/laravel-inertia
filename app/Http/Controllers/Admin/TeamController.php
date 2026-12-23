@@ -58,6 +58,8 @@ class TeamController extends Controller
             if (!$user->hasRole(Role::Customer->value)) {
                 $user->assignRole(Role::Customer->value);
             }
+            // Their notices about the team's work go with the access.
+            $user->notifications()->where('data->url', 'like', '/admin%')->delete();
             $user->notify(new TeamAccessChanged(false));
         });
 

@@ -73,6 +73,7 @@ class AccountErasure
             DB::table($table)->where('user_id', $id)->when($table === 'offers', fn ($q) => $q->whereNull('order_id'))->delete();
         }
         ContactMessage::where('user_id', $id)->delete();
+        $user->notifications()->delete();
         // The artist keeps the conversation, but without the phone numbers and links that were hidden in it.
         DB::table('messages')->where('sender_id', $id)->update(['body' => DB::raw('masked_body')]);
         DB::table('commission_requests')->where('user_id', $id)->update(['brief' => '—']);

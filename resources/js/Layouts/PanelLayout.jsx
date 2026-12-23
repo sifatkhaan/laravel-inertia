@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react'
-import { HomeOutlined, LogoutOutlined, MenuFoldOutlined, MenuOutlined, MenuUnfoldOutlined } from '@ant-design/icons';
+import { BellOutlined, HomeOutlined, LogoutOutlined, MenuFoldOutlined, MenuOutlined, MenuUnfoldOutlined } from '@ant-design/icons';
 import { Link, router, usePage } from '@inertiajs/react';
-import { Avatar, Button, Drawer, Dropdown, Grid, Layout, Menu } from 'antd';
+import { Avatar, Badge, Button, Drawer, Dropdown, Grid, Layout, Menu } from 'antd';
 import { useT } from '../lib/i18n';
 import tokens from '../lib/design-tokens.json';
 import { LanguageSwitch } from './Layout';
@@ -21,11 +21,11 @@ function Brand({ href, label, short = false }) {
  * `items` are antd menu items whose keys are URL prefixes; `selectedKey` is the open one.
  */
 export default function PanelLayout({ homeHref, label, items, selectedKey, userMenuItems = [], children }) {
-  const { auth } = usePage().props
+  const { auth, noticeCount: notices = 0 } = usePage().props
   const { url } = usePage()
   const [collapsed, setCollapsed] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
-  const { t } = useT()
+  const { t, n } = useT()
   // Below "lg" (992px: phones and tablets) the menu slides in from the side instead of taking up room.
   const screens = Grid.useBreakpoint()
   const isMobile = screens.lg === false
@@ -88,6 +88,10 @@ export default function PanelLayout({ homeHref, label, items, selectedKey, userM
           )}
           <div className='flex min-w-0 items-center gap-1 sm:gap-2'>
             <LanguageSwitch />
+            <Link href='/notifications' aria-label={notices ? t('Notifications, :count new', { count: n(notices) }) : t('Notifications')} title={t('Notifications')}
+              className='flex h-9 w-9 items-center justify-center rounded hover:bg-paper-200'>
+              <Badge count={notices > 0 ? n(Math.min(notices, 99)) : 0} size='small'><BellOutlined className='text-lg' /></Badge>
+            </Link>
             <Dropdown menu={userMenu} placement="bottomRight" trigger={['click']}>
               <Button type="text" className='min-w-0' aria-label={auth?.user?.name}>
                 <Avatar className='bg-sage-600 sm:mr-2' size="small">

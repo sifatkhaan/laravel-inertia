@@ -1,7 +1,7 @@
 import { Link, router, usePage } from '@inertiajs/react'
 import { Drawer, Dropdown } from 'antd';
 import { useState } from 'react'
-import { FiCalendar, FiChevronDown, FiEdit3, FiHelpCircle, FiGlobe, FiHeart, FiMapPin, FiMenu, FiMessageCircle, FiPackage, FiShoppingBag, FiTag, FiUser, FiX } from 'react-icons/fi';
+import { FiBell, FiCalendar, FiChevronDown, FiEdit3, FiHelpCircle, FiGlobe, FiHeart, FiMapPin, FiMenu, FiMessageCircle, FiPackage, FiShoppingBag, FiTag, FiUser, FiX } from 'react-icons/fi';
 import { can, PERMISSIONS } from '../lib/permissions'
 import { switchLocale, useT } from '../lib/i18n';
 import { collectionUrl } from '../lib/collections';
@@ -34,7 +34,7 @@ export function LanguageSwitch({ className = '' }) {
 
 export default function Layout({ children }) {
   const [menuOpen, setMenuOpen] = useState(false);
-  const { props: { categories = [], sitePages = [], auth, errors, flash, cartCount = 0, unreadMessages: unread = 0, artistAlerts }, url } = usePage()
+  const { props: { categories = [], sitePages = [], auth, errors, flash, cartCount = 0, noticeCount: notices = 0, unreadMessages: unread = 0, artistAlerts }, url } = usePage()
   const { t, n } = useT()
   const user = auth?.user
   const isAdmin = can(user, PERMISSIONS.ACCESS_ADMIN_PANEL)
@@ -71,6 +71,14 @@ export default function Layout({ children }) {
           {n(Math.min(cartCount, 99))}
         </span>
       )}
+    </Link>
+  )
+
+  const bell = user && (
+    <Link href='/notifications' aria-label={notices ? t('Notifications, :count new', { count: n(notices) }) : t('Notifications')} title={t('Notifications')}
+      className='relative rounded p-2 text-xl text-ink-muted hover:bg-paper-200 hover:text-ink'>
+      <FiBell aria-hidden />
+      {notices > 0 && <span aria-hidden className='absolute -right-0.5 -top-0.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-clay-600 px-1 text-xs font-semibold text-white'>{n(Math.min(notices, 99))}</span>}
     </Link>
   )
 
@@ -162,6 +170,7 @@ export default function Layout({ children }) {
           <SearchBox className='hidden min-w-0 flex-1 md:block lg:mx-auto lg:max-w-2xl' />
           <div className='ml-auto flex shrink-0 items-center md:ml-0'>
             <LanguageSwitch className='!px-2' />
+            {bell}
             {cartButton}
             <div className='hidden items-center lg:flex'>{desktopAccount}</div>
             <button type="button" onClick={() => setMenuOpen(true)} className='rounded p-2 text-2xl text-ink lg:hidden' aria-label={t('Open menu')}>

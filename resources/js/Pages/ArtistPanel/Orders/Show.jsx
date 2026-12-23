@@ -1,6 +1,6 @@
 import { Head, Link, useForm } from '@inertiajs/react'
 import { useEffect, useState } from 'react'
-import { FiAlertTriangle, FiArrowLeft, FiCamera, FiCheck, FiClock, FiKey, FiPackage, FiShield, FiTruck, FiX } from 'react-icons/fi'
+import { FiAlertTriangle, FiArrowLeft, FiCamera, FiCheck, FiClock, FiKey, FiPackage, FiPrinter, FiShield, FiTruck, FiX } from 'react-icons/fi'
 import Alert from '../../../components/ui/Alert'
 import Badge from '../../../components/ui/Badge'
 import Button from '../../../components/ui/Button'
@@ -355,6 +355,11 @@ export default function ArtistOrder({ parcel, suggestedCourier, maxPhotos, condi
           </p>
         )}
         {parcel.cod && a && <p className='mt-2 rounded bg-warning-bg p-2 text-sm text-warning-text'>{t('Cash on delivery: book it so the courier collects :amount from the customer.', { amount: taka(parcel.cod_amount) })}</p>}
+        {a && ['confirmed', 'packed'].includes(parcel.status) && (
+          <a href={`/artist/orders/${parcel.id}/slip.pdf`} className='mt-3 inline-flex items-center gap-2 rounded border border-paper-400 px-3 py-2 text-sm font-medium hover:border-sage-600'>
+            <FiPrinter aria-hidden /> {t('Download the packing slip (PDF)')}
+          </a>
+        )}
         {parcel.note && <p className='mt-2 rounded bg-paper-100 p-2 text-sm'>{t('Customer note')}: {parcel.note}</p>}
       </Card>
 

@@ -197,6 +197,16 @@ class OfferDesk
         return Offer::whereIn('status', Offer::OPEN)->where('expires_at', '<=', now())->update(['status' => Offer::EXPIRED]);
     }
 
+    /** The piece is gone: its open offers end, and each customer hears. Call inside the change that took it off sale. */
+    public static function closeFor(ArtworkVariant $variant): void
+    {
+        Offer::where('artwork_variant_id', $variant->id)->whereIn('status', Offer::OPEN)->where('expires_at', '>', now())->lockForUpdate()->with('user')->get()
+            ->each(function (Offer $o) {
+                $o->update(['status' => Offer::REJECTED]);
+                $o->user?->notify(new DealUpdate(DealUpdate::OFFER_REJECTED, $o));
+            });
+    }
+
     private function answerCounter(Offer $offer, User $customer, callable $change): void
     {
         DB::transaction(function () use ($offer, $customer, $change) {
