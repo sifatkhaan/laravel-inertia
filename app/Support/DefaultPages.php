@@ -30,7 +30,8 @@ These terms apply to everyone who uses {site}. By using the site or placing an o
 
 ## 3. Buying
 - Prices are in Bangladeshi Taka and include the artwork; delivery is shown before you pay.
-- An order is placed when you confirm it. Payment by bKash or Nagad is checked by our team; cash on delivery is allowed up to {cod_max}.
+- An order is placed when you confirm it. You can pay online (card, bKash, Nagad or bank), by bKash or Nagad Send Money to our number, or by cash on delivery up to {cod_max}. Online payments are taken by SSLCommerz on its secure page. Our team checks Send Money payments.
+- For online payment, we hold the artwork for you for 45 minutes. If the payment has not arrived by then, the order is cancelled. If money arrives after that, we return all of it. Our team may check a payment before the order goes ahead, for safety.
 - An artwork is held for you once ordered. If the artist cannot send it, the order is cancelled and any payment is returned.
 - **Delivery time:** within 5 days of confirmation inside the same city, and within 10 days elsewhere in Bangladesh. A piece made for you on request takes the time agreed with the artist. If we miss the deadline you may cancel and get all your money back.
 
@@ -69,7 +70,8 @@ MD,
 
 ## ৩. কেনা
 - দাম টাকায়, শিল্পকর্মসহ; delivery চার্জ টাকা দেওয়ার আগে দেখানো হয়।
-- আপনি নিশ্চিত করলে অর্ডার হয়। bKash বা Nagad-এর টাকা আমাদের দল যাচাই করে; ক্যাশ অন ডেলিভারি {cod_max} পর্যন্ত চলে।
+- আপনি নিশ্চিত করলে অর্ডার হয়। টাকা দিতে পারেন অনলাইনে (card, bKash, Nagad বা bank), আমাদের নম্বরে bKash বা Nagad-এ Send Money করে, অথবা {cod_max} পর্যন্ত ক্যাশ অন ডেলিভারিতে। অনলাইনে টাকা নেয় SSLCommerz, তাদের নিরাপদ পাতায়। Send Money করলে আমাদের দল মিলিয়ে দেখে।
+- অনলাইনে টাকা দেওয়ার জন্য শিল্পকর্ম ৪৫ মিনিট আপনার জন্য রাখা হয়। এর মধ্যে টাকা না এলে অর্ডার বাতিল হয়। বাতিলের পর টাকা এলে পুরোটা ফেরত দিই। নিরাপত্তার জন্য কোনো payment আমাদের দল আগে যাচাই করতে পারে।
 - অর্ডার হলে শিল্পকর্মটা আপনার জন্য রাখা হয়। শিল্পী পাঠাতে না পারলে অর্ডার বাতিল হয় আর টাকা ফেরত দেওয়া হয়।
 - **Delivery-র সময়:** অর্ডার নিশ্চিত হওয়ার পর একই শহরে ৫ দিনের মধ্যে, আর বাংলাদেশের অন্য জায়গায় ১০ দিনের মধ্যে। অনুরোধে বানানো শিল্পকর্মে শিল্পীর সাথে ঠিক করা সময় লাগে। সময়ের মধ্যে না পৌঁছালে আপনি অর্ডার বাতিল করে পুরো টাকা ফেরত নিতে পারেন।
 
@@ -105,6 +107,7 @@ We collect only what we need to run {site}, and we never sell your details.
 ## What we keep
 - **Account:** name, email, mobile number, password (stored only as a one-way hash).
 - **Orders:** delivery address and phone, what you bought, payment method and transaction ID.
+- **Online payments:** the transaction number, amount, type of card or wallet, bank name and SSLCommerz's risk mark. We never see or keep your card number, CVV or PIN.
 - **Artists:** NID and payout account details, stored encrypted; seen only by the team members who check them.
 - **Messages, offers, reviews and requests** you send on the site.
 - **Security records:** sign-ins and important actions, with the device's IP address, kept to protect accounts.
@@ -112,6 +115,7 @@ We collect only what we need to run {site}, and we never sell your details.
 ## Who sees it
 - **The artist** of your order sees the name, address and phone needed to send your parcel, and nothing else.
 - **Couriers** get the delivery details for your parcel.
+- If you pay online, **SSLCommerz** gets your name, email, phone, address, order number and the amount. You enter card or wallet details directly on its page, where its own privacy policy applies.
 - **Our team** sees what their role needs. Every change to money or accounts is logged.
 - Phone numbers, emails and links typed into messages, reviews and requests are hidden from the other side.
 
@@ -139,6 +143,7 @@ MD,
 ## কী রাখি
 - **Account:** নাম, email, মোবাইল নম্বর, পাসওয়ার্ড (শুধু এমনভাবে, যা থেকে আসল পাসওয়ার্ড বের করা যায় না)।
 - **অর্ডার:** delivery-র ঠিকানা ও ফোন, কী কিনেছেন, টাকা দেওয়ার মাধ্যম আর transaction ID।
+- **অনলাইন payment:** transaction নম্বর, টাকার পরিমাণ, card বা wallet-এর ধরন, bank-এর নাম আর SSLCommerz-এর ঝুঁকির চিহ্ন। আপনার card নম্বর, CVV বা PIN আমরা দেখি না, রাখিও না।
 - **শিল্পী:** NID আর টাকা পাঠানোর account, encrypted অবস্থায়; শুধু যাচাইয়ের দায়িত্বে থাকা দলের সদস্যরা দেখেন।
 - সাইটে পাঠানো **বার্তা, প্রস্তাব, review আর অনুরোধ**।
 - **নিরাপত্তার রেকর্ড:** login আর গুরুত্বপূর্ণ কাজ, যন্ত্রের IP ঠিকানাসহ, account রক্ষার জন্য।
@@ -146,6 +151,7 @@ MD,
 ## কে দেখে
 - আপনার অর্ডারের **শিল্পী** পার্সেল পাঠাতে যতটুকু দরকার শুধু ততটুকু দেখেন: নাম, ঠিকানা আর ফোন।
 - **Courier** আপনার পার্সেলের delivery-র তথ্য পায়।
+- অনলাইনে টাকা দিলে **SSLCommerz** আপনার নাম, email, ফোন, ঠিকানা, অর্ডার নম্বর আর টাকার পরিমাণ পায়। Card বা wallet-এর তথ্য আপনি সরাসরি তাদের পাতায় দেন, সেখানে তাদের নিজের গোপনীয়তার নীতি চলে।
 - **আমাদের দল** তাদের দায়িত্বে যা দরকার তা দেখে। টাকা বা account-এর প্রতিটা পরিবর্তন log-এ থাকে।
 - বার্তা, review আর অনুরোধে লেখা ফোন নম্বর, email আর link অন্য পক্ষের কাছে লুকানো থাকে।
 
@@ -187,7 +193,7 @@ Ask from your order page, with photos of the problem. Please keep the packing.
 ## What happens next
 1. Our team looks at your request, usually within 2 working days.
 2. If we agree, we tell you whether the artwork has to come back. If it does, our team arranges it with you and we pay the courier.
-3. Once it is back (or if no return is needed), we send the refund to your bKash or Nagad number within 10 days and give you the transaction ID. We don't charge you for sending the money.
+3. Once it is back (or if no return is needed), we send the refund to your bKash or Nagad number within 10 days and give you the transaction ID. We don't charge you for sending the money. If you paid online, it goes back to the same card, wallet or bank account.
 
 ## How much you get back
 For a return after delivery:
@@ -223,7 +229,7 @@ MD,
 ## এরপর
 ১. আমাদের দল সাধারণত ২ কর্মদিবসের মধ্যে অনুরোধ দেখে।
 ২. রাজি হলে জানাই শিল্পকর্ম ফেরত আসতে হবে কি না। লাগলে আমাদের দল আপনার সাথে কথা বলে ব্যবস্থা করে, আর courier-এর খরচ আমরা দিই।
-৩. ফেরত এলে (বা ফেরত লাগবে না হলে) ১০ দিনের মধ্যে আপনার bKash বা Nagad নম্বরে টাকা পাঠিয়ে transaction ID জানাই। টাকা পাঠানোর জন্য কোনো চার্জ কাটা হয় না।
+৩. ফেরত এলে (বা ফেরত লাগবে না হলে) ১০ দিনের মধ্যে আপনার bKash বা Nagad নম্বরে টাকা পাঠিয়ে transaction ID জানাই। টাকা পাঠানোর জন্য কোনো চার্জ কাটা হয় না। অনলাইনে টাকা দিয়ে থাকলে একই card, wallet বা bank account-এ ফেরত যায়।
 
 ## কত টাকা ফেরত পাবেন
 পৌঁছানোর পরে ফেরত নিলে:
