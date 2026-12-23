@@ -60,6 +60,14 @@ class SitePagesTest extends TestCase
             && !str_contains($html, 'onerror') && !str_contains($html, 'javascript:') && str_contains($html, 'href="/shop"')));
     }
 
+    public function test_steps_numbered_in_bangla_digits_become_a_list(): void
+    {
+        $html = \App\Services\SitePages::html("১. প্রথম\n২. দ্বিতীয়\n\nদাম ২. ৫");
+        $this->assertStringContainsString('<ol>', $html);
+        $this->assertSame(2, substr_count($html, '<li>'));
+        $this->assertStringContainsString('দাম ২. ৫', $html); // only at the start of a line
+    }
+
     public function test_only_content_staff_edit_pages_with_the_password_and_every_change_is_logged(): void
     {
         $page = Page::where('slug', 'terms')->first();

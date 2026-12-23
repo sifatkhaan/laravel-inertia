@@ -22,7 +22,10 @@ class SitePages
 
     public static function html(?string $markdown): string
     {
-        return Str::markdown(self::fill((string) $markdown), ['html_input' => 'strip', 'allow_unsafe_links' => false]);
+        // Markdown only knows 1. 2. 3.; a list numbered ১. ২. ৩. becomes a list too (shown in Bangla digits by the CSS).
+        $markdown = preg_replace_callback('/^[০-৯]{1,3}(?=\. )/mu', fn ($m) => strtr($m[0], ['০' => '0', '১' => '1', '২' => '2', '৩' => '3', '৪' => '4', '৫' => '5', '৬' => '6', '৭' => '7', '৮' => '8', '৯' => '9']), str_replace("\r\n", "\n", (string) $markdown));
+
+        return Str::markdown(self::fill($markdown), ['html_input' => 'strip', 'allow_unsafe_links' => false]);
     }
 
     /** {site}, {return_days}, {escrow_days}, {cod_max}. */

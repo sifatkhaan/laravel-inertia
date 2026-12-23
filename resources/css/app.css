@@ -69,6 +69,12 @@
   .legal ul {
     @apply mb-3 list-disc space-y-1.5 pl-5;
   }
+  .legal ol {
+    @apply mb-3 list-decimal space-y-1.5 pl-5;
+  }
+  :lang(bn) .legal ol {
+    list-style-type: bengali;
+  }
   .legal strong {
     @apply font-semibold text-ink;
   }
